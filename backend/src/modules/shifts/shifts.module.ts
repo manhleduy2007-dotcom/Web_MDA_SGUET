@@ -33,7 +33,6 @@ import { AuthUser, CurrentUser, isAdmin } from '../../common/auth';
 import { paginate, PaginationQueryDto } from '../../common/http';
 import {
   CheckPhase,
-  OrderStatus,
   Shift,
   ShiftMember,
   ShiftStatus,
@@ -42,6 +41,7 @@ import {
 } from '../../database/entities';
 import { InventoryModule } from '../inventory/inventory.module';
 import { StockLedgerService } from '../inventory/stock-ledger.service';
+import { EventsService } from '../../common/events';
 
 // ---------------- DTO ----------------
 
@@ -94,6 +94,13 @@ class CloseShiftDto {
   @Min(0)
   closingCashCounted: number;
 
+  /** Tổng tiền chuyển khoản thấy trên quỹ bán hàng (để đối chiếu, không bắt buộc) */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  closingTransferCounted?: number;
+
   @IsOptional()
   @IsString()
   @MaxLength(1000)
@@ -129,6 +136,14 @@ class HandoverQueryDto {
   warehouseId: number;
 }
 
+export interface ShiftItemStat {
+  productId: number;
+  name: string;
+  unit: string;
+  quantity: number;
+  revenue: number;
+}
+
 export interface ShiftSummary {
   openingCash: number;
   cashSales: number;
@@ -139,11 +154,15 @@ export interface ShiftSummary {
   cancelledOrders: number;
   cashDonations: number;
   transferDonations: number;
-  itemDonations: number;
   expectedCash: number;
   currentExpectedCash: number;
   closingCashCounted: number | null;
   cashDifference: number | null;
+  transferOrders: number;
+  transferMissingBills: number;
+  closingTransferCounted: number | null;
+  transferDifference: number | null;
+  items: ShiftItemStat[];
 }
 
 // ---------------- Service ----------------
@@ -153,6 +172,7 @@ export class ShiftsService {
   constructor(
     @InjectDataSource() private readonly ds: DataSource,
     private readonly ledger: StockLedgerService,
+    private readonly events: EventsService,
   ) {}
 
   async list(q: ShiftQueryDto) {
@@ -197,7 +217,7 @@ export class ShiftsService {
   }
 
   async open(dto: OpenShiftDto, user: AuthUser) {
-    return this.ds.transaction(async (em) => {
+    const res = await this.ds.transaction(async (em) => {
       const wh = await this.ledger.loadWarehouse(em, dto.warehouseId);
       if (!wh.isSalesPoint) throw new BadRequestException(`"${wh.name}" không phải điểm bán`);
 
@@ -219,27 +239,49 @@ export class ShiftsService {
       const discrepancies = await this.saveChecks(em, shift, CheckPhase.OPENING, dto.stockChecks);
       return { id: shift.id, discrepancies };
     });
+    this.events.emit({ type: 'shift', id: res.id, warehouseId: dto.warehouseId });
+    return res;
+  }
+
+  /** Thành viên tự vào ca đang mở (1 chạm) */
+  async join(id: number, user: AuthUser) {
+    const shift = await this.ds.getRepository(Shift).findOneBy({ id });
+    if (!shift) throw new NotFoundException('Không tìm thấy ca trực');
+    if (shift.status !== ShiftStatus.OPEN) throw new BadRequestException('Ca trực đã kết thúc');
+    await this.ds
+      .createQueryBuilder()
+      .insert()
+      .into(ShiftMember)
+      .values({ shiftId: id, userId: user.id })
+      .orIgnore()
+      .execute();
+    this.events.emit({ type: 'shift', id, warehouseId: shift.warehouseId });
+    return { success: true };
   }
 
   async setMembers(id: number, dto: SetMembersDto, user: AuthUser) {
-    return this.ds.transaction(async (em) => {
+    const warehouseId = await this.ds.transaction(async (em) => {
       const shift = await this.loadOpenShift(em, id, user);
       await this.replaceMembers(em, shift.id, [shift.leadId, ...dto.memberIds]);
-      return { success: true };
+      return shift.warehouseId;
     });
+    this.events.emit({ type: 'shift', id, warehouseId });
+    return { success: true };
   }
 
   async close(id: number, dto: CloseShiftDto, user: AuthUser) {
-    return this.ds.transaction(async (em) => {
+    const res = await this.ds.transaction(async (em) => {
       const shift = await this.loadOpenShift(em, id, user);
 
-      const [{ count }] = await em.query(
-        `SELECT COUNT(*)::int AS count FROM orders WHERE shift_id = $1 AND status = $2`,
-        [id, OrderStatus.PENDING_PAYMENT],
+      const [{ orders, donations }] = await em.query(
+        `SELECT (SELECT COUNT(*) FROM orders WHERE shift_id = $1 AND status = 'PENDING_PAYMENT')::int AS orders,
+                (SELECT COUNT(*) FROM donations WHERE shift_id = $1 AND status = 'PENDING_PAYMENT')::int AS donations`,
+        [id],
       );
-      if (count > 0) {
+      if (orders > 0 || donations > 0) {
+        const parts = [orders && `${orders} đơn hàng`, donations && `${donations} khoản quyên góp`].filter(Boolean);
         throw new BadRequestException(
-          `Còn ${count} đơn chờ thanh toán. Hãy xác nhận đã nhận tiền hoặc huỷ trước khi kết ca.`,
+          `Còn ${parts.join(' và ')} chờ thanh toán. Hãy xác nhận đã nhận tiền hoặc huỷ trước khi kết ca.`,
         );
       }
 
@@ -248,31 +290,55 @@ export class ShiftsService {
       await em.update(Shift, id, {
         status: ShiftStatus.CLOSED,
         closingCashExpected: expectedCash,
+        closingTransferCounted: dto.closingTransferCounted ?? null,
         closingCashCounted: dto.closingCashCounted,
         closingNote: dto.closingNote?.trim() || null,
         closedAt: new Date(),
       });
-      return { success: true, discrepancies, summary: await this.summary(id, em) };
+      return { success: true, discrepancies, summary: await this.summary(id, em), warehouseId: shift.warehouseId };
     });
+    this.events.emit({ type: 'shift', id, warehouseId: res.warehouseId });
+    return res;
   }
 
   async summary(id: number, em: EntityManager = this.ds.manager): Promise<ShiftSummary> {
     const [row] = await em.query(
       `SELECT s.opening_cash AS "openingCash", s.closing_cash_counted AS "closingCashCounted",
-         s.closing_cash_expected AS "closingCashExpected",
-         COALESCE((SELECT SUM(total_amount) FROM orders WHERE shift_id = s.id AND status = 'PAID' AND payment_method = 'CASH'), 0)::int AS "cashSales",
-         COALESCE((SELECT SUM(total_amount) FROM orders WHERE shift_id = s.id AND status = 'PAID' AND payment_method = 'TRANSFER'), 0)::int AS "transferSales",
-         (SELECT COUNT(*) FROM orders WHERE shift_id = s.id AND status = 'PAID')::int AS "paidOrders",
-         (SELECT COUNT(*) FROM orders WHERE shift_id = s.id AND status = 'PENDING_PAYMENT')::int AS "pendingOrders",
-         COALESCE((SELECT SUM(total_amount) FROM orders WHERE shift_id = s.id AND status = 'PENDING_PAYMENT'), 0)::int AS "pendingAmount",
-         (SELECT COUNT(*) FROM orders WHERE shift_id = s.id AND status = 'CANCELLED')::int AS "cancelledOrders",
-         COALESCE((SELECT SUM(amount) FROM donations WHERE shift_id = s.id AND type = 'MONEY' AND payment_method = 'CASH'), 0)::int AS "cashDonations",
-         COALESCE((SELECT SUM(amount) FROM donations WHERE shift_id = s.id AND type = 'MONEY' AND payment_method = 'TRANSFER'), 0)::int AS "transferDonations",
-         (SELECT COUNT(*) FROM donations WHERE shift_id = s.id AND type = 'ITEM')::int AS "itemDonations"
-       FROM shifts s WHERE s.id = $1`,
+         s.closing_cash_expected AS "closingCashExpected", s.closing_transfer_counted AS "closingTransferCounted",
+         COALESCE(o."cashSales", 0)::int AS "cashSales", COALESCE(o."transferSales", 0)::int AS "transferSales",
+         COALESCE(o."paidOrders", 0)::int AS "paidOrders", COALESCE(o."pendingOrders", 0)::int AS "pendingOrders",
+         COALESCE(o."pendingAmount", 0)::int AS "pendingAmount", COALESCE(o."cancelledOrders", 0)::int AS "cancelledOrders",
+         COALESCE(o."transferOrders", 0)::int AS "transferOrders", COALESCE(o."transferMissingBills", 0)::int AS "transferMissingBills",
+         COALESCE(d."cashDonations", 0)::int AS "cashDonations", COALESCE(d."transferDonations", 0)::int AS "transferDonations"
+       FROM shifts s
+       LEFT JOIN LATERAL (
+         SELECT SUM(total_amount) FILTER (WHERE status = 'PAID' AND payment_method = 'CASH') AS "cashSales",
+                SUM(total_amount) FILTER (WHERE status = 'PAID' AND payment_method = 'TRANSFER') AS "transferSales",
+                COUNT(*) FILTER (WHERE status = 'PAID') AS "paidOrders",
+                COUNT(*) FILTER (WHERE status = 'PENDING_PAYMENT') AS "pendingOrders",
+                SUM(total_amount) FILTER (WHERE status = 'PENDING_PAYMENT') AS "pendingAmount",
+                COUNT(*) FILTER (WHERE status = 'CANCELLED') AS "cancelledOrders",
+                COUNT(*) FILTER (WHERE status = 'PAID' AND payment_method = 'TRANSFER') AS "transferOrders",
+                COUNT(*) FILTER (WHERE status = 'PAID' AND payment_method = 'TRANSFER'
+                                 AND NOT EXISTS (SELECT 1 FROM payment_bills b WHERE b.order_id = orders.id)) AS "transferMissingBills"
+         FROM orders WHERE shift_id = s.id
+       ) o ON true
+       LEFT JOIN LATERAL (
+         SELECT SUM(amount) FILTER (WHERE payment_method = 'CASH') AS "cashDonations",
+                SUM(amount) FILTER (WHERE payment_method = 'TRANSFER') AS "transferDonations"
+         FROM donations WHERE shift_id = s.id AND status = 'CONFIRMED'
+       ) d ON true
+       WHERE s.id = $1`,
       [id],
     );
     if (!row) throw new NotFoundException('Không tìm thấy ca trực');
+    const items: ShiftItemStat[] = await em.query(
+      `SELECT p.id AS "productId", p.name, p.unit, SUM(i.quantity)::int AS quantity, SUM(i.line_total)::int AS revenue
+       FROM order_items i JOIN orders o ON o.id = i.order_id JOIN products p ON p.id = i.product_id
+       WHERE o.shift_id = $1 AND o.status = 'PAID'
+       GROUP BY p.id ORDER BY quantity DESC, p.name`,
+      [id],
+    );
     const { closingCashExpected, ...rest } = row;
     // Ca đã kết: dùng số chốt lúc kết ca để đối soát không bị ảnh hưởng bởi thao tác sau đó
     const liveExpected = row.openingCash + row.cashSales + row.cashDonations;
@@ -280,15 +346,11 @@ export class ShiftsService {
     return {
       ...rest,
       expectedCash,
-      /** Khác expectedCash khi có đơn bị huỷ / sửa sau khi kết ca */
       currentExpectedCash: liveExpected,
       cashDifference: row.closingCashCounted === null ? null : row.closingCashCounted - expectedCash,
+      transferDifference: row.closingTransferCounted === null ? null : row.closingTransferCounted - row.transferSales,
+      items,
     };
-  }
-
-  /** Thành viên có thuộc ca đang mở của kho này không (dùng khi tạo đơn) */
-  async findOpenShiftForSale(em: EntityManager, warehouseId: number) {
-    return em.findOne(Shift, { where: { warehouseId, status: ShiftStatus.OPEN } });
   }
 
   // ---------------- helpers ----------------
@@ -389,6 +451,12 @@ export class ShiftsController {
   @Post()
   open(@Body() dto: OpenShiftDto, @CurrentUser() user: AuthUser) {
     return this.service.open(dto, user);
+  }
+
+  @Post(':id/join')
+  @HttpCode(200)
+  join(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthUser) {
+    return this.service.join(id, user);
   }
 
   @Put(':id/members')

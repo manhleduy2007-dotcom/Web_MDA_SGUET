@@ -48,6 +48,10 @@ export class Shift {
   @Column({ name: 'closing_cash_counted', type: 'int', nullable: true })
   closingCashCounted: number | null;
 
+  /** Tổng tiền chuyển khoản trưởng ca thấy trên quỹ khi kết ca (để đối chiếu) */
+  @Column({ name: 'closing_transfer_counted', type: 'int', nullable: true })
+  closingTransferCounted: number | null;
+
   @Column({ name: 'closing_note', type: 'varchar', length: 1000, nullable: true })
   closingNote: string | null;
 

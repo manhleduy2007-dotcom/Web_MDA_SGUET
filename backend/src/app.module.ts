@@ -4,9 +4,12 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtAuthGuard, Public, RolesGuard } from './common/auth';
+import { EventsModule } from './common/events';
 import { AllExceptionsFilter } from './common/http';
+import { StorageModule } from './common/storage';
 import { dataSourceOptions } from './database/data-source';
 import { AuthModule } from './modules/auth/auth.module';
+import { BillsModule } from './modules/bills/bills.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { DonationsModule } from './modules/donations/donations.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
@@ -30,6 +33,8 @@ class HealthController {
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRoot({ ...dataSourceOptions, migrationsRun: process.env.RUN_MIGRATIONS === 'true' }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    StorageModule,
+    EventsModule,
     AuthModule,
     UsersModule,
     CatalogModule,
@@ -38,6 +43,7 @@ class HealthController {
     SettingsModule,
     OrdersModule,
     DonationsModule,
+    BillsModule,
     ReportsModule,
   ],
   controllers: [HealthController],

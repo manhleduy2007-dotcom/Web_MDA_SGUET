@@ -10,7 +10,10 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { PartialType } from '@nestjs/mapped-types';
 import { Transform, Type } from 'class-transformer';
@@ -19,7 +22,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
-  IsUrl,
+  ValidateIf,
   Matches,
   MaxLength,
   Min,
@@ -27,6 +30,8 @@ import {
 } from 'class-validator';
 import { Repository } from 'typeorm';
 import { AdminOnly } from '../../common/auth';
+import { EventsService } from '../../common/events';
+import { MAX_IMAGE_BYTES, StorageService } from '../../common/storage';
 import { Product, Warehouse } from '../../database/entities';
 
 const upperTrim = ({ value }: { value: unknown }) =>
@@ -72,6 +77,12 @@ class CreateProductDto {
   @MaxLength(20)
   unit?: string;
 
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
+  @IsString()
+  @MaxLength(60)
+  category?: string | null;
+
   @Type(() => Number)
   @IsInt()
   @Min(0)
@@ -89,10 +100,13 @@ class CreateProductDto {
   @Min(0)
   lowStockThreshold?: number;
 
+  /** Link ảnh ngoài (https://...) – hoặc dùng API tải ảnh lên */
   @IsOptional()
-  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+  @Transform(({ value }) => (value === '' ? null : value))
+  @ValidateIf((o: CreateProductDto) => o.imageUrl !== null)
+  @Matches(/^(https:\/\/|http:\/\/|\/api\/files\/public\/)[^\s]+$/, { message: 'Link ảnh không hợp lệ' })
   @MaxLength(500)
-  imageUrl?: string;
+  imageUrl?: string | null;
 
   @IsOptional()
   @IsInt()
@@ -117,6 +131,8 @@ export class CatalogService {
   constructor(
     @InjectRepository(Warehouse) private readonly warehouses: Repository<Warehouse>,
     @InjectRepository(Product) private readonly products: Repository<Product>,
+    private readonly storage: StorageService,
+    private readonly events: EventsService,
   ) {}
 
   listWarehouses(activeOnly = true) {
@@ -143,14 +159,41 @@ export class CatalogService {
     });
   }
 
-  createProduct(dto: CreateProductDto) {
-    return this.products.save(this.products.create(dto));
+  async categories(): Promise<string[]> {
+    const rows: { category: string }[] = await this.products
+      .createQueryBuilder('p')
+      .select('DISTINCT p.category', 'category')
+      .where('p.category IS NOT NULL')
+      .orderBy('category')
+      .getRawMany();
+    return rows.map((r) => r.category);
+  }
+
+  async createProduct(dto: CreateProductDto) {
+    const saved = await this.products.save(this.products.create(dto));
+    this.events.emit({ type: 'catalog' });
+    return saved;
   }
 
   async updateProduct(id: number, dto: UpdateProductDto) {
     const p = await this.products.findOneBy({ id });
     if (!p) throw new NotFoundException('Không tìm thấy mặt hàng');
-    return this.products.save(Object.assign(p, dto));
+    const saved = await this.products.save(Object.assign(p, dto));
+    this.events.emit({ type: 'catalog' });
+    return saved;
+  }
+
+  /** Tải ảnh sản phẩm lên server (ảnh public, hiển thị ở màn bán hàng) */
+  async uploadProductImage(id: number, file: Express.Multer.File | undefined) {
+    const p = await this.products.findOneBy({ id });
+    if (!p) throw new NotFoundException('Không tìm thấy mặt hàng');
+    const stored = await this.storage.saveImage(file?.buffer, 'public', 'products');
+    const old = p.imageUrl?.startsWith('/api/files/') ? p.imageUrl.replace('/api/files/', '') : null;
+    p.imageUrl = this.storage.publicUrl(stored.key);
+    const saved = await this.products.save(p);
+    await this.storage.remove(old);
+    this.events.emit({ type: 'catalog' });
+    return saved;
   }
 }
 
@@ -178,6 +221,18 @@ export class CatalogController {
   @Get('products')
   listProducts(@Query() q: ActiveQueryDto) {
     return this.service.listProducts(q.activeOnly);
+  }
+
+  @Get('products/categories')
+  categories() {
+    return this.service.categories();
+  }
+
+  @AdminOnly()
+  @Post('products/:id/image')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES } }))
+  uploadImage(@Param('id', ParseIntPipe) id: number, @UploadedFile() file?: Express.Multer.File) {
+    return this.service.uploadProductImage(id, file);
   }
 
   @AdminOnly()

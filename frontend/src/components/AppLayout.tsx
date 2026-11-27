@@ -1,7 +1,9 @@
 import {
   AppstoreOutlined,
   BankOutlined,
+  BarChartOutlined,
   DashboardOutlined,
+  FileImageOutlined,
   GiftOutlined,
   HomeOutlined,
   KeyOutlined,
@@ -14,11 +16,12 @@ import {
   UnorderedListOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, Tag, Typography } from 'antd';
+import { Avatar, Badge, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, Tag, Tooltip, Typography } from 'antd';
 import type { MenuProps } from 'antd';
 import { useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/auth';
+import { useLiveEvents } from '../hooks/live';
 import ChangePasswordModal from './ChangePasswordModal';
 
 const { Header, Sider, Content } = Layout;
@@ -31,6 +34,7 @@ export default function AppLayout() {
   const isMobile = !screens.lg;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [pwdOpen, setPwdOpen] = useState(false);
+  const live = useLiveEvents(!!user);
 
   const items: MenuProps['items'] = [
     ...(isAdmin ? [{ key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan' }] : []),
@@ -46,6 +50,8 @@ export default function AppLayout() {
             type: 'group' as const,
             label: 'Quản trị',
             children: [
+              { key: '/admin/reports', icon: <BarChartOutlined />, label: 'Báo cáo' },
+              { key: '/admin/bills', icon: <FileImageOutlined />, label: 'Bill chuyển khoản' },
               { key: '/admin/products', icon: <AppstoreOutlined />, label: 'Mặt hàng' },
               { key: '/admin/warehouses', icon: <BankOutlined />, label: 'Kho / điểm bán' },
               { key: '/admin/users', icon: <TeamOutlined />, label: 'Nhân sự' },
@@ -112,6 +118,21 @@ export default function AppLayout() {
             {isMobile && <Button type="text" icon={<MenuOutlined />} onClick={() => setDrawerOpen(true)} />}
             {isMobile && <Typography.Text strong>❄ Mùa Đông Ấm</Typography.Text>}
           </Space>
+          <Space size={12}>
+          <Tooltip
+            title={
+              live === 'online'
+                ? 'Đang cập nhật trực tiếp'
+                : live === 'offline'
+                  ? 'Mất kết nối – đang thử nối lại. Dữ liệu có thể chưa mới nhất.'
+                  : 'Đang kết nối…'
+            }
+          >
+            <Badge
+              status={live === 'online' ? 'success' : live === 'offline' ? 'error' : 'processing'}
+              text={!isMobile || live === 'offline' ? (live === 'online' ? 'Trực tuyến' : live === 'offline' ? 'Mất kết nối' : 'Đang kết nối') : undefined}
+            />
+          </Tooltip>
           <Dropdown
             menu={{
               items: [
@@ -127,6 +148,7 @@ export default function AppLayout() {
               {isAdmin && <Tag color="red">Admin</Tag>}
             </Space>
           </Dropdown>
+          </Space>
         </Header>
         <Content style={{ padding: isMobile ? 12 : 24, paddingBottom: isMobile ? 96 : 24 }}>
           <Outlet />

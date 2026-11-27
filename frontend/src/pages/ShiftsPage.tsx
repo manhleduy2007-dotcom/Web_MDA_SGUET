@@ -1,4 +1,4 @@
-import { PlusOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
+import { LoginOutlined, PlusOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -163,6 +163,21 @@ function OpenShiftModal({ open, onClose }: { open: boolean; onClose: () => void 
 
 export default function ShiftsPage() {
   const { user } = useAuth();
+  const { message } = App.useApp();
+  const qc = useQueryClient();
+  const [joining, setJoining] = useState<number | null>(null);
+  const join = async (id: number) => {
+    setJoining(id);
+    try {
+      await post(`/shifts/${id}/join`);
+      message.success(`Đã vào ca #${id}`);
+      qc.invalidateQueries({ queryKey: ['shifts'] });
+    } catch (e) {
+      message.error(errorMessage(e));
+    } finally {
+      setJoining(null);
+    }
+  };
   const { data: current = [], isLoading } = useCurrentShifts();
   const { data: warehouses = [] } = useWarehouses();
   const [openModal, setOpenModal] = useState(false);
@@ -218,6 +233,11 @@ export default function ShiftsPage() {
                         </Tag>
                       ))}
                     </div>
+                    {!mine && (
+                      <Button type="primary" icon={<LoginOutlined />} loading={joining === s.id} onClick={() => join(s.id)}>
+                        Vào ca
+                      </Button>
+                    )}
                   </Space>
                 </Card>
               </Col>

@@ -40,7 +40,14 @@ export enum OrderStatus {
   CANCELLED = 'CANCELLED',
 }
 
-export enum DonationType {
-  MONEY = 'MONEY',
-  ITEM = 'ITEM',
+export enum DonationStatus {
+  PENDING_PAYMENT = 'PENDING_PAYMENT',
+  CONFIRMED = 'CONFIRMED',
+  CANCELLED = 'CANCELLED',
+}
+
+/** Hai quỹ nhận tiền riêng biệt */
+export enum FundType {
+  SALES = 'SALES',
+  DONATION = 'DONATION',
 }

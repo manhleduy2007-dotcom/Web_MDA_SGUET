@@ -1,11 +1,14 @@
+import { UploadOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Card, Col, Form, Input, Row, Select, Typography } from 'antd';
-import { useEffect, useState } from 'react';
+import { Alert, App, Button, Card, Col, Form, Input, Radio, Row, Select, Space, Switch, Typography } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import { errorMessage, get, put } from '../../api/client';
-import type { PaymentSettings } from '../../api/types';
+import type { AppSettings, FundSettings, FundType, QrMode } from '../../api/types';
+import { fileUrl, uploadImage } from '../../utils/files';
 
-/** Một số ngân hàng phổ biến (mã BIN Napas) */
+/** Một số ngân hàng phổ biến (mã BIN Napas). BVBank dùng cho STK gắn với ví MoMo. */
 const BANKS = [
+  { bin: '970454', name: 'BVBank (Bản Việt) – STK ví MoMo' },
   { bin: '970422', name: 'MB Bank' },
   { bin: '970436', name: 'Vietcombank' },
   { bin: '970415', name: 'VietinBank' },
@@ -22,23 +25,25 @@ const BANKS = [
   { bin: '970426', name: 'MSB' },
 ];
 
-export default function SettingsPage() {
+function FundCard({ fund, value }: { fund: FundType; value: FundSettings }) {
   const { message } = App.useApp();
   const qc = useQueryClient();
-  const [form] = Form.useForm<PaymentSettings>();
+  const [form] = Form.useForm<FundSettings>();
   const [busy, setBusy] = useState(false);
-  const { data } = useQuery({ queryKey: ['settings', 'payment'], queryFn: () => get<PaymentSettings>('/settings/payment') });
-  const values = Form.useWatch([], form);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const mode: QrMode = Form.useWatch('mode', form) ?? value.mode;
+  const bankBin = Form.useWatch('bankBin', form);
+  const accountNo = Form.useWatch('accountNo', form);
+  const accountName = Form.useWatch('accountName', form);
 
-  useEffect(() => {
-    if (data) form.setFieldsValue(data);
-  }, [data, form]);
+  useEffect(() => form.setFieldsValue(value), [value, form]);
 
   const save = async () => {
     const v = await form.validateFields();
     setBusy(true);
     try {
-      await put('/settings/payment', { ...v, accountName: v.accountName?.toUpperCase() });
+      await put(`/settings/funds/${fund}`, v);
       message.success('Đã lưu');
       qc.invalidateQueries({ queryKey: ['settings'] });
     } catch (e) {
@@ -48,65 +53,150 @@ export default function SettingsPage() {
     }
   };
 
+  const upload = async (file?: File) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      await uploadImage(`/settings/funds/${fund}/qr-image`, file);
+      message.success('Đã tải ảnh QR');
+      qc.invalidateQueries({ queryKey: ['settings'] });
+    } catch (e) {
+      message.error(errorMessage(e));
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
   const preview =
-    values?.bankBin && values?.accountNo
-      ? `https://img.vietqr.io/image/${values.bankBin}-${encodeURIComponent(values.accountNo)}-compact2.png?amount=10000&addInfo=MDATEST01&accountName=${encodeURIComponent(values.accountName ?? '')}`
-      : null;
+    mode === 'VIETQR' && bankBin && accountNo
+      ? `https://img.vietqr.io/image/${bankBin}-${encodeURIComponent(accountNo)}-compact2.png?amount=10000&addInfo=MDATEST01&accountName=${encodeURIComponent(accountName ?? '')}`
+      : mode === 'STATIC_QR'
+        ? fileUrl(value.qrImageUrl)
+        : undefined;
+
+  return (
+    <Card title={value.displayName} style={{ height: '100%' }}>
+      <Row gutter={16}>
+        <Col xs={24} md={14}>
+          <Form form={form} layout="vertical" initialValues={value}>
+            <Form.Item name="displayName" label="Tên hiển thị">
+              <Input maxLength={80} />
+            </Form.Item>
+            <Form.Item name="mode" label="Cách hiện QR">
+              <Radio.Group
+                optionType="button"
+                buttonStyle="solid"
+                options={[
+                  { value: 'VIETQR', label: 'VietQR (có số tiền)' },
+                  { value: 'STATIC_QR', label: 'Ảnh QR tĩnh' },
+                  { value: 'NONE', label: 'Chưa dùng' },
+                ]}
+              />
+            </Form.Item>
+            {mode === 'VIETQR' && (
+              <>
+                <Form.Item name="bankBin" label="Ngân hàng" rules={[{ required: true, message: 'Chọn ngân hàng' }]}>
+                  <Select
+                    showSearch
+                    optionFilterProp="label"
+                    onChange={(bin) => form.setFieldValue('bankName', BANKS.find((b) => b.bin === bin)?.name.split(' – ')[0] ?? '')}
+                    options={BANKS.map((b) => ({ value: b.bin, label: `${b.name} (${b.bin})` }))}
+                  />
+                </Form.Item>
+                <Form.Item name="bankName" hidden>
+                  <Input />
+                </Form.Item>
+                <Form.Item name="accountNo" label="Số tài khoản" rules={[{ required: true, pattern: /^[0-9A-Za-z]{4,30}$/, message: 'Số tài khoản không hợp lệ' }]}>
+                  <Input />
+                </Form.Item>
+                <Form.Item name="accountName" label="Tên chủ tài khoản (không dấu)">
+                  <Input style={{ textTransform: 'uppercase' }} />
+                </Form.Item>
+              </>
+            )}
+            {mode === 'STATIC_QR' && (
+              <Form.Item label="Ảnh QR (VD: “QR góp quỹ” trong MoMo)">
+                <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => upload(e.target.files?.[0])} />
+                <Button icon={<UploadOutlined />} loading={uploading} onClick={() => fileRef.current?.click()}>
+                  {value.qrImageUrl ? 'Đổi ảnh QR' : 'Tải ảnh QR lên'}
+                </Button>
+              </Form.Item>
+            )}
+            <Form.Item name="fundLink" label="Link xem quỹ (để nhân sự mở kiểm tra số dư)" rules={[{ type: 'url', message: 'Link phải bắt đầu bằng https://' }]}>
+              <Input placeholder="https://…" />
+            </Form.Item>
+            <Button type="primary" onClick={save} loading={busy}>
+              Lưu
+            </Button>
+          </Form>
+        </Col>
+        <Col xs={24} md={10}>
+          <Typography.Text type="secondary">Xem trước</Typography.Text>
+          {preview ? (
+            <div className="qr-box" style={{ marginTop: 8 }}>
+              <img src={preview} alt="QR xem trước" />
+            </div>
+          ) : (
+            <div style={{ marginTop: 8, padding: 24, border: '1px dashed #ddd', borderRadius: 12, textAlign: 'center', color: '#999' }}>
+              Chưa có QR
+            </div>
+          )}
+        </Col>
+      </Row>
+    </Card>
+  );
+}
+
+export default function SettingsPage() {
+  const { message } = App.useApp();
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ['settings'], queryFn: () => get<AppSettings>('/settings') });
+
+  const toggleBill = async (v: boolean) => {
+    try {
+      await put('/settings/general', { requireBillForTransfer: v });
+      qc.invalidateQueries({ queryKey: ['settings'] });
+      message.success('Đã lưu');
+    } catch (e) {
+      message.error(errorMessage(e));
+    }
+  };
 
   return (
     <>
       <Typography.Title level={4} className="page-title">
         Cài đặt
       </Typography.Title>
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 16 }}
+        message="Hai quỹ MoMo do lead tài chính quản lý"
+        description={
+          <>
+            <b>Ảnh QR tĩnh</b>: tải ảnh “QR góp quỹ” trong MoMo lên – khách quét rồi tự nhập số tiền và mã đơn (web hiển thị sẵn để đọc cho khách).
+            <br />
+            <b>VietQR</b>: QR có sẵn số tiền + nội dung, khách chỉ cần quét. Cần số tài khoản ngân hàng nhận tiền (ví MoMo có STK tương ứng tại BVBank,
+            xem trong mục “QR nhận tiền” của MoMo). Nên chuyển thử 1.000đ để kiểm tra trước khi dùng.
+          </>
+        }
+      />
       <Row gutter={[16, 16]}>
-        <Col xs={24} lg={14}>
-          <Card title="Tài khoản nhận chuyển khoản (QR)">
-            <Form form={form} layout="vertical" onFinish={save}>
-              <Form.Item name="bankBin" label="Ngân hàng" rules={[{ required: true }]}>
-                <Select
-                  showSearch
-                  optionFilterProp="label"
-                  onChange={(bin) => form.setFieldValue('bankName', BANKS.find((b) => b.bin === bin)?.name ?? '')}
-                  options={BANKS.map((b) => ({ value: b.bin, label: `${b.name} (${b.bin})` }))}
-                />
-              </Form.Item>
-              <Form.Item name="bankName" hidden>
-                <Input />
-              </Form.Item>
-              <Form.Item name="accountNo" label="Số tài khoản" rules={[{ required: true, pattern: /^[0-9A-Za-z]{4,30}$/ }]}>
-                <Input />
-              </Form.Item>
-              <Form.Item name="accountName" label="Tên chủ tài khoản (không dấu)">
-                <Input style={{ textTransform: 'uppercase' }} />
-              </Form.Item>
-              <Button type="primary" htmlType="submit" loading={busy}>
-                Lưu
-              </Button>
-            </Form>
-          </Card>
-          <Alert
-            style={{ marginTop: 16 }}
-            type="info"
-            showIcon
-            message="Tự động xác nhận tiền về (tuỳ chọn)"
-            description={
-              <>
-                Kết nối tài khoản với <b>SePay</b> (sepay.vn), tạo webhook trỏ về <code>{'{API}'}/api/payments/sepay/webhook</code> với xác thực API
-                Key = biến <code>SEPAY_WEBHOOK_KEY</code> trên server. Khi tiền về đúng nội dung mã đơn, đơn sẽ tự chuyển “Đã thanh toán”. Nếu
-                không cấu hình, nhân sự bấm “Đã nhận tiền” sau khi kiểm tra.
-              </>
-            }
-          />
-        </Col>
-        <Col xs={24} lg={10}>
-          <Card title="Xem trước QR (10.000đ)">
-            {preview ? (
-              <div className="qr-box">
-                <img src={preview} alt="QR xem trước" />
-              </div>
-            ) : (
-              <Typography.Text type="secondary">Nhập ngân hàng và số tài khoản để xem trước</Typography.Text>
-            )}
+        {data && (['SALES', 'DONATION'] as FundType[]).map((f) => (
+          <Col xs={24} xl={12} key={f}>
+            <FundCard fund={f} value={data.funds[f]} />
+          </Col>
+        ))}
+        <Col xs={24}>
+          <Card title="Quy trình xác nhận chuyển khoản">
+            <Space align="center">
+              <Switch checked={data?.general.requireBillForTransfer ?? true} onChange={toggleBill} />
+              <span>Bắt buộc chụp ảnh bill trước khi xác nhận đơn chuyển khoản</span>
+            </Space>
+            <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+              Luôn bắt buộc tích “Đã thấy tiền vào quỹ”. Tắt mục này nếu quầy quá đông và cần xác nhận nhanh hơn.
+            </Typography.Paragraph>
           </Card>
         </Col>
       </Row>

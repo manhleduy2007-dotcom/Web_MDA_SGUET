@@ -16,6 +16,8 @@ const ProductsPage = lazy(() => import('./pages/admin/ProductsPage'));
 const WarehousesPage = lazy(() => import('./pages/admin/WarehousesPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
+const ReportsPage = lazy(() => import('./pages/admin/ReportsPage'));
+const BillsPage = lazy(() => import('./pages/admin/BillsPage'));
 
 const FullSpin = () => (
   <div style={{ display: 'grid', placeItems: 'center', minHeight: '60vh' }}>
@@ -56,6 +58,8 @@ export default function App() {
           ['/admin/warehouses', <WarehousesPage />],
           ['/admin/users', <UsersPage />],
           ['/admin/settings', <SettingsPage />],
+          ['/admin/reports', <ReportsPage />],
+          ['/admin/bills', <BillsPage />],
         ].map(([path, el]) => (
           <Route
             key={path as string}

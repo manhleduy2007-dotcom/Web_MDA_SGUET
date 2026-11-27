@@ -10,17 +10,17 @@ import { Product, Role, User, Warehouse } from './entities';
 
 const WAREHOUSES: Partial<Warehouse>[] = [
   { code: 'GD4', name: 'GD4 – Phòng trực giảng 106 tòa B', isSalesPoint: true },
-  { code: 'VNU', name: 'VNU – Văn phòng Đoàn G3', isSalesPoint: true },
+  { code: 'G3', name: 'G3 – Văn phòng Đoàn', isSalesPoint: true },
   { code: 'XT', name: 'Kho Xuân Thuỷ', isSalesPoint: false },
   { code: 'HL', name: 'Kho Hoà Lạc', isSalesPoint: true },
 ];
 
 const SAMPLE_PRODUCTS: Partial<Product>[] = [
-  { sku: 'KHAN-LEN', name: 'Khăn len', unit: 'cái', price: 50000, costPrice: 30000, sortOrder: 1 },
-  { sku: 'GANG-TAY', name: 'Găng tay len', unit: 'đôi', price: 30000, costPrice: 15000, sortOrder: 2 },
-  { sku: 'MU-LEN', name: 'Mũ len', unit: 'cái', price: 40000, costPrice: 22000, sortOrder: 3 },
-  { sku: 'SU-KEM', name: 'Su kem', unit: 'hộp', price: 25000, costPrice: 15000, sortOrder: 4 },
-  { sku: 'MOC-KHOA', name: 'Móc khoá', unit: 'cái', price: 15000, costPrice: 7000, sortOrder: 5 },
+  { sku: 'TEA-PLUS', name: 'Trà Ô Long Tea+', unit: 'chai', category: 'Đồ uống', price: 15000, costPrice: 9000, sortOrder: 1 },
+  { sku: 'BONG-NGO', name: 'Bỏng ngô', unit: 'túi', category: 'Đồ ăn', price: 20000, costPrice: 10000, sortOrder: 2 },
+  { sku: 'SU-KEM', name: 'Su kem', unit: 'hộp', category: 'Đồ ăn', price: 25000, costPrice: 15000, sortOrder: 3 },
+  { sku: 'KHAN-LEN', name: 'Khăn len', unit: 'cái', category: 'Phụ kiện', price: 50000, costPrice: 30000, sortOrder: 4 },
+  { sku: 'MOC-KHOA', name: 'Móc khoá', unit: 'cái', category: 'Phụ kiện', price: 15000, costPrice: 7000, sortOrder: 5 },
 ];
 
 async function main() {

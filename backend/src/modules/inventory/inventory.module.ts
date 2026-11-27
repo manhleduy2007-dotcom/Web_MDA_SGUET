@@ -18,6 +18,7 @@ import { IsInt, IsOptional } from 'class-validator';
 import { Type } from 'class-transformer';
 import { DataSource, EntityManager, FindOptionsRelations } from 'typeorm';
 import { AdminOnly, AuthUser, CurrentUser, isAdmin } from '../../common/auth';
+import { EventsService } from '../../common/events';
 import { paginate } from '../../common/http';
 import {
   MovementType,
@@ -50,6 +51,8 @@ export interface StockRow {
   name: string;
   unit: string;
   price: number;
+  category: string | null;
+  imageUrl: string | null;
   lowStockThreshold: number;
   warehouseId: number;
   quantity: number;
@@ -60,12 +63,17 @@ export class InventoryService {
   constructor(
     @InjectDataSource() private readonly ds: DataSource,
     private readonly ledger: StockLedgerService,
+    private readonly events: EventsService,
   ) {}
+
+  private notify(...warehouseIds: number[]) {
+    this.events.emit({ type: 'stock', warehouseIds });
+  }
 
   /** Bảng tồn kho: mọi mặt hàng đang bán × mọi kho đang hoạt động (thiếu = 0) */
   async stocks(warehouseId?: number): Promise<StockRow[]> {
     const rows = await this.ds.query(
-      `SELECT p.id AS "productId", p.sku, p.name, p.unit, p.price,
+      `SELECT p.id AS "productId", p.sku, p.name, p.unit, p.price, p.category, p.image_url AS "imageUrl",
               p.low_stock_threshold AS "lowStockThreshold",
               w.id AS "warehouseId", COALESCE(s.quantity, 0)::int AS quantity
        FROM products p
@@ -100,7 +108,7 @@ export class InventoryService {
 
   async createReceipt(dto: CreateReceiptDto, user: AuthUser) {
     const lines = normalizeLines(dto.items);
-    return this.ds.transaction(async (em) => {
+    const res = await this.ds.transaction(async (em) => {
       await this.ledger.loadWarehouse(em, dto.warehouseId);
       await this.ledger.loadProducts(em, lines.map((l) => l.productId), false);
 
@@ -129,6 +137,8 @@ export class InventoryService {
       );
       return receipt;
     });
+    this.notify(dto.warehouseId);
+    return res;
   }
 
   async receipts(q: ReceiptQueryDto) {
@@ -153,7 +163,7 @@ export class InventoryService {
       throw new BadRequestException('Kho nguồn và kho đích phải khác nhau');
     }
     const lines = normalizeLines(dto.items);
-    return this.ds.transaction(async (em) => {
+    const res = await this.ds.transaction(async (em) => {
       const [from, to] = await Promise.all([
         this.ledger.loadWarehouse(em, dto.fromWarehouseId),
         this.ledger.loadWarehouse(em, dto.toWarehouseId),
@@ -184,10 +194,12 @@ export class InventoryService {
       );
       return transfer;
     });
+    this.notify(dto.fromWarehouseId);
+    return res;
   }
 
   async receiveTransfer(id: number, dto: ReceiveTransferDto, user: AuthUser) {
-    return this.ds.transaction(async (em) => {
+    const res = await this.ds.transaction(async (em) => {
       const transfer = await this.lockTransfer(em, id, { items: { product: true }, fromWarehouse: true });
       if (transfer.status !== TransferStatus.IN_TRANSIT) {
         throw new BadRequestException('Phiếu chuyển đã được xử lý');
@@ -237,12 +249,14 @@ export class InventoryService {
         receivedAt: transfer.receivedAt,
         receiveNote: transfer.receiveNote,
       });
-      return { success: true, shortages };
+      return { success: true, shortages, warehouseId: transfer.toWarehouseId };
     });
+    this.notify(res.warehouseId);
+    return res;
   }
 
   async cancelTransfer(id: number, user: AuthUser) {
-    return this.ds.transaction(async (em) => {
+    const res = await this.ds.transaction(async (em) => {
       const transfer = await this.lockTransfer(em, id, { items: true });
       if (transfer.status !== TransferStatus.IN_TRANSIT) {
         throw new BadRequestException('Chỉ huỷ được phiếu đang vận chuyển');
@@ -264,8 +278,10 @@ export class InventoryService {
         })),
       );
       await em.update(StockTransfer, id, { status: TransferStatus.CANCELLED });
-      return { success: true };
+      return { success: true, warehouseId: transfer.fromWarehouseId };
     });
+    this.notify(res.warehouseId);
+    return res;
   }
 
   async transfers(q: TransferQueryDto) {
@@ -306,7 +322,7 @@ export class InventoryService {
   // ---------------- Điều chỉnh (kiểm kê, hư hỏng) ----------------
 
   async createAdjustment(dto: CreateAdjustmentDto, user: AuthUser) {
-    return this.ds.transaction(async (em) => {
+    const res = await this.ds.transaction(async (em) => {
       await this.ledger.loadWarehouse(em, dto.warehouseId);
       await this.ledger.loadProducts(em, dto.items.map((i) => i.productId), false);
       await this.ledger.applyMany(
@@ -323,6 +339,8 @@ export class InventoryService {
       );
       return { success: true };
     });
+    this.notify(dto.warehouseId);
+    return res;
   }
 }
 

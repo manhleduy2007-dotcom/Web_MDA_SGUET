@@ -1,0 +1,116 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { post } from '../api/client';
+
+type LiveEvent =
+  | { type: 'stock'; warehouseIds: number[] }
+  | { type: 'order'; id: number; status: string; shiftId: number | null }
+  | { type: 'donation'; id: number; status: string; shiftId: number | null }
+  | { type: 'shift'; id: number; warehouseId: number }
+  | { type: 'catalog' };
+
+export type LiveStatus = 'connecting' | 'online' | 'offline';
+
+const API_BASE = import.meta.env.VITE_API_URL ?? '';
+
+/**
+ * Kết nối real-time (Server-Sent Events). Máy khác bán hàng / nhập kho → màn hình này
+ * tự làm mới dữ liệu liên quan trong ~1 giây. Mất kết nối thì tự nối lại.
+ */
+export function useLiveEvents(enabled: boolean): LiveStatus {
+  const qc = useQueryClient();
+  const [status, setStatus] = useState<LiveStatus>('connecting');
+
+  useEffect(() => {
+    if (!enabled) return;
+    let es: EventSource | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
+    let stopped = false;
+
+    const handle = (e: LiveEvent) => {
+      switch (e.type) {
+        case 'stock':
+          qc.invalidateQueries({ queryKey: ['stocks'] });
+          qc.invalidateQueries({ queryKey: ['inventory'] });
+          break;
+        case 'order':
+          qc.invalidateQueries({ queryKey: ['orders'] });
+          qc.invalidateQueries({ queryKey: ['order', e.id] });
+          if (e.shiftId) qc.invalidateQueries({ queryKey: ['shift', e.shiftId] });
+          qc.invalidateQueries({ queryKey: ['bills'] });
+          break;
+        case 'donation':
+          qc.invalidateQueries({ queryKey: ['donations'] });
+          qc.invalidateQueries({ queryKey: ['donation', e.id] });
+          if (e.shiftId) qc.invalidateQueries({ queryKey: ['shift', e.shiftId] });
+          qc.invalidateQueries({ queryKey: ['bills'] });
+          break;
+        case 'shift':
+          qc.invalidateQueries({ queryKey: ['shifts'] });
+          qc.invalidateQueries({ queryKey: ['shift', e.id] });
+          break;
+        case 'catalog':
+          qc.invalidateQueries({ queryKey: ['products'] });
+          qc.invalidateQueries({ queryKey: ['stocks'] });
+          qc.invalidateQueries({ queryKey: ['settings'] });
+          break;
+      }
+    };
+
+    const connect = async () => {
+      if (stopped) return;
+      setStatus((s) => (s === 'online' ? 'connecting' : s));
+      try {
+        const { ticket } = await post<{ ticket: string }>('/events/ticket');
+        if (stopped) return;
+        es = new EventSource(`${API_BASE}/api/events/stream?ticket=${encodeURIComponent(ticket)}`);
+        es.onopen = () => {
+          attempt = 0;
+          setStatus('online');
+          // Vừa nối lại: làm mới toàn bộ để bù các sự kiện bị lỡ trong lúc mất mạng
+          qc.invalidateQueries();
+        };
+        es.onmessage = (m) => {
+          try {
+            handle(JSON.parse(m.data) as LiveEvent);
+          } catch {
+            /* bỏ qua sự kiện lỗi định dạng */
+          }
+        };
+        es.onerror = () => {
+          es?.close();
+          scheduleRetry();
+        };
+      } catch {
+        scheduleRetry();
+      }
+    };
+
+    const scheduleRetry = () => {
+      if (stopped) return;
+      setStatus('offline');
+      attempt += 1;
+      const delay = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+      retryTimer = setTimeout(connect, delay);
+    };
+
+    const onOnline = () => {
+      clearTimeout(retryTimer);
+      es?.close();
+      attempt = 0;
+      void connect();
+    };
+    window.addEventListener('online', onOnline);
+    void connect();
+
+    return () => {
+      stopped = true;
+      clearTimeout(retryTimer);
+      es?.close();
+      window.removeEventListener('online', onOnline);
+    };
+  }, [enabled, qc]);
+
+  return status;
+}

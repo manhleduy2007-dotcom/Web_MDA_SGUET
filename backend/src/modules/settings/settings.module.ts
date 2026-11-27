@@ -1,14 +1,49 @@
-import { Body, Controller, Get, Injectable, Module, Put } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Injectable,
+  Module,
+  Param,
+  ParseEnumPipe,
+  Post,
+  Put,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
-import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional, IsString, IsUrl, Matches, MaxLength, ValidateIf } from 'class-validator';
 import { Repository } from 'typeorm';
 import { AdminOnly } from '../../common/auth';
-import { Setting } from '../../database/entities';
+import { EventsService } from '../../common/events';
+import { MAX_IMAGE_BYTES, StorageService } from '../../common/storage';
+import { FundType, Setting } from '../../database/entities';
 
-/** Cấu hình tài khoản nhận chuyển khoản (hiển thị QR VietQR) */
-export class PaymentSettingsDto {
-  /** Mã BIN ngân hàng theo chuẩn Napas, VD: 970436 (Vietcombank), 970422 (MB) */
+/**
+ * Cách hiển thị QR thanh toán của mỗi quỹ:
+ *  - VIETQR    : tạo QR VietQR có sẵn số tiền + nội dung (cần mã BIN + số tài khoản).
+ *                Quỹ nhóm MoMo dùng được nếu lấy được số TK tương ứng trong "QR góp quỹ".
+ *  - STATIC_QR : hiển thị ảnh QR cố định (VD ảnh "QR góp quỹ" MoMo) + số tiền, mã đơn để khách tự nhập.
+ *  - NONE      : chưa cấu hình.
+ */
+export enum QrMode {
+  VIETQR = 'VIETQR',
+  STATIC_QR = 'STATIC_QR',
+  NONE = 'NONE',
+}
+
+export class FundSettingsDto {
+  @IsEnum(QrMode)
+  mode: QrMode;
+
   @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  displayName?: string;
+
+  @ValidateIf((o: FundSettingsDto) => o.mode === QrMode.VIETQR)
   @Matches(/^\d{6}$/, { message: 'Mã BIN ngân hàng gồm 6 chữ số' })
   bankBin?: string;
 
@@ -17,7 +52,7 @@ export class PaymentSettingsDto {
   @MaxLength(60)
   bankName?: string;
 
-  @IsOptional()
+  @ValidateIf((o: FundSettingsDto) => o.mode === QrMode.VIETQR)
   @Matches(/^[0-9A-Za-z]{4,30}$/, { message: 'Số tài khoản không hợp lệ' })
   accountNo?: string;
 
@@ -25,62 +60,215 @@ export class PaymentSettingsDto {
   @IsString()
   @MaxLength(100)
   accountName?: string;
+
+  /** Link xem quỹ (MoMo) để nhân sự mở kiểm tra biến động số dư */
+  @IsOptional()
+  @ValidateIf((o: FundSettingsDto) => !!o.fundLink)
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true }, { message: 'Link quỹ phải bắt đầu bằng https://' })
+  @MaxLength(500)
+  fundLink?: string;
 }
 
-const KEYS = {
-  bankBin: 'payment.bankBin',
-  bankName: 'payment.bankName',
-  accountNo: 'payment.accountNo',
-  accountName: 'payment.accountName',
-} as const;
+export class GeneralSettingsDto {
+  /** Bắt buộc chụp bill trước khi xác nhận đơn chuyển khoản */
+  @IsBoolean()
+  requireBillForTransfer: boolean;
+}
 
-export type PaymentSettings = Required<PaymentSettingsDto>;
+export interface FundSettings {
+  mode: QrMode;
+  displayName: string;
+  bankBin: string;
+  bankName: string;
+  accountNo: string;
+  accountName: string;
+  fundLink: string;
+  qrImageUrl: string | null;
+}
+
+export interface GeneralSettings {
+  requireBillForTransfer: boolean;
+}
+
+export interface PaymentInfo {
+  fund: FundType;
+  fundName: string;
+  mode: QrMode;
+  /** Ảnh QR để hiển thị (VietQR động hoặc ảnh tĩnh) */
+  qrUrl: string | null;
+  /** true nếu QR đã chứa sẵn số tiền + nội dung */
+  qrHasAmount: boolean;
+  bankName: string;
+  accountNo: string;
+  accountName: string;
+  fundLink: string;
+  amount: number;
+  content: string;
+}
+
+const FUND_KEY = (f: FundType) => `fund.${f}`;
+const GENERAL_KEY = 'general';
+const DEFAULT_NAMES: Record<FundType, string> = {
+  [FundType.SALES]: 'Quỹ bán hàng',
+  [FundType.DONATION]: 'Quỹ quyên góp',
+};
+const DEFAULT_GENERAL: GeneralSettings = { requireBillForTransfer: true };
 
 @Injectable()
 export class SettingsService {
-  constructor(@InjectRepository(Setting) private readonly repo: Repository<Setting>) {}
+  constructor(
+    @InjectRepository(Setting) private readonly repo: Repository<Setting>,
+    private readonly storage: StorageService,
+  ) {}
 
-  async getPayment(): Promise<PaymentSettings> {
-    const rows = await this.repo.find();
-    const map = new Map(rows.map((r) => [r.key, r.value]));
+  async getAll() {
+    const [sales, donation, general] = await Promise.all([
+      this.getFund(FundType.SALES),
+      this.getFund(FundType.DONATION),
+      this.getGeneral(),
+    ]);
+    return { funds: { SALES: sales, DONATION: donation }, general };
+  }
+
+  async getFund(fund: FundType): Promise<FundSettings> {
+    const raw = await this.readJson<Partial<FundSettings> & { qrImageKey?: string }>(FUND_KEY(fund));
+    const legacy = fund === FundType.SALES && !raw ? await this.legacySalesFund() : null;
+    const v: Partial<FundSettings> & { qrImageKey?: string } = raw ?? legacy ?? {};
     return {
-      bankBin: map.get(KEYS.bankBin) ?? '',
-      bankName: map.get(KEYS.bankName) ?? '',
-      accountNo: map.get(KEYS.accountNo) ?? '',
-      accountName: map.get(KEYS.accountName) ?? '',
+      mode: v.mode ?? QrMode.NONE,
+      displayName: v.displayName || DEFAULT_NAMES[fund],
+      bankBin: v.bankBin ?? '',
+      bankName: v.bankName ?? '',
+      accountNo: v.accountNo ?? '',
+      accountName: v.accountName ?? '',
+      fundLink: v.fundLink ?? '',
+      qrImageUrl: v.qrImageKey ? this.storage.publicUrl(v.qrImageKey) : null,
     };
   }
 
-  async updatePayment(dto: PaymentSettingsDto) {
-    const rows = (Object.keys(KEYS) as (keyof typeof KEYS)[])
-      .filter((k) => dto[k] !== undefined)
-      .map((k) => ({ key: KEYS[k], value: (dto[k] ?? '').trim() }));
-    if (rows.length) await this.repo.upsert(rows, ['key']);
-    return this.getPayment();
+  async updateFund(fund: FundType, dto: FundSettingsDto) {
+    const current = (await this.readJson<Record<string, unknown>>(FUND_KEY(fund))) ?? {};
+    const next = {
+      ...current,
+      mode: dto.mode,
+      displayName: dto.displayName?.trim() || DEFAULT_NAMES[fund],
+      bankBin: dto.bankBin?.trim() ?? '',
+      bankName: dto.bankName?.trim() ?? '',
+      accountNo: dto.accountNo?.trim() ?? '',
+      accountName: dto.accountName?.trim().toUpperCase() ?? '',
+      fundLink: dto.fundLink?.trim() ?? '',
+    };
+    await this.writeJson(FUND_KEY(fund), next);
+    return this.getFund(fund);
   }
 
-  /** Ảnh QR VietQR đã điền sẵn số tiền + nội dung CK. null nếu chưa cấu hình tài khoản. */
-  static buildQrUrl(s: PaymentSettings, amount: number, content: string): string | null {
-    if (!s.bankBin || !s.accountNo) return null;
-    const params = new URLSearchParams({ amount: String(amount), addInfo: content });
-    if (s.accountName) params.set('accountName', s.accountName);
-    return `https://img.vietqr.io/image/${s.bankBin}-${encodeURIComponent(s.accountNo)}-compact2.png?${params}`;
+  async uploadFundQr(fund: FundType, file: Express.Multer.File | undefined) {
+    const stored = await this.storage.saveImage(file?.buffer, 'public', 'fund-qr');
+    const current = (await this.readJson<Record<string, unknown>>(FUND_KEY(fund))) ?? {};
+    const oldKey = current.qrImageKey as string | undefined;
+    await this.writeJson(FUND_KEY(fund), { ...current, qrImageKey: stored.key });
+    await this.storage.remove(oldKey);
+    return this.getFund(fund);
+  }
+
+  async getGeneral(): Promise<GeneralSettings> {
+    return { ...DEFAULT_GENERAL, ...((await this.readJson<GeneralSettings>(GENERAL_KEY)) ?? {}) };
+  }
+
+  async updateGeneral(dto: GeneralSettingsDto) {
+    await this.writeJson(GENERAL_KEY, { requireBillForTransfer: dto.requireBillForTransfer });
+    return this.getGeneral();
+  }
+
+  /** Thông tin thanh toán chuyển khoản hiển thị cho 1 đơn / 1 khoản quyên góp */
+  async paymentInfo(fund: FundType, amount: number, content: string): Promise<PaymentInfo> {
+    const s = await this.getFund(fund);
+    let qrUrl: string | null = null;
+    let qrHasAmount = false;
+    if (s.mode === QrMode.VIETQR && s.bankBin && s.accountNo) {
+      const params = new URLSearchParams({ amount: String(amount), addInfo: content });
+      if (s.accountName) params.set('accountName', s.accountName);
+      qrUrl = `https://img.vietqr.io/image/${s.bankBin}-${encodeURIComponent(s.accountNo)}-compact2.png?${params}`;
+      qrHasAmount = true;
+    } else if (s.mode === QrMode.STATIC_QR && s.qrImageUrl) {
+      qrUrl = s.qrImageUrl;
+    }
+    return {
+      fund,
+      fundName: s.displayName,
+      mode: s.mode,
+      qrUrl,
+      qrHasAmount,
+      bankName: s.bankName,
+      accountNo: s.accountNo,
+      accountName: s.accountName,
+      fundLink: s.fundLink,
+      amount,
+      content,
+    };
+  }
+
+  private async legacySalesFund(): Promise<Partial<FundSettings> | null> {
+    const rows = await this.repo.find();
+    const m = new Map(rows.map((r) => [r.key, r.value]));
+    if (!m.get('payment.bankBin') || !m.get('payment.accountNo')) return null;
+    return {
+      mode: QrMode.VIETQR,
+      bankBin: m.get('payment.bankBin'),
+      bankName: m.get('payment.bankName') ?? '',
+      accountNo: m.get('payment.accountNo'),
+      accountName: m.get('payment.accountName') ?? '',
+    };
+  }
+
+  private async readJson<T>(key: string): Promise<T | null> {
+    const row = await this.repo.findOneBy({ key });
+    if (!row) return null;
+    try {
+      return JSON.parse(row.value) as T;
+    } catch {
+      return null;
+    }
+  }
+
+  private async writeJson(key: string, value: unknown) {
+    const json = JSON.stringify(value);
+    if (json.length > 1000) throw new BadRequestException('Cấu hình quá dài');
+    await this.repo.upsert({ key, value: json }, ['key']);
   }
 }
 
 @Controller('settings')
 export class SettingsController {
-  constructor(private readonly service: SettingsService) {}
+  constructor(
+    private readonly service: SettingsService,
+    private readonly events: EventsService,
+  ) {}
 
-  @Get('payment')
-  getPayment() {
-    return this.service.getPayment();
+  @Get()
+  getAll() {
+    return this.service.getAll();
   }
 
   @AdminOnly()
-  @Put('payment')
-  updatePayment(@Body() dto: PaymentSettingsDto) {
-    return this.service.updatePayment(dto);
+  @Put('funds/:fund')
+  async updateFund(@Param('fund', new ParseEnumPipe(FundType)) fund: FundType, @Body() dto: FundSettingsDto) {
+    const res = await this.service.updateFund(fund, dto);
+    this.events.emit({ type: 'catalog' });
+    return res;
+  }
+
+  @AdminOnly()
+  @Post('funds/:fund/qr-image')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES } }))
+  uploadFundQr(@Param('fund', new ParseEnumPipe(FundType)) fund: FundType, @UploadedFile() file?: Express.Multer.File) {
+    return this.service.uploadFundQr(fund, file);
+  }
+
+  @AdminOnly()
+  @Put('general')
+  updateGeneral(@Body() dto: GeneralSettingsDto) {
+    return this.service.updateGeneral(dto);
   }
 }
 

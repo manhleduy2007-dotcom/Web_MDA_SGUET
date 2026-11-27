@@ -6,6 +6,7 @@ import {
   IsEnum,
   IsInt,
   IsISO8601,
+  IsUUID,
   IsOptional,
   IsString,
   MaxLength,
@@ -39,6 +40,11 @@ export class CreateOrderDto {
   @MaxLength(500)
   note?: string;
 
+  /** UUID sinh ở client cho mỗi lần bấm "Thanh toán" – gửi lại cùng mã thì không tạo đơn mới */
+  @IsOptional()
+  @IsUUID()
+  clientRequestId?: string;
+
   @ValidateNested({ each: true })
   @Type(() => QtyLineDto)
   @ArrayMinSize(1, { message: 'Giỏ hàng trống' })
@@ -47,6 +53,11 @@ export class CreateOrderDto {
 }
 
 export class ConfirmPaymentDto {
+  /** Nhân sự đã mở quỹ và thấy tiền vào (bắt buộc với chuyển khoản) */
+  @IsOptional()
+  @IsBoolean()
+  fundChecked?: boolean;
+
   @IsOptional()
   @IsString()
   @MaxLength(120)

@@ -29,6 +29,8 @@ services:
       SEPAY_WEBHOOK_KEY: ${SEPAY_WEBHOOK_KEY:-}
       SEED_ADMIN_USERNAME: ${SEED_ADMIN_USERNAME:-admin}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin@123}
+    volumes:
+      - uploads:/app/uploads
 
   web:
     build: ./frontend
@@ -39,3 +41,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:

@@ -1,8 +1,11 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { mkdirSync } from 'fs';
 import helmet from 'helmet';
+import { join } from 'path';
 import { AppModule } from './app.module';
+import { StorageService } from './common/storage';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -13,7 +16,13 @@ async function bootstrap() {
 
   // Cần khi chạy sau reverse proxy (Render, Railway, Nginx) để rate-limit đúng IP
   app.set('trust proxy', 1);
-  app.use(helmet());
+  // cross-origin: cho phép frontend ở domain khác hiển thị ảnh sản phẩm / QR quỹ
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+
+  // Ảnh public (sản phẩm, QR quỹ). Ảnh bill nằm ở thư mục private, chỉ đọc qua API có đăng nhập.
+  const publicDir = join(app.get(StorageService).root, 'public');
+  mkdirSync(publicDir, { recursive: true });
+  app.useStaticAssets(publicDir, { prefix: '/api/files/public/', index: false, dotfiles: 'deny', maxAge: '7d' });
   app.enableCors({
     origin: (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(',').map((s) => s.trim()),
     credentials: false,

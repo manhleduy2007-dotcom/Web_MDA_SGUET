@@ -4,6 +4,7 @@ import { App, Button, Card, Checkbox, Col, Input, Modal, Row, Select, Space, Tab
 import { useState } from 'react';
 import { errorMessage, get, post } from '../api/client';
 import type { Order, OrderStatus, Paginated, PaymentMethod } from '../api/types';
+import BillImage from '../components/BillImage';
 import PaymentModal from '../components/PaymentModal';
 import { useAuth } from '../hooks/auth';
 import { useWarehouses } from '../hooks/queries';
@@ -165,6 +166,12 @@ export default function OrdersPage() {
             { title: 'Tổng tiền', dataIndex: 'totalAmount', align: 'right', render: (v) => <b>{money(v)}</b> },
             { title: 'Hình thức', dataIndex: 'paymentMethod', render: (v: PaymentMethod) => PAYMENT_METHOD[v] },
             {
+              title: 'Bill',
+              dataIndex: 'billId',
+              render: (v: number | null, o) =>
+                o.paymentMethod !== 'TRANSFER' ? '' : v ? <BillImage billId={v} size={40} /> : <Typography.Text type="warning">Chưa có</Typography.Text>,
+            },
+            {
               title: 'Trạng thái',
               dataIndex: 'status',
               render: (v: OrderStatus) => <Tag color={ORDER_STATUS[v].color}>{ORDER_STATUS[v].label}</Tag>,
@@ -179,7 +186,7 @@ export default function OrdersPage() {
                 <Space>
                   {o.status === 'PENDING_PAYMENT' && (
                     <Button size="small" type="primary" icon={<QrcodeOutlined />} onClick={() => setQrOrderId(o.id)}>
-                      QR
+                      Xác nhận
                     </Button>
                   )}
                   {canCancel(o) && (
@@ -194,7 +201,7 @@ export default function OrdersPage() {
         />
       </Card>
 
-      <PaymentModal orderId={qrOrderId} onClose={() => setQrOrderId(null)} />
+      <PaymentModal target={qrOrderId ? { kind: 'order', id: qrOrderId } : null} onClose={() => setQrOrderId(null)} />
       <Modal
         title={`Huỷ đơn ${cancelling?.code ?? ''}`}
         open={!!cancelling}

@@ -11,7 +11,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Product, Warehouse } from './catalog.entity';
-import { DonationType, OrderStatus, PaymentMethod } from './enums';
+import { DonationStatus, OrderStatus, PaymentMethod } from './enums';
 import { Shift } from './shift.entity';
 import { User } from './user.entity';
 
@@ -49,6 +49,10 @@ export class Order {
 
   @Column({ type: 'varchar', length: 500, nullable: true })
   note: string | null;
+
+  /** Mã do client sinh mỗi lần bấm thanh toán – chống tạo đơn trùng khi mạng chập chờn */
+  @Column({ name: 'client_request_id', type: 'uuid', nullable: true, unique: true })
+  clientRequestId: string | null;
 
   /** Mã giao dịch ngân hàng (khi xác nhận tự động qua webhook) */
   @Column({ name: 'payment_ref', type: 'varchar', length: 120, nullable: true })
@@ -162,10 +166,16 @@ export class PaymentTransaction {
 }
 
 @Entity('donations')
+@Index(['status', 'createdAt'])
 export class Donation {
   @PrimaryGeneratedColumn()
   id: number;
 
+  /** Mã quyên góp, dùng làm nội dung chuyển khoản (VD: MDQ7K3P9Q) */
+  @Column({ type: 'varchar', length: 20, unique: true })
+  code: string;
+
+  @Index()
   @Column({ name: 'shift_id', type: 'int', nullable: true })
   shiftId: number | null;
 
@@ -175,25 +185,39 @@ export class Donation {
   @Column({ name: 'donor_phone', type: 'varchar', length: 20, nullable: true })
   donorPhone: string | null;
 
-  @Column({ type: 'enum', enum: DonationType })
-  type: DonationType;
-
-  @Column({ type: 'int', default: 0 })
+  @Column({ type: 'int' })
   amount: number;
 
-  @Column({ name: 'payment_method', type: 'enum', enum: PaymentMethod, nullable: true })
-  paymentMethod: PaymentMethod | null;
+  @Column({ name: 'payment_method', type: 'enum', enum: PaymentMethod })
+  paymentMethod: PaymentMethod;
 
-  @Column({ name: 'items_description', type: 'varchar', length: 1000, nullable: true })
-  itemsDescription: string | null;
+  @Column({ type: 'enum', enum: DonationStatus, default: DonationStatus.PENDING_PAYMENT })
+  status: DonationStatus;
 
   @Column({ type: 'varchar', length: 500, nullable: true })
   note: string | null;
 
+  @Column({ name: 'client_request_id', type: 'uuid', nullable: true, unique: true })
+  clientRequestId: string | null;
+
+  @Column({ name: 'payment_ref', type: 'varchar', length: 120, nullable: true })
+  paymentRef: string | null;
+
   @Column({ name: 'created_by_id', type: 'int' })
   createdById: number;
 
-  @Index()
+  @Column({ name: 'confirmed_by_id', type: 'int', nullable: true })
+  confirmedById: number | null;
+
+  @Column({ name: 'confirmed_at', type: 'timestamptz', nullable: true })
+  confirmedAt: Date | null;
+
+  @Column({ name: 'cancelled_at', type: 'timestamptz', nullable: true })
+  cancelledAt: Date | null;
+
+  @Column({ name: 'cancel_reason', type: 'varchar', length: 500, nullable: true })
+  cancelReason: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
@@ -204,6 +228,57 @@ export class Donation {
   @ManyToOne(() => User)
   @JoinColumn({ name: 'created_by_id' })
   createdBy: User;
+
+  @ManyToOne(() => User, { nullable: true })
+  @JoinColumn({ name: 'confirmed_by_id' })
+  confirmedBy: User | null;
+}
+
+/**
+ * Ảnh bill chuyển khoản. Mỗi đơn / khoản quyên góp có tối đa 1 bill (chụp lại = thay thế).
+ * File lưu ở thư mục private, chỉ xem được khi đăng nhập.
+ */
+@Entity('payment_bills')
+@Index(['createdAt'])
+export class PaymentBill {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Index({ unique: true, where: '"order_id" IS NOT NULL' })
+  @Column({ name: 'order_id', type: 'int', nullable: true })
+  orderId: number | null;
+
+  @Index({ unique: true, where: '"donation_id" IS NOT NULL' })
+  @Column({ name: 'donation_id', type: 'int', nullable: true })
+  donationId: number | null;
+
+  /** Đường dẫn tương đối trong thư mục lưu trữ */
+  @Column({ name: 'file_key', type: 'varchar', length: 255 })
+  fileKey: string;
+
+  @Column({ name: 'mime_type', type: 'varchar', length: 50 })
+  mimeType: string;
+
+  @Column({ name: 'size_bytes', type: 'int' })
+  sizeBytes: number;
+
+  @Column({ name: 'uploaded_by_id', type: 'int' })
+  uploadedById: number;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt: Date;
+
+  @ManyToOne(() => Order, { nullable: true, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'order_id' })
+  order: Order | null;
+
+  @ManyToOne(() => Donation, { nullable: true, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'donation_id' })
+  donation: Donation | null;
+
+  @ManyToOne(() => User)
+  @JoinColumn({ name: 'uploaded_by_id' })
+  uploadedBy: User;
 }
 
 @Entity('settings')

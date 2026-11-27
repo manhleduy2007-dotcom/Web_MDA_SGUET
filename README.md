@@ -6,28 +6,42 @@ Hệ thống thay cho Google Sheet trong sự kiện **Mùa Đông Ấm**: nhân
 |---|---|
 | Frontend | React 19 + Vite + TypeScript + Ant Design 5 + TanStack Query |
 | Backend | NestJS 11 + TypeORM + PostgreSQL 16, JWT |
-| Thanh toán | QR VietQR (điền sẵn số tiền + nội dung), tuỳ chọn tự xác nhận qua webhook SePay |
+| Thanh toán | 2 quỹ (bán hàng / quyên góp): QR VietQR có sẵn số tiền, hoặc ảnh QR tĩnh MoMo |
+| Real-time | Server-Sent Events – tồn kho, đơn, ca tự cập nhật giữa các máy |
+| Báo cáo | Theo ngày / theo ca, xuất Excel 6 sheet (exceljs) |
 
 ## Chức năng
 
-**Thành viên (MEMBER)**
-- **Bán hàng** (tối ưu cho điện thoại): chạm chọn mặt hàng → nhập tên người mua → chọn *Tiền mặt* (tính tiền thừa) hoặc *Chuyển khoản* (hiện QR đúng số tiền, nội dung = mã đơn). Không bán quá tồn kho, kể cả khi nhiều người bán cùng lúc.
-- **Ca trực**: mở ca (nhận bàn giao tiền mặt từ ca trước, chọn thành viên, kiểm đếm hàng thực tế so với hệ thống), kết ca (đếm tiền mặt, đối chiếu với số dự kiến, kiểm đếm hàng cuối ca). Mọi chênh lệch được ghi lại và cảnh báo.
-- **Kho**: xem tồn theo từng kho, tạo / nhận phiếu **chuyển kho** (VD: Xuân Thuỷ → Hoà Lạc) có ghi hao hụt, xem lịch sử biến động.
-- **Quyên góp**: ghi nhận tiền (tiền mặt/CK) hoặc đồ vật, gắn vào ca để tính tiền bàn giao.
-- **Đơn hàng**: tra cứu, mở lại QR, xác nhận đã nhận tiền, huỷ đơn chưa thanh toán (hàng tự hoàn kho).
+**Thành viên (MEMBER)** – tối ưu cho điện thoại, ít thao tác nhất
+- **Bán hàng kiểu Shopee**: lọc theo danh mục, chọn số lượng bằng nút − / +, bấm **Thêm vào giỏ** → giỏ hàng (icon có số lượng) → nhập tên người mua → *Chuyển khoản* hoặc *Tiền mặt* (tính sẵn tiền thừa).
+- **Xác nhận chuyển khoản “khớp cả ba mới giao hàng”**: (1) đơn đã ghi tự động, (2) **chụp bill** bằng camera điện thoại, (3) mở link quỹ và tích *Đã thấy tiền vào quỹ*. Nút *Xác nhận & giao hàng* khoá cho tới khi đủ.
+- **Vào ca 1 chạm**: trưởng ca mở ca (nhận tiền bàn giao, đếm hàng), thành viên bấm *Vào ca* là bán được.
+- **Kết ca**: đếm tiền mặt so với dự kiến, đối chiếu tổng chuyển khoản với quỹ, kiểm đếm hàng; cảnh báo đơn thiếu bill.
+- **Quyên góp tiền**: tiền mặt hoặc QR của *quỹ quyên góp*, cùng quy trình xác nhận + chụp bill.
+- **Kho**: tồn theo kho, chuyển kho 2 bước (có ghi hao hụt), lịch sử biến động.
 
 **Quản trị (ADMIN)**
-- Tổng quan: quỹ quyên góp (lãi bán hàng + tiền góp), doanh thu theo ngày / điểm bán, hàng bán chạy, cảnh báo sắp hết hàng.
-- Nhập hàng (có giá vốn), điều chỉnh tồn kho (kiểm kê, hư hỏng), huỷ đơn đã thanh toán.
-- Quản lý mặt hàng, kho / điểm bán, nhân sự (thêm hàng loạt bằng cách dán từ Google Sheet), cấu hình tài khoản nhận tiền.
+- **Báo cáo** theo ngày và theo ca: từng món đã bán, tiền mặt / chuyển khoản, lãi, quyên góp, chênh lệch. **Xuất Excel** gồm: Theo ngày · SL từng món theo ngày · Theo ca · Chi tiết đơn · Quyên góp · Bill chuyển khoản.
+- **Bill chuyển khoản**: xem toàn bộ ảnh bill kèm người bán, khách, các món, số tiền, giờ chụp; lọc theo ngày / người bán.
+- Tổng quan, nhập hàng, điều chỉnh tồn, mặt hàng (danh mục + ảnh), kho / điểm bán, nhân sự (thêm hàng loạt), **cài đặt 2 quỹ** và bật/tắt bắt buộc chụp bill.
 
 ### Quy tắc nghiệp vụ chính
 - Mỗi điểm bán chỉ có **1 ca đang mở**. Thành viên chỉ bán được khi thuộc ca đang mở ở điểm đó (admin bán được ngoài ca).
 - Đơn **tiền mặt** → "Đã thanh toán" ngay. Đơn **chuyển khoản** → "Chờ thanh toán" (đã giữ hàng) cho tới khi xác nhận; huỷ thì hoàn hàng.
-- Không kết ca được nếu còn đơn chờ thanh toán.
+- Không kết ca được nếu còn đơn hoặc khoản quyên góp chờ thanh toán.
+- **Chống tạo đơn trùng**: mỗi lần bấm thanh toán gửi kèm một mã (`clientRequestId`). Mạng chập chờn, bấm lại hay gửi trùng → server trả về đúng đơn cũ.
+- **Không bán quá tồn kho** kể cả nhiều máy bán cùng lúc (trừ kho bằng 1 câu SQL có điều kiện + ràng buộc `quantity >= 0`).
 - Tiền mặt dự kiến = bàn giao đầu ca + bán tiền mặt + quyên góp tiền mặt. Số này được **chốt lúc kết ca**.
 - Mọi thay đổi tồn kho đi qua một sổ cái (`stock_movements`) – truy vết được ai làm gì, lúc nào, tồn sau bao nhiêu.
+
+## Nâng cấp từ bản trước
+
+```bash
+git pull
+cd backend && npm install && npm run migration:run   # thêm bảng bill, danh mục, quyên góp mới...
+cd ../frontend && npm install
+```
+Dữ liệu cũ được giữ nguyên: quyên góp cũ được đánh dấu *đã xác nhận*, quyên góp hiện vật cũ được đánh dấu *đã huỷ*, điểm `VNU` đổi thành `G3`.
 
 ## Chạy local (dev)
 
@@ -63,14 +77,25 @@ API tự chạy migration khi khởi động. Frontend (nginx) phục vụ SPA v
 
 Có thể deploy tách: backend lên Render/Railway (biến `DATABASE_URL`, `DATABASE_SSL=true` nếu DB yêu cầu SSL, `RUN_MIGRATIONS=true`), frontend lên Vercel/Netlify với `VITE_API_URL=https://api-cua-ban` và thêm domain frontend vào `CORS_ORIGINS`.
 
-## Thanh toán chuyển khoản
+## Thanh toán chuyển khoản (2 quỹ MoMo)
 
-1. Admin vào **Cài đặt** → chọn ngân hàng, số tài khoản, tên chủ TK. Màn bán hàng sẽ hiện QR VietQR (quét bằng mọi app ngân hàng / ví hỗ trợ VietQR).
-2. **Xác nhận thủ công** (mặc định): nhân sự kiểm tra app ngân hàng / lịch sử giao dịch quỹ rồi bấm *Đã nhận tiền*.
-3. **Tự động** (tuỳ chọn): đăng ký [SePay](https://sepay.vn), liên kết tài khoản, tạo webhook:
+Admin vào **Cài đặt**, cấu hình riêng *Quỹ bán hàng* và *Quỹ quyên góp*:
+- **Ảnh QR tĩnh**: tải ảnh “QR góp quỹ” trong MoMo. Màn thanh toán hiện ảnh này + số tiền + mã đơn để khách tự nhập.
+- **VietQR (có số tiền)**: nhập ngân hàng + số tài khoản → QR đã điền sẵn số tiền và nội dung. Ví MoMo có số TK tương ứng tại BVBank (xem trong “QR nhận tiền” của MoMo). Chuyển thử 1.000đ trước khi dùng.
+- **Link xem quỹ**: nút *Mở quỹ* trên màn xác nhận để nhân sự kiểm tra biến động số dư.
+
+MoMo không có API báo tiền về, nên nhân sự xác nhận theo checklist (bill + kiểm tra quỹ). Nếu sau này dùng tài khoản ngân hàng, có thể bật xác nhận **tự động**: đăng ký [SePay](https://sepay.vn), liên kết tài khoản, tạo webhook:
    - URL: `https://<domain>/api/payments/sepay/webhook`
    - Kiểu xác thực: API Key → đặt cùng giá trị với `SEPAY_WEBHOOK_KEY` của backend.
-   Khi tiền về có nội dung chứa mã đơn (VD `MDA7K3P9Q`) và đủ số tiền, đơn tự chuyển *Đã thanh toán*, màn QR tự báo "Đã nhận tiền". Webhook chống xử lý trùng và lưu nhật ký ở bảng `payment_transactions`.
+   Khi tiền về có nội dung chứa mã đơn (`MDA…`) hoặc mã quyên góp (`MDQ…`) và đủ số tiền, tự chuyển *Đã thanh toán*. Webhook chống xử lý trùng và lưu nhật ký ở bảng `payment_transactions`.
+
+## Ảnh (bill, sản phẩm, QR quỹ)
+
+- Lưu trên ổ đĩa server, thư mục `UPLOAD_DIR` (mặc định `backend/uploads`). Ảnh được **nén trên điện thoại** trước khi gửi (~200–400KB/ảnh).
+- `uploads/public/` (ảnh sản phẩm, QR quỹ) phục vụ công khai tại `/api/files/public/...`; `uploads/private/` (bill) **chỉ xem được khi đăng nhập**.
+- Server kiểm tra định dạng thật của file (JPG/PNG/WEBP), giới hạn 6MB.
+- Khi deploy: thư mục này phải nằm trên ổ đĩa bền vững (Docker đã cấu hình volume `uploads`). Một số host miễn phí xoá ổ đĩa khi khởi động lại – khi đó cần gắn persistent disk.
+- Real-time dùng bộ nhớ trong của 1 tiến trình API: chạy **1 instance** backend (đủ cho quy mô CLB).
 
 ## Cấu trúc
 
@@ -78,8 +103,10 @@ Có thể deploy tách: backend lên Render/Railway (biến `DATABASE_URL`, `DAT
 backend/src
   common/            auth guard, phân quyền, xử lý lỗi, phân trang
   database/          entities, migrations, data-source, seed
+  common/            + storage (lưu ảnh), events (real-time SSE), codes
   modules/
-    auth  users  catalog (kho, mặt hàng)
+    auth  users  catalog (kho, mặt hàng, danh mục, ảnh)
+    bills            ảnh bill chuyển khoản
     inventory        sổ cái tồn kho, nhập, chuyển, điều chỉnh
     shifts           ca trực, bàn giao, kiểm đếm, đối soát
     orders           bán hàng, QR, xác nhận, huỷ, webhook SePay
@@ -98,6 +125,12 @@ frontend/src
 | POST | `/api/inventory/receipts` · `/api/inventory/adjustments` | admin |
 | GET/POST | `/api/shifts` · `/api/shifts/current` · `/api/shifts/:id/close` | member (kết ca: trưởng ca/admin) |
 | POST | `/api/orders` · `/:id/confirm-payment` · `/:id/cancel` | member |
-| POST | `/api/donations` | member |
+| POST | `/api/orders/:id/bill` · `/api/donations/:id/bill` (multipart `file`) | member trong ca |
+| POST | `/api/shifts/:id/join` | member |
+| POST | `/api/donations` · `/:id/confirm` · `/:id/cancel` | member |
+| GET | `/api/bills` · `/api/bills/:id/image` | admin · đăng nhập |
+| GET | `/api/reports/daily` · `/shifts` · `/export.xlsx` | admin |
+| GET/PUT | `/api/settings` · `/settings/funds/:fund` · `/settings/general` | đăng nhập · admin |
+| POST + SSE | `/api/events/ticket` → `/api/events/stream?ticket=` | đăng nhập |
 | GET | `/api/reports/dashboard?from=&to=` | admin |
 | POST | `/api/payments/sepay/webhook` | API key |

@@ -6,7 +6,7 @@ import {
   StockTransfer,
   StockTransferItem,
 } from './inventory.entity';
-import { Donation, Order, OrderItem, PaymentTransaction, Setting } from './sales.entity';
+import { Donation, Order, OrderItem, PaymentBill, PaymentTransaction, Setting } from './sales.entity';
 import { Shift, ShiftMember, ShiftStockCheck } from './shift.entity';
 import { User } from './user.entity';
 
@@ -34,5 +34,6 @@ export const ENTITIES = [
   OrderItem,
   PaymentTransaction,
   Donation,
+  PaymentBill,
   Setting,
 ];

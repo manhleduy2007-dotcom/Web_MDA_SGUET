@@ -53,6 +53,11 @@ export class Product {
   @Column({ type: 'varchar', length: 20, default: 'cái' })
   unit: string;
 
+  /** Danh mục hiển thị ở màn bán hàng (Đồ ăn, Đồ uống...) */
+  @Index()
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  category: string | null;
+
   /** Giá bán (VND) */
   @Column({ type: 'int' })
   price: number;

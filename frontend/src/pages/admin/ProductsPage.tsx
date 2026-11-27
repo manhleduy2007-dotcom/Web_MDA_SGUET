@@ -1,10 +1,11 @@
-import { EditOutlined, PlusOutlined } from '@ant-design/icons';
-import { useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Col, Form, Input, InputNumber, Modal, Row, Switch, Table, Tag, Typography } from 'antd';
-import { useState } from 'react';
-import { errorMessage, patch, post } from '../../api/client';
+import { EditOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { App, AutoComplete, Button, Card, Col, Form, Input, InputNumber, Modal, Row, Space, Switch, Table, Tag, Typography } from 'antd';
+import { useRef, useState } from 'react';
+import { errorMessage, get, patch, post } from '../../api/client';
 import type { Product } from '../../api/types';
 import { useProducts } from '../../hooks/queries';
+import { fileUrl, uploadImage } from '../../utils/files';
 import { money, moneyInput } from '../../utils/format';
 
 export default function ProductsPage() {
@@ -14,6 +15,31 @@ export default function ProductsPage() {
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [busy, setBusy] = useState(false);
   const [form] = Form.useForm();
+  const [uploadingId, setUploadingId] = useState<number | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const uploadTarget = useRef<number | null>(null);
+  const { data: categories = [] } = useQuery({ queryKey: ['products', 'categories'], queryFn: () => get<string[]>('/products/categories') });
+
+  const pickImage = (id: number) => {
+    uploadTarget.current = id;
+    fileRef.current?.click();
+  };
+  const onImage = async (file?: File) => {
+    const id = uploadTarget.current;
+    if (!file || !id) return;
+    setUploadingId(id);
+    try {
+      await uploadImage(`/products/${id}/image`, file);
+      message.success('Đã cập nhật ảnh');
+      qc.invalidateQueries({ queryKey: ['products'] });
+      qc.invalidateQueries({ queryKey: ['stocks'] });
+    } catch (e) {
+      message.error(errorMessage(e));
+    } finally {
+      setUploadingId(null);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
 
   const openForm = (p: Product | 'new') => {
     setEditing(p);
@@ -22,11 +48,12 @@ export default function ProductsPage() {
 
   const save = async () => {
     const v = await form.validateFields();
-    const body = { ...v, imageUrl: v.imageUrl?.trim() || undefined };
+    const body = { ...v, category: v.category?.trim() || null };
     setBusy(true);
     try {
       if (editing === 'new') await post('/products', body);
       else await patch(`/products/${(editing as Product).id}`, { ...body, sku: undefined });
+      qc.invalidateQueries({ queryKey: ['products', 'categories'] });
       message.success('Đã lưu');
       setEditing(null);
       qc.invalidateQueries({ queryKey: ['products'] });
@@ -48,6 +75,7 @@ export default function ProductsPage() {
           Thêm mặt hàng
         </Button>
       </Row>
+      <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => onImage(e.target.files?.[0])} />
       <Card>
         <Table<Product>
           rowKey="id"
@@ -56,8 +84,25 @@ export default function ProductsPage() {
           pagination={false}
           scroll={{ x: 800 }}
           columns={[
+            {
+              title: 'Ảnh',
+              dataIndex: 'imageUrl',
+              width: 70,
+              render: (v: string | null, p) => (
+                <Button type="text" style={{ padding: 0, height: 48 }} loading={uploadingId === p.id} onClick={() => pickImage(p.id)} aria-label="Đổi ảnh">
+                  {v ? (
+                    <img src={fileUrl(v)} alt="" style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 8 }} />
+                  ) : (
+                    <div style={{ width: 48, height: 48, borderRadius: 8, border: '1px dashed #ccc', display: 'grid', placeItems: 'center', color: '#999' }}>
+                      <UploadOutlined />
+                    </div>
+                  )}
+                </Button>
+              ),
+            },
             { title: 'Mã', dataIndex: 'sku', render: (v) => <Typography.Text code>{v}</Typography.Text> },
             { title: 'Tên', dataIndex: 'name' },
+            { title: 'Danh mục', dataIndex: 'category', render: (v) => (v ? <Tag>{v}</Tag> : '—') },
             { title: 'ĐVT', dataIndex: 'unit' },
             { title: 'Giá bán', dataIndex: 'price', align: 'right', render: money },
             { title: 'Giá vốn', dataIndex: 'costPrice', align: 'right', render: money },
@@ -87,6 +132,16 @@ export default function ProductsPage() {
             <Col span={14}>
               <Form.Item name="name" label="Tên" rules={[{ required: true, min: 2 }]}>
                 <Input maxLength={160} />
+              </Form.Item>
+            </Col>
+            <Col span={24}>
+              <Form.Item name="category" label="Danh mục (hiện ở màn bán hàng)">
+                <AutoComplete
+                  options={categories.map((c) => ({ value: c }))}
+                  placeholder="VD: Đồ ăn, Đồ uống, Phụ kiện"
+                  filterOption={(input, opt) => (opt?.value ?? '').toLowerCase().includes(input.toLowerCase())}
+                  allowClear
+                />
               </Form.Item>
             </Col>
             <Col span={8}>
@@ -120,9 +175,16 @@ export default function ProductsPage() {
               </Form.Item>
             </Col>
             <Col span={24}>
-              <Form.Item name="imageUrl" label="Link ảnh (tuỳ chọn)" rules={[{ type: 'url', message: 'Link không hợp lệ' }]}>
-                <Input placeholder="https://..." />
-              </Form.Item>
+              <Space>
+                <Typography.Text type="secondary">Ảnh sản phẩm:</Typography.Text>
+                {editing && editing !== 'new' ? (
+                  <Button size="small" icon={<UploadOutlined />} loading={uploadingId === editing.id} onClick={() => pickImage(editing.id)}>
+                    {editing.imageUrl ? 'Đổi ảnh' : 'Tải ảnh lên'}
+                  </Button>
+                ) : (
+                  <Typography.Text type="secondary">lưu xong rồi bấm vào ô ảnh trong bảng để tải lên</Typography.Text>
+                )}
+              </Space>
             </Col>
           </Row>
         </Form>

@@ -6,34 +6,28 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { randomInt } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import { AuthUser, isAdmin } from '../../common/auth';
+import { CODE_PREFIX, generateCode, isUniqueViolation, PAYMENT_CODE_REGEX } from '../../common/codes';
+import { EventsService } from '../../common/events';
 import { likePattern, paginate } from '../../common/http';
 import {
+  Donation,
+  DonationStatus,
+  FundType,
   MovementType,
   Order,
   OrderStatus,
   PaymentMethod,
   PaymentTransaction,
   Shift,
-  ShiftMember,
   ShiftStatus,
 } from '../../database/entities';
+import { BillsService } from '../bills/bills.module';
 import { normalizeLines, StockLedgerService } from '../inventory/stock-ledger.service';
 import { SettingsService } from '../settings/settings.module';
+import { resolveSellingShift } from '../shifts/shift-access';
 import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderQueryDto } from './orders.dto';
-
-/** Bỏ các ký tự dễ nhầm (0/O, 1/I/L) để khách gõ tay nội dung CK không sai */
-const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const ORDER_CODE_PREFIX = 'MDA';
-export const ORDER_CODE_REGEX = /MDA[A-HJ-KMNP-Z2-9]{6}/;
-
-function generateOrderCode() {
-  let s = ORDER_CODE_PREFIX;
-  for (let i = 0; i < 6; i++) s += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
-  return s;
-}
 
 export interface SepayPayload {
   id: number | string;
@@ -55,66 +49,81 @@ export class OrdersService {
     @InjectDataSource() private readonly ds: DataSource,
     private readonly ledger: StockLedgerService,
     private readonly settings: SettingsService,
+    private readonly bills: BillsService,
+    private readonly events: EventsService,
   ) {}
 
   async create(dto: CreateOrderDto, user: AuthUser) {
+    // Chống trùng: cùng 1 lần bấm "Thanh toán" (cùng clientRequestId) chỉ tạo 1 đơn
+    if (dto.clientRequestId) {
+      const existing = await this.findByClientRequest(dto.clientRequestId, user);
+      if (existing) return this.detail(existing);
+    }
+
     const lines = normalizeLines(dto.items);
+    let created: { id: number; warehouseId: number; status: OrderStatus; shiftId: number | null };
+    try {
+      created = await this.ds.transaction(async (em) => {
+        const wh = await this.ledger.loadWarehouse(em, dto.warehouseId);
+        const shift = await resolveSellingShift(em, wh.id, user);
+        const products = await this.ledger.loadProducts(em, lines.map((l) => l.productId));
 
-    const orderId = await this.ds.transaction(async (em) => {
-      const wh = await this.ledger.loadWarehouse(em, dto.warehouseId);
-      const shift = await this.resolveShift(em, wh.id, user);
-      const products = await this.ledger.loadProducts(em, lines.map((l) => l.productId));
+        // Giá luôn lấy từ DB, không tin client
+        const items = lines.map((l) => {
+          const p = products.get(l.productId)!;
+          return { productId: p.id, quantity: l.quantity, unitPrice: p.price, unitCost: p.costPrice, lineTotal: p.price * l.quantity };
+        });
+        const totalAmount = items.reduce((s, i) => s + i.lineTotal, 0);
+        const isCash = dto.paymentMethod === PaymentMethod.CASH;
 
-      // Giá luôn lấy từ DB, không tin client
-      const items = lines.map((l) => {
-        const p = products.get(l.productId)!;
-        return {
-          productId: p.id,
-          quantity: l.quantity,
-          unitPrice: p.price,
-          unitCost: p.costPrice,
-          lineTotal: p.price * l.quantity,
-        };
+        const order = await em.save(
+          em.create(Order, {
+            code: await this.uniqueCode(em),
+            clientRequestId: dto.clientRequestId ?? null,
+            warehouseId: wh.id,
+            shiftId: shift?.id ?? null,
+            buyerName: dto.buyerName.trim(),
+            buyerPhone: dto.buyerPhone?.trim() || null,
+            paymentMethod: dto.paymentMethod,
+            note: dto.note?.trim() || null,
+            totalAmount,
+            createdById: user.id,
+            // Tiền mặt thu ngay tại quầy → PAID. Chuyển khoản → chờ xác nhận.
+            status: isCash ? OrderStatus.PAID : OrderStatus.PENDING_PAYMENT,
+            paidAt: isCash ? new Date() : null,
+            confirmedById: isCash ? user.id : null,
+            items,
+          }),
+        );
+
+        // Trừ kho ngay khi tạo đơn (giữ hàng), hoàn lại nếu huỷ
+        await this.ledger.applyMany(
+          em,
+          items.map((i) => ({
+            warehouseId: wh.id,
+            productId: i.productId,
+            delta: -i.quantity,
+            type: MovementType.SALE,
+            userId: user.id,
+            referenceType: 'ORDER',
+            referenceId: order.id,
+            note: order.code,
+          })),
+        );
+        return { id: order.id, warehouseId: wh.id, status: order.status, shiftId: order.shiftId };
       });
-      const totalAmount = items.reduce((s, i) => s + i.lineTotal, 0);
-      const isCash = dto.paymentMethod === PaymentMethod.CASH;
+    } catch (e) {
+      // 2 request trùng chạy song song: request sau dính unique → trả về đơn của request trước
+      if (dto.clientRequestId && isUniqueViolation(e, 'client_request_id')) {
+        const existing = await this.findByClientRequest(dto.clientRequestId, user);
+        if (existing) return this.detail(existing);
+      }
+      throw e;
+    }
 
-      const order = await em.save(
-        em.create(Order, {
-          code: await this.uniqueCode(em),
-          warehouseId: wh.id,
-          shiftId: shift?.id ?? null,
-          buyerName: dto.buyerName.trim(),
-          buyerPhone: dto.buyerPhone?.trim() || null,
-          paymentMethod: dto.paymentMethod,
-          note: dto.note?.trim() || null,
-          totalAmount,
-          createdById: user.id,
-          // Tiền mặt: thu ngay tại quầy → PAID. Chuyển khoản: chờ xác nhận.
-          status: isCash ? OrderStatus.PAID : OrderStatus.PENDING_PAYMENT,
-          paidAt: isCash ? new Date() : null,
-          confirmedById: isCash ? user.id : null,
-          items,
-        }),
-      );
-
-      // Trừ kho ngay khi tạo đơn (giữ hàng), hoàn lại nếu huỷ
-      await this.ledger.applyMany(
-        em,
-        items.map((i) => ({
-          warehouseId: wh.id,
-          productId: i.productId,
-          delta: -i.quantity,
-          type: MovementType.SALE,
-          userId: user.id,
-          referenceType: 'ORDER',
-          referenceId: order.id,
-          note: order.code,
-        })),
-      );
-      return order.id;
-    });
-    return this.detail(orderId);
+    this.events.emit({ type: 'stock', warehouseIds: [created.warehouseId] });
+    this.events.emit({ type: 'order', id: created.id, status: created.status, shiftId: created.shiftId });
+    return this.detail(created.id);
   }
 
   async list(q: OrderQueryDto, user: AuthUser) {
@@ -137,13 +146,10 @@ export class OrdersService {
     if (q.to) qb.andWhere('o.createdAt <= :to', { to: q.to });
     if (q.mine) qb.andWhere('o.createdById = :uid', { uid: user.id });
     if (q.search) {
-      qb.andWhere('(o.code ILIKE :s OR o.buyerName ILIKE :s OR o.buyerPhone ILIKE :s)', {
-        s: likePattern(q.search.trim()),
-      });
+      qb.andWhere('(o.code ILIKE :s OR o.buyerName ILIKE :s OR o.buyerPhone ILIKE :s)', { s: likePattern(q.search.trim()) });
     }
-
-    // skip/take của TypeORM tự phân trang đúng khi có join 1-n
     const [items, total] = await qb.skip((q.page - 1) * q.pageSize).take(q.pageSize).getManyAndCount();
+    await this.attachBillIds(items);
     return paginate(items, total, q);
   }
 
@@ -153,42 +159,42 @@ export class OrdersService {
       relations: { items: { product: true }, warehouse: true, createdBy: true, confirmedBy: true },
     });
     if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
-    return { ...order, payment: await this.paymentInfo(order) };
-  }
-
-  /** Thông tin hiển thị QR (chỉ khi chuyển khoản & chưa thanh toán) */
-  private async paymentInfo(order: Order) {
-    if (order.paymentMethod !== PaymentMethod.TRANSFER || order.status !== OrderStatus.PENDING_PAYMENT) {
-      return null;
-    }
-    const s = await this.settings.getPayment();
-    return {
-      qrUrl: SettingsService.buildQrUrl(s, order.totalAmount, order.code),
-      bankName: s.bankName,
-      accountNo: s.accountNo,
-      accountName: s.accountName,
-      amount: order.totalAmount,
-      content: order.code,
-    };
+    const [payment, bill, general] = await Promise.all([
+      order.paymentMethod === PaymentMethod.TRANSFER && order.status === OrderStatus.PENDING_PAYMENT
+        ? this.settings.paymentInfo(FundType.SALES, order.totalAmount, order.code)
+        : null,
+      order.paymentMethod === PaymentMethod.TRANSFER ? this.bills.findForRef({ orderId: id }) : null,
+      this.settings.getGeneral(),
+    ]);
+    return { ...order, payment, bill, requireBill: general.requireBillForTransfer };
   }
 
   async confirmPayment(id: number, dto: ConfirmPaymentDto, user: AuthUser) {
-    await this.ds.transaction(async (em) => {
+    const general = await this.settings.getGeneral();
+    const shiftId = await this.ds.transaction(async (em) => {
       const order = await this.lock(em, id);
       if (order.status === OrderStatus.PAID) throw new BadRequestException('Đơn đã được thanh toán');
       if (order.status === OrderStatus.CANCELLED) throw new BadRequestException('Đơn đã bị huỷ');
+      if (order.paymentMethod === PaymentMethod.TRANSFER) {
+        if (!dto.fundChecked) throw new BadRequestException('Hãy kiểm tra quỹ và tích "Đã thấy tiền vào quỹ"');
+        if (general.requireBillForTransfer && !(await this.bills.hasBill(em, { orderId: id }))) {
+          throw new BadRequestException('Chưa chụp bill chuyển khoản');
+        }
+      }
       await em.update(Order, id, {
         status: OrderStatus.PAID,
         paidAt: new Date(),
         confirmedById: user.id,
         paymentRef: dto.paymentRef?.trim() || null,
       });
+      return order.shiftId;
     });
+    this.events.emit({ type: 'order', id, status: OrderStatus.PAID, shiftId });
     return this.detail(id);
   }
 
   async cancel(id: number, dto: CancelOrderDto, user: AuthUser) {
-    await this.ds.transaction(async (em) => {
+    const { warehouseId, shiftId } = await this.ds.transaction(async (em) => {
       const order = await this.lock(em, id);
       if (order.status === OrderStatus.CANCELLED) throw new BadRequestException('Đơn đã bị huỷ');
 
@@ -200,15 +206,16 @@ export class OrdersService {
       }
       if (order.shiftId && !isAdmin(user)) {
         const shift = await em.findOneBy(Shift, { id: order.shiftId });
-        if (shift?.status === ShiftStatus.CLOSED) {
-          throw new ForbiddenException('Ca đã kết thúc, liên hệ admin để huỷ đơn');
-        }
+        if (shift?.status === ShiftStatus.CLOSED) throw new ForbiddenException('Ca đã kết thúc, liên hệ admin để huỷ đơn');
       }
 
-      const items = await em.query(`SELECT product_id AS "productId", quantity FROM order_items WHERE order_id = $1`, [id]);
+      const items: { productId: number; quantity: number }[] = await em.query(
+        `SELECT product_id AS "productId", quantity FROM order_items WHERE order_id = $1`,
+        [id],
+      );
       await this.ledger.applyMany(
         em,
-        items.map((i: { productId: number; quantity: number }) => ({
+        items.map((i) => ({
           warehouseId: order.warehouseId,
           productId: i.productId,
           delta: i.quantity,
@@ -219,26 +226,26 @@ export class OrdersService {
           note: `Huỷ ${order.code}: ${dto.reason}`,
         })),
       );
-      await em.update(Order, id, {
-        status: OrderStatus.CANCELLED,
-        cancelledAt: new Date(),
-        cancelReason: dto.reason.trim(),
-      });
+      await em.update(Order, id, { status: OrderStatus.CANCELLED, cancelledAt: new Date(), cancelReason: dto.reason.trim() });
+      return { warehouseId: order.warehouseId, shiftId: order.shiftId };
     });
+    this.events.emit({ type: 'stock', warehouseIds: [warehouseId] });
+    this.events.emit({ type: 'order', id, status: OrderStatus.CANCELLED, shiftId });
     return this.detail(id);
   }
 
   /**
-   * Webhook SePay: tự động xác nhận đơn khi tiền về tài khoản.
-   * Idempotent theo (provider, externalId). Chỉ xác nhận khi số tiền >= tổng đơn.
+   * Webhook SePay (chỉ dùng khi nhận tiền qua tài khoản ngân hàng – MoMo không có webhook).
+   * Tự xác nhận đơn (MDA...) hoặc khoản quyên góp (MDQ...) khi tiền về đủ.
+   * Idempotent theo (provider, externalId).
    */
   async handleSepayWebhook(payload: SepayPayload) {
     if (payload.transferType !== 'in' || !payload.transferAmount) return { success: true, result: 'IGNORED' };
-
     const content = `${payload.content ?? ''} ${payload.description ?? ''}`.toUpperCase().replace(/\s+/g, '');
-    const code = content.match(ORDER_CODE_REGEX)?.[0] ?? null;
+    const code = content.match(PAYMENT_CODE_REGEX)?.[0] ?? null;
+    const amount = Math.round(payload.transferAmount);
 
-    return this.ds.transaction(async (em) => {
+    const outcome = await this.ds.transaction(async (em) => {
       const inserted = await em
         .createQueryBuilder()
         .insert()
@@ -246,7 +253,7 @@ export class OrdersService {
         .values({
           provider: 'sepay',
           externalId: String(payload.id),
-          amount: Math.round(payload.transferAmount!),
+          amount,
           content: (payload.content ?? '').slice(0, 500),
           matchedOrderCode: code,
           raw: payload as object,
@@ -254,54 +261,57 @@ export class OrdersService {
         .orIgnore()
         .returning(['id'])
         .execute();
-      if (!inserted.raw.length) return { success: true, result: 'DUPLICATE' };
+      if (!inserted.raw.length) return { result: 'DUPLICATE' };
       const txId = inserted.raw[0].id as number;
+      const done = async (result: string, event?: Parameters<EventsService['emit']>[0]) => {
+        await em.update(PaymentTransaction, txId, { result });
+        return { result, event };
+      };
 
-      const setResult = (result: string) => em.update(PaymentTransaction, txId, { result });
+      if (!code) return done('NO_CODE');
+      const ref = payload.referenceCode ?? String(payload.id);
 
-      if (!code) {
-        await setResult('NO_ORDER_CODE');
-        return { success: true, result: 'NO_ORDER_CODE' };
+      if (code.startsWith(CODE_PREFIX.DONATION)) {
+        const d = await em.findOne(Donation, { where: { code }, lock: { mode: 'pessimistic_write' } });
+        if (!d) return done('DONATION_NOT_FOUND');
+        if (d.status !== DonationStatus.PENDING_PAYMENT) return done(`DONATION_${d.status}`);
+        if (amount < d.amount) return done(`UNDERPAID:${amount}/${d.amount}`);
+        await em.update(Donation, d.id, { status: DonationStatus.CONFIRMED, confirmedAt: new Date(), paymentRef: ref });
+        return done('MATCHED', { type: 'donation', id: d.id, status: DonationStatus.CONFIRMED, shiftId: d.shiftId });
       }
+
       const order = await em.findOne(Order, { where: { code }, lock: { mode: 'pessimistic_write' } });
-      if (!order) {
-        await setResult('ORDER_NOT_FOUND');
-        return { success: true, result: 'ORDER_NOT_FOUND' };
-      }
+      if (!order) return done('ORDER_NOT_FOUND');
       if (order.status !== OrderStatus.PENDING_PAYMENT) {
-        await setResult(`ORDER_${order.status}`);
         this.logger.warn(`Nhận tiền cho đơn ${code} đang ở trạng thái ${order.status} – cần kiểm tra thủ công`);
-        return { success: true, result: `ORDER_${order.status}` };
+        return done(`ORDER_${order.status}`);
       }
-      if (payload.transferAmount! < order.totalAmount) {
-        await setResult(`UNDERPAID:${payload.transferAmount}/${order.totalAmount}`);
-        return { success: true, result: 'UNDERPAID' };
-      }
-      await em.update(Order, order.id, {
-        status: OrderStatus.PAID,
-        paidAt: new Date(),
-        paymentRef: payload.referenceCode ?? String(payload.id),
-      });
-      await setResult('MATCHED');
-      return { success: true, result: 'MATCHED' };
+      if (amount < order.totalAmount) return done(`UNDERPAID:${amount}/${order.totalAmount}`);
+      await em.update(Order, order.id, { status: OrderStatus.PAID, paidAt: new Date(), paymentRef: ref });
+      return done('MATCHED', { type: 'order', id: order.id, status: OrderStatus.PAID, shiftId: order.shiftId });
     });
+
+    if ('event' in outcome && outcome.event) this.events.emit(outcome.event);
+    return { success: true, result: outcome.result };
   }
 
   // ---------------- helpers ----------------
 
-  /**
-   * Thành viên phải thuộc ca đang mở tại điểm bán. Admin được bán ngoài ca (bán online...).
-   * Nếu có ca đang mở thì đơn luôn gắn vào ca đó để đối soát tiền.
-   */
-  private async resolveShift(em: EntityManager, warehouseId: number, user: AuthUser) {
-    const shift = await em.findOne(Shift, { where: { warehouseId, status: ShiftStatus.OPEN } });
-    if (isAdmin(user)) return shift;
-    if (!shift) throw new BadRequestException('Điểm bán này chưa mở ca trực');
-    const isMember = await em.exists(ShiftMember, { where: { shiftId: shift.id, userId: user.id } });
-    if (!isMember) {
-      throw new ForbiddenException('Bạn không thuộc ca trực đang mở tại điểm bán này. Nhờ trưởng ca thêm bạn vào ca.');
-    }
-    return shift;
+  private async findByClientRequest(clientRequestId: string, user: AuthUser) {
+    const o = await this.ds.getRepository(Order).findOne({ where: { clientRequestId }, select: ['id', 'createdById'] });
+    if (!o) return null;
+    if (o.createdById !== user.id) throw new BadRequestException('Mã yêu cầu không hợp lệ');
+    return o.id;
+  }
+
+  private async attachBillIds(orders: Order[]) {
+    if (!orders.length) return;
+    const rows: { orderId: number; id: number }[] = await this.ds.query(
+      `SELECT order_id AS "orderId", id FROM payment_bills WHERE order_id = ANY($1)`,
+      [orders.map((o) => o.id)],
+    );
+    const map = new Map(rows.map((r) => [r.orderId, r.id]));
+    for (const o of orders) (o as Order & { billId: number | null }).billId = map.get(o.id) ?? null;
   }
 
   private async isShiftLead(em: EntityManager, order: Order, user: AuthUser) {
@@ -317,7 +327,7 @@ export class OrdersService {
 
   private async uniqueCode(em: EntityManager) {
     for (let i = 0; i < 5; i++) {
-      const code = generateOrderCode();
+      const code = generateCode(CODE_PREFIX.ORDER);
       if (!(await em.exists(Order, { where: { code } }))) return code;
     }
     throw new Error('Không sinh được mã đơn duy nhất');

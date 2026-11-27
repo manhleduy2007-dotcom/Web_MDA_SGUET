@@ -15,6 +15,7 @@ import { ConfigService } from '@nestjs/config';
 import { SkipThrottle } from '@nestjs/throttler';
 import { timingSafeEqual } from 'crypto';
 import { AuthUser, CurrentUser, Public } from '../../common/auth';
+import { BillsModule } from '../bills/bills.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { SettingsModule } from '../settings/settings.module';
 import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderQueryDto } from './orders.dto';
@@ -81,7 +82,7 @@ export class PaymentsWebhookController {
 }
 
 @Module({
-  imports: [InventoryModule, SettingsModule],
+  imports: [InventoryModule, SettingsModule, BillsModule],
   controllers: [OrdersController, PaymentsWebhookController],
   providers: [OrdersService],
 })

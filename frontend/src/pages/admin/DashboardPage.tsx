@@ -80,7 +80,7 @@ export default function DashboardPage() {
           <Card>
             <Statistic title="Tiền quyên góp" value={donations.moneyTotal} suffix="đ" groupSeparator="." />
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {donations.moneyCount} lượt tiền · {donations.itemCount} lượt đồ
+              {donations.moneyCount} lượt{donations.pendingCount ? ` · ${donations.pendingCount} chờ xác nhận` : ""}
             </Typography.Text>
           </Card>
         </Col>

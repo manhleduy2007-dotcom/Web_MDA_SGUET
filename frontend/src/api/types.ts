@@ -3,7 +3,9 @@ export type PaymentMethod = 'CASH' | 'TRANSFER';
 export type OrderStatus = 'PENDING_PAYMENT' | 'PAID' | 'CANCELLED';
 export type ShiftStatus = 'OPEN' | 'CLOSED';
 export type TransferStatus = 'IN_TRANSIT' | 'RECEIVED' | 'CANCELLED';
-export type DonationType = 'MONEY' | 'ITEM';
+export type DonationStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'CANCELLED';
+export type FundType = 'SALES' | 'DONATION';
+export type QrMode = 'VIETQR' | 'STATIC_QR' | 'NONE';
 export type MovementType =
   | 'RECEIPT'
   | 'TRANSFER_OUT'
@@ -53,6 +55,7 @@ export interface Product {
   sku: string;
   name: string;
   unit: string;
+  category: string | null;
   price: number;
   costPrice: number;
   lowStockThreshold: number;
@@ -67,6 +70,8 @@ export interface StockRow {
   name: string;
   unit: string;
   price: number;
+  category: string | null;
+  imageUrl: string | null;
   lowStockThreshold: number;
   warehouseId: number;
   quantity: number;
@@ -140,11 +145,23 @@ export interface ShiftSummary {
   cancelledOrders: number;
   cashDonations: number;
   transferDonations: number;
-  itemDonations: number;
   expectedCash: number;
   currentExpectedCash: number;
   closingCashCounted: number | null;
   cashDifference: number | null;
+  transferOrders: number;
+  transferMissingBills: number;
+  closingTransferCounted: number | null;
+  transferDifference: number | null;
+  items: ItemStat[];
+}
+
+export interface ItemStat {
+  productId: number;
+  name: string;
+  unit: string;
+  quantity: number;
+  revenue: number;
 }
 
 export interface StockCheck {
@@ -166,6 +183,7 @@ export interface Shift {
   openingNote: string | null;
   openedAt: string;
   closingCashCounted: number | null;
+  closingTransferCounted: number | null;
   closingNote: string | null;
   closedAt: string | null;
   warehouse: { id: number; name: string; code: string };
@@ -184,12 +202,23 @@ export interface Discrepancy {
 }
 
 export interface PaymentInfo {
+  fund: FundType;
+  fundName: string;
+  mode: QrMode;
   qrUrl: string | null;
+  qrHasAmount: boolean;
   bankName: string;
   accountNo: string;
   accountName: string;
+  fundLink: string;
   amount: number;
   content: string;
+}
+
+export interface BillRef {
+  id: number;
+  createdAt: string;
+  uploadedBy: UserRef;
 }
 
 export interface Order {
@@ -221,28 +250,103 @@ export interface Order {
     product: ProductRef;
   }[];
   payment?: PaymentInfo | null;
+  bill?: BillRef | null;
+  billId?: number | null;
+  requireBill?: boolean;
 }
 
 export interface Donation {
   id: number;
+  code: string;
   shiftId: number | null;
   donorName: string;
   donorPhone: string | null;
-  type: DonationType;
   amount: number;
-  paymentMethod: PaymentMethod | null;
-  itemsDescription: string | null;
+  paymentMethod: PaymentMethod;
+  status: DonationStatus;
   note: string | null;
   createdAt: string;
+  confirmedAt: string | null;
+  cancelReason: string | null;
+  createdById: number;
   createdBy: UserRef;
+  confirmedBy: UserRef | null;
   shift: { id: number; warehouse: { id: number; name: string } } | null;
+  payment?: PaymentInfo | null;
+  bill?: BillRef | null;
+  billId?: number | null;
+  requireBill?: boolean;
 }
 
-export interface PaymentSettings {
+export interface FundSettings {
+  mode: QrMode;
+  displayName: string;
   bankBin: string;
   bankName: string;
   accountNo: string;
   accountName: string;
+  fundLink: string;
+  qrImageUrl: string | null;
+}
+
+export interface AppSettings {
+  funds: Record<FundType, FundSettings>;
+  general: { requireBillForTransfer: boolean };
+}
+
+export interface BillRow {
+  billId: number;
+  kind: 'ORDER' | 'DONATION';
+  refId: number;
+  code: string;
+  customerName: string;
+  itemsSummary: string;
+  amount: number;
+  status: string;
+  sellerId: number;
+  sellerName: string;
+  uploadedByName: string;
+  shiftId: number | null;
+  warehouseName: string | null;
+  createdAt: string;
+  billAt: string;
+}
+
+export interface DailyRow {
+  date: string;
+  orders: number;
+  cash: number;
+  transfer: number;
+  revenue: number;
+  profit: number;
+  donationCash: number;
+  donationTransfer: number;
+  items: ItemStat[];
+}
+
+export interface ShiftReportRow {
+  shiftId: number;
+  date: string;
+  warehouseName: string;
+  leadName: string;
+  openedAt: string;
+  closedAt: string | null;
+  status: ShiftStatus;
+  orders: number;
+  cancelledOrders: number;
+  cash: number;
+  transfer: number;
+  revenue: number;
+  donationCash: number;
+  donationTransfer: number;
+  openingCash: number;
+  expectedCash: number;
+  closingCashCounted: number | null;
+  cashDifference: number | null;
+  closingTransferCounted: number | null;
+  transferDifference: number | null;
+  transferMissingBills: number;
+  items: ItemStat[];
 }
 
 export interface Dashboard {
@@ -256,7 +360,7 @@ export interface Dashboard {
     cancelledOrders: number;
     grossProfit: number;
   };
-  donations: { moneyTotal: number; moneyCount: number; itemCount: number };
+  donations: { moneyTotal: number; moneyCount: number; pendingCount: number };
   byDay: { date: string; revenue: number; orders: number }[];
   topProducts: { productId: number; name: string; unit: string; quantity: number; revenue: number }[];
   byWarehouse: { warehouseId: number; name: string; revenue: number; orders: number }[];
