@@ -1,0 +1,393 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpCode,
+  Injectable,
+  Module,
+  NotFoundException,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
+import { IsInt, IsOptional } from 'class-validator';
+import { Type } from 'class-transformer';
+import { DataSource, EntityManager, FindOptionsRelations } from 'typeorm';
+import { AdminOnly, AuthUser, CurrentUser, isAdmin } from '../../common/auth';
+import { paginate } from '../../common/http';
+import {
+  MovementType,
+  StockMovement,
+  StockReceipt,
+  StockTransfer,
+  TransferStatus,
+} from '../../database/entities';
+import {
+  CreateAdjustmentDto,
+  CreateReceiptDto,
+  CreateTransferDto,
+  MovementQueryDto,
+  ReceiptQueryDto,
+  ReceiveTransferDto,
+  TransferQueryDto,
+} from './inventory.dto';
+import { normalizeLines, StockLedgerService } from './stock-ledger.service';
+
+class StockQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  warehouseId?: number;
+}
+
+export interface StockRow {
+  productId: number;
+  sku: string;
+  name: string;
+  unit: string;
+  price: number;
+  lowStockThreshold: number;
+  warehouseId: number;
+  quantity: number;
+}
+
+@Injectable()
+export class InventoryService {
+  constructor(
+    @InjectDataSource() private readonly ds: DataSource,
+    private readonly ledger: StockLedgerService,
+  ) {}
+
+  /** Bảng tồn kho: mọi mặt hàng đang bán × mọi kho đang hoạt động (thiếu = 0) */
+  async stocks(warehouseId?: number): Promise<StockRow[]> {
+    const rows = await this.ds.query(
+      `SELECT p.id AS "productId", p.sku, p.name, p.unit, p.price,
+              p.low_stock_threshold AS "lowStockThreshold",
+              w.id AS "warehouseId", COALESCE(s.quantity, 0)::int AS quantity
+       FROM products p
+       CROSS JOIN warehouses w
+       LEFT JOIN stocks s ON s.product_id = p.id AND s.warehouse_id = w.id
+       WHERE p.is_active AND w.is_active AND ($1::int IS NULL OR w.id = $1)
+       ORDER BY p.sort_order, p.name, w.id`,
+      [warehouseId ?? null],
+    );
+    return rows;
+  }
+
+  async movements(q: MovementQueryDto) {
+    const qb = this.ds
+      .getRepository(StockMovement)
+      .createQueryBuilder('m')
+      .leftJoin('m.product', 'p')
+      .leftJoin('m.warehouse', 'w')
+      .leftJoin('m.createdBy', 'u')
+      .addSelect(['p.id', 'p.sku', 'p.name', 'p.unit', 'w.id', 'w.name', 'u.id', 'u.fullName'])
+      .orderBy('m.id', 'DESC');
+    if (q.warehouseId) qb.andWhere('m.warehouseId = :wid', { wid: q.warehouseId });
+    if (q.productId) qb.andWhere('m.productId = :pid', { pid: q.productId });
+    if (q.type) qb.andWhere('m.type = :type', { type: q.type });
+    if (q.from) qb.andWhere('m.createdAt >= :from', { from: q.from });
+    if (q.to) qb.andWhere('m.createdAt <= :to', { to: q.to });
+    const [items, total] = await qb.skip((q.page - 1) * q.pageSize).take(q.pageSize).getManyAndCount();
+    return paginate(items, total, q);
+  }
+
+  // ---------------- Nhập hàng ----------------
+
+  async createReceipt(dto: CreateReceiptDto, user: AuthUser) {
+    const lines = normalizeLines(dto.items);
+    return this.ds.transaction(async (em) => {
+      await this.ledger.loadWarehouse(em, dto.warehouseId);
+      await this.ledger.loadProducts(em, lines.map((l) => l.productId), false);
+
+      const receipt = await em.save(
+        em.create(StockReceipt, {
+          warehouseId: dto.warehouseId,
+          supplier: dto.supplier?.trim() || null,
+          note: dto.note?.trim() || null,
+          createdById: user.id,
+          totalCost: lines.reduce((s, l) => s + l.quantity * (l.unitCost ?? 0), 0),
+          items: lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitCost: l.unitCost ?? 0 })),
+        }),
+      );
+      await this.ledger.applyMany(
+        em,
+        lines.map((l) => ({
+          warehouseId: dto.warehouseId,
+          productId: l.productId,
+          delta: l.quantity,
+          type: MovementType.RECEIPT,
+          userId: user.id,
+          referenceType: 'RECEIPT',
+          referenceId: receipt.id,
+          note: dto.supplier ? `Nhập từ ${dto.supplier}` : null,
+        })),
+      );
+      return receipt;
+    });
+  }
+
+  async receipts(q: ReceiptQueryDto) {
+    const qb = this.ds
+      .getRepository(StockReceipt)
+      .createQueryBuilder('r')
+      .leftJoinAndSelect('r.items', 'i')
+      .leftJoin('i.product', 'p')
+      .leftJoin('r.warehouse', 'w')
+      .leftJoin('r.createdBy', 'u')
+      .addSelect(['p.id', 'p.name', 'p.unit', 'w.id', 'w.name', 'u.id', 'u.fullName'])
+      .orderBy('r.id', 'DESC');
+    if (q.warehouseId) qb.andWhere('r.warehouseId = :wid', { wid: q.warehouseId });
+    const [items, total] = await qb.skip((q.page - 1) * q.pageSize).take(q.pageSize).getManyAndCount();
+    return paginate(items, total, q);
+  }
+
+  // ---------------- Chuyển kho ----------------
+
+  async createTransfer(dto: CreateTransferDto, user: AuthUser) {
+    if (dto.fromWarehouseId === dto.toWarehouseId) {
+      throw new BadRequestException('Kho nguồn và kho đích phải khác nhau');
+    }
+    const lines = normalizeLines(dto.items);
+    return this.ds.transaction(async (em) => {
+      const [from, to] = await Promise.all([
+        this.ledger.loadWarehouse(em, dto.fromWarehouseId),
+        this.ledger.loadWarehouse(em, dto.toWarehouseId),
+      ]);
+      await this.ledger.loadProducts(em, lines.map((l) => l.productId), false);
+
+      const transfer = await em.save(
+        em.create(StockTransfer, {
+          fromWarehouseId: from.id,
+          toWarehouseId: to.id,
+          note: dto.note?.trim() || null,
+          createdById: user.id,
+          items: lines.map((l) => ({ productId: l.productId, quantity: l.quantity })),
+        }),
+      );
+      await this.ledger.applyMany(
+        em,
+        lines.map((l) => ({
+          warehouseId: from.id,
+          productId: l.productId,
+          delta: -l.quantity,
+          type: MovementType.TRANSFER_OUT,
+          userId: user.id,
+          referenceType: 'TRANSFER',
+          referenceId: transfer.id,
+          note: `Chuyển sang ${to.name}`,
+        })),
+      );
+      return transfer;
+    });
+  }
+
+  async receiveTransfer(id: number, dto: ReceiveTransferDto, user: AuthUser) {
+    return this.ds.transaction(async (em) => {
+      const transfer = await this.lockTransfer(em, id, { items: { product: true }, fromWarehouse: true });
+      if (transfer.status !== TransferStatus.IN_TRANSIT) {
+        throw new BadRequestException('Phiếu chuyển đã được xử lý');
+      }
+
+      const received = new Map(dto.items?.map((i) => [i.productId, i.receivedQuantity]) ?? []);
+      const shortages: string[] = [];
+      for (const item of transfer.items) {
+        const qty = received.has(item.productId) ? received.get(item.productId)! : item.quantity;
+        if (qty > item.quantity) {
+          throw new BadRequestException('Số lượng nhận không được lớn hơn số lượng chuyển');
+        }
+        item.receivedQuantity = qty;
+        if (qty < item.quantity) shortages.push(`${item.product.name}: thiếu ${item.quantity - qty}`);
+      }
+      await em.save(transfer.items);
+
+      await this.ledger.applyMany(
+        em,
+        transfer.items
+          .filter((i) => i.receivedQuantity! > 0)
+          .map((i) => ({
+            warehouseId: transfer.toWarehouseId,
+            productId: i.productId,
+            delta: i.receivedQuantity!,
+            type: MovementType.TRANSFER_IN,
+            userId: user.id,
+            referenceType: 'TRANSFER',
+            referenceId: transfer.id,
+            note:
+              `Nhận từ ${transfer.fromWarehouse.name}` +
+              (i.receivedQuantity! < i.quantity ? ` (thiếu ${i.quantity - i.receivedQuantity!})` : ''),
+          })),
+      );
+
+      transfer.status = TransferStatus.RECEIVED;
+      transfer.receivedById = user.id;
+      transfer.receivedAt = new Date();
+      transfer.receiveNote =
+        [dto.note?.trim(), shortages.length ? `Hao hụt: ${shortages.join(', ')}` : null]
+          .filter(Boolean)
+          .join(' | ') || null;
+      await em.save(StockTransfer, {
+        id: transfer.id,
+        status: transfer.status,
+        receivedById: transfer.receivedById,
+        receivedAt: transfer.receivedAt,
+        receiveNote: transfer.receiveNote,
+      });
+      return { success: true, shortages };
+    });
+  }
+
+  async cancelTransfer(id: number, user: AuthUser) {
+    return this.ds.transaction(async (em) => {
+      const transfer = await this.lockTransfer(em, id, { items: true });
+      if (transfer.status !== TransferStatus.IN_TRANSIT) {
+        throw new BadRequestException('Chỉ huỷ được phiếu đang vận chuyển');
+      }
+      if (!isAdmin(user) && transfer.createdById !== user.id) {
+        throw new ForbiddenException('Chỉ người tạo phiếu hoặc admin được huỷ');
+      }
+      await this.ledger.applyMany(
+        em,
+        transfer.items.map((i) => ({
+          warehouseId: transfer.fromWarehouseId,
+          productId: i.productId,
+          delta: i.quantity,
+          type: MovementType.TRANSFER_CANCEL,
+          userId: user.id,
+          referenceType: 'TRANSFER',
+          referenceId: transfer.id,
+          note: 'Huỷ phiếu chuyển, hoàn hàng về kho nguồn',
+        })),
+      );
+      await em.update(StockTransfer, id, { status: TransferStatus.CANCELLED });
+      return { success: true };
+    });
+  }
+
+  async transfers(q: TransferQueryDto) {
+    const qb = this.ds
+      .getRepository(StockTransfer)
+      .createQueryBuilder('t')
+      .leftJoinAndSelect('t.items', 'i')
+      .leftJoin('i.product', 'p')
+      .leftJoin('t.fromWarehouse', 'fw')
+      .leftJoin('t.toWarehouse', 'tw')
+      .leftJoin('t.createdBy', 'cu')
+      .leftJoin('t.receivedBy', 'ru')
+      .addSelect([
+        'p.id', 'p.name', 'p.unit',
+        'fw.id', 'fw.name', 'tw.id', 'tw.name',
+        'cu.id', 'cu.fullName', 'ru.id', 'ru.fullName',
+      ])
+      .orderBy('t.id', 'DESC');
+    if (q.status) qb.andWhere('t.status = :status', { status: q.status });
+    if (q.warehouseId) {
+      qb.andWhere('(t.fromWarehouseId = :wid OR t.toWarehouseId = :wid)', { wid: q.warehouseId });
+    }
+    const [items, total] = await qb.skip((q.page - 1) * q.pageSize).take(q.pageSize).getManyAndCount();
+    return paginate(items, total, q);
+  }
+
+  /** Khoá dòng phiếu chuyển (SELECT ... FOR UPDATE) rồi nạp quan hệ – chống nhận/huỷ trùng */
+  private async lockTransfer(
+    em: EntityManager,
+    id: number,
+    relations: FindOptionsRelations<StockTransfer>,
+  ) {
+    const locked = await em.findOne(StockTransfer, { where: { id }, lock: { mode: 'pessimistic_write' } });
+    if (!locked) throw new NotFoundException('Không tìm thấy phiếu chuyển');
+    return em.findOneOrFail(StockTransfer, { where: { id }, relations });
+  }
+
+  // ---------------- Điều chỉnh (kiểm kê, hư hỏng) ----------------
+
+  async createAdjustment(dto: CreateAdjustmentDto, user: AuthUser) {
+    return this.ds.transaction(async (em) => {
+      await this.ledger.loadWarehouse(em, dto.warehouseId);
+      await this.ledger.loadProducts(em, dto.items.map((i) => i.productId), false);
+      await this.ledger.applyMany(
+        em,
+        dto.items.map((i) => ({
+          warehouseId: dto.warehouseId,
+          productId: i.productId,
+          delta: i.delta,
+          type: MovementType.ADJUSTMENT,
+          userId: user.id,
+          referenceType: 'ADJUSTMENT',
+          note: dto.reason.trim(),
+        })),
+      );
+      return { success: true };
+    });
+  }
+}
+
+@Controller('inventory')
+export class InventoryController {
+  constructor(private readonly service: InventoryService) {}
+
+  @Get('stocks')
+  stocks(@Query() q: StockQueryDto) {
+    return this.service.stocks(q.warehouseId);
+  }
+
+  @Get('movements')
+  movements(@Query() q: MovementQueryDto) {
+    return this.service.movements(q);
+  }
+
+  @Get('receipts')
+  receipts(@Query() q: ReceiptQueryDto) {
+    return this.service.receipts(q);
+  }
+
+  @AdminOnly()
+  @Post('receipts')
+  createReceipt(@Body() dto: CreateReceiptDto, @CurrentUser() user: AuthUser) {
+    return this.service.createReceipt(dto, user);
+  }
+
+  @Get('transfers')
+  transfers(@Query() q: TransferQueryDto) {
+    return this.service.transfers(q);
+  }
+
+  @Post('transfers')
+  createTransfer(@Body() dto: CreateTransferDto, @CurrentUser() user: AuthUser) {
+    return this.service.createTransfer(dto, user);
+  }
+
+  @Post('transfers/:id/receive')
+  @HttpCode(200)
+  receiveTransfer(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ReceiveTransferDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.service.receiveTransfer(id, dto, user);
+  }
+
+  @Post('transfers/:id/cancel')
+  @HttpCode(200)
+  cancelTransfer(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthUser) {
+    return this.service.cancelTransfer(id, user);
+  }
+
+  @AdminOnly()
+  @Post('adjustments')
+  createAdjustment(@Body() dto: CreateAdjustmentDto, @CurrentUser() user: AuthUser) {
+    return this.service.createAdjustment(dto, user);
+  }
+}
+
+@Module({
+  imports: [TypeOrmModule.forFeature([StockMovement, StockReceipt, StockTransfer])],
+  controllers: [InventoryController],
+  providers: [InventoryService, StockLedgerService],
+  exports: [StockLedgerService, InventoryService],
+})
+export class InventoryModule {}

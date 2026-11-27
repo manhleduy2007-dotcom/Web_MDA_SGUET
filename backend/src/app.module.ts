@@ -1,0 +1,51 @@
+import { Controller, Get, Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { JwtAuthGuard, Public, RolesGuard } from './common/auth';
+import { AllExceptionsFilter } from './common/http';
+import { dataSourceOptions } from './database/data-source';
+import { AuthModule } from './modules/auth/auth.module';
+import { CatalogModule } from './modules/catalog/catalog.module';
+import { DonationsModule } from './modules/donations/donations.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { ReportsModule } from './modules/reports/reports.module';
+import { SettingsModule } from './modules/settings/settings.module';
+import { ShiftsModule } from './modules/shifts/shifts.module';
+import { UsersModule } from './modules/users/users.module';
+
+@Controller('health')
+class HealthController {
+  @Public()
+  @Get()
+  health() {
+    return { status: 'ok', time: new Date().toISOString() };
+  }
+}
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    TypeOrmModule.forRoot({ ...dataSourceOptions, migrationsRun: process.env.RUN_MIGRATIONS === 'true' }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    AuthModule,
+    UsersModule,
+    CatalogModule,
+    InventoryModule,
+    ShiftsModule,
+    SettingsModule,
+    OrdersModule,
+    DonationsModule,
+    ReportsModule,
+  ],
+  controllers: [HealthController],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
+})
+export class AppModule {}
