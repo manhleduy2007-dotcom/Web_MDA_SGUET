@@ -29,6 +29,7 @@ export function useLiveEvents(enabled: boolean): LiveStatus {
     let stopped = false;
 
     const handle = (e: LiveEvent) => {
+      if (e.type !== 'shift') qc.invalidateQueries({ queryKey: ['dashboard'] });
       switch (e.type) {
         case 'stock':
           qc.invalidateQueries({ queryKey: ['stocks'] });

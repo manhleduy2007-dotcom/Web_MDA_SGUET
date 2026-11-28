@@ -359,10 +359,12 @@ export interface Dashboard {
     pendingAmount: number;
     cancelledOrders: number;
     grossProfit: number;
+    itemsSold: number;
   };
   donations: { moneyTotal: number; moneyCount: number; pendingCount: number };
   byDay: { date: string; revenue: number; orders: number }[];
-  topProducts: { productId: number; name: string; unit: string; quantity: number; revenue: number }[];
+  topProducts: { productId: number; name: string; unit: string; imageUrl: string | null; quantity: number; revenue: number }[];
+  byHour: { hour: number; revenue: number; orders: number }[];
   byWarehouse: { warehouseId: number; name: string; revenue: number; orders: number }[];
   lowStock: {
     productId: number;

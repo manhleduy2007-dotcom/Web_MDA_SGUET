@@ -67,7 +67,7 @@ export class ReportsService {
   async dashboard(from: string | null, to: string | null) {
     const p = [from, to];
     const r = this.range.bind(this);
-    const [totals, donations, byDay, topProducts, byWarehouse, lowStock, pendingTransfers] = await Promise.all([
+    const [totals, donations, byDay, topProducts, byWarehouse, lowStock, pendingTransfers, byHour] = await Promise.all([
       this.ds.query(
         `SELECT
            COALESCE(SUM(o.total_amount) FILTER (WHERE o.status = 'PAID'), 0)::bigint AS "revenue",
@@ -77,6 +77,8 @@ export class ReportsService {
            COUNT(*) FILTER (WHERE o.status = 'PENDING_PAYMENT')::int AS "pendingOrders",
            COALESCE(SUM(o.total_amount) FILTER (WHERE o.status = 'PENDING_PAYMENT'), 0)::bigint AS "pendingAmount",
            COUNT(*) FILTER (WHERE o.status = 'CANCELLED')::int AS "cancelledOrders",
+           COALESCE((SELECT SUM(i.quantity) FROM order_items i JOIN orders o3 ON o3.id = i.order_id
+                     WHERE o3.status = 'PAID' AND ${r('o3.created_at')}), 0)::int AS "itemsSold",
            COALESCE((SELECT SUM(i.line_total - i.unit_cost * i.quantity)
                      FROM order_items i JOIN orders o2 ON o2.id = i.order_id
                      WHERE o2.status = 'PAID' AND ${r('o2.created_at')}), 0)::bigint AS "grossProfit"
@@ -98,10 +100,11 @@ export class ReportsService {
         p,
       ),
       this.ds.query(
-        `SELECT p.id AS "productId", p.name, p.unit, SUM(i.quantity)::int AS "quantity", SUM(i.line_total)::bigint AS "revenue"
+        `SELECT p.id AS "productId", p.name, p.unit, p.image_url AS "imageUrl",
+                SUM(i.quantity)::int AS "quantity", SUM(i.line_total)::bigint AS "revenue"
          FROM order_items i JOIN orders o ON o.id = i.order_id JOIN products p ON p.id = i.product_id
          WHERE o.status = 'PAID' AND ${r('o.created_at')}
-         GROUP BY p.id ORDER BY "revenue" DESC LIMIT 10`,
+         GROUP BY p.id ORDER BY "quantity" DESC, "revenue" DESC LIMIT 8`,
         p,
       ),
       this.ds.query(
@@ -116,12 +119,21 @@ export class ReportsService {
       this.ds.query(
         `SELECT p.id AS "productId", p.name, p.unit, w.id AS "warehouseId", w.name AS "warehouseName",
                 COALESCE(s.quantity, 0)::int AS "quantity", p.low_stock_threshold AS "threshold"
-         FROM products p CROSS JOIN warehouses w
-         LEFT JOIN stocks s ON s.product_id = p.id AND s.warehouse_id = w.id
-         WHERE p.is_active AND w.is_active AND w.is_sales_point AND COALESCE(s.quantity, 0) <= p.low_stock_threshold
-         ORDER BY "quantity", p.name LIMIT 50`,
+         FROM stocks s
+         JOIN products p ON p.id = s.product_id
+         JOIN warehouses w ON w.id = s.warehouse_id
+         -- Chỉ những món đã từng có ở điểm bán đó (bỏ qua món chưa bao giờ nhập về điểm)
+         WHERE p.is_active AND w.is_active AND w.is_sales_point AND s.quantity <= p.low_stock_threshold
+         ORDER BY w.name, s.quantity, p.name LIMIT 60`,
       ),
       this.ds.query(`SELECT COUNT(*)::int AS count FROM stock_transfers WHERE status = 'IN_TRANSIT'`),
+      this.ds.query(
+        `SELECT EXTRACT(HOUR FROM created_at AT TIME ZONE '${TZ}')::int AS hour,
+                SUM(total_amount)::bigint AS revenue, COUNT(*)::int AS orders
+         FROM orders WHERE status = 'PAID' AND ${r('created_at')}
+         GROUP BY 1 ORDER BY 1`,
+        p,
+      ),
     ]);
 
     return {
@@ -132,6 +144,7 @@ export class ReportsService {
       byWarehouse: byWarehouse.map(num),
       lowStock,
       pendingTransfers: pendingTransfers[0].count as number,
+      byHour: byHour.map(num),
     };
   }
 
