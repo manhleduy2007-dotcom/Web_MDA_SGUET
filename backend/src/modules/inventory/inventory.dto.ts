@@ -170,4 +170,22 @@ export class ReceiptQueryDto extends PaginationQueryDto {
   @Type(() => Number)
   @IsInt()
   warehouseId?: number;
+
+  @IsOptional()
+  @IsISO8601()
+  from?: string;
+
+  @IsOptional()
+  @IsISO8601()
+  to?: string;
+}
+
+export class ReceiptSummaryQueryDto {
+  @IsOptional()
+  @IsISO8601()
+  from?: string;
+
+  @IsOptional()
+  @IsISO8601()
+  to?: string;
 }

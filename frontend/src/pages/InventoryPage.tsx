@@ -1,4 +1,4 @@
-import { CheckOutlined, PlusOutlined, StopOutlined, SwapOutlined } from '@ant-design/icons';
+import { CheckOutlined, StopOutlined, SwapOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   App,
@@ -22,15 +22,15 @@ import type {
   MovementType,
   Paginated,
   StockMovement,
-  StockReceipt,
   StockRow,
   StockTransfer,
   TransferStatus,
 } from '../api/types';
 import ItemLinesField from '../components/ItemLinesField';
+import ReceiptsTab from '../components/ReceiptsTab';
 import { useAuth } from '../hooks/auth';
 import { useProducts, useStocks, useWarehouses } from '../hooks/queries';
-import { dateTime, money, MOVEMENT_TYPE, TRANSFER_STATUS } from '../utils/format';
+import { dateTime, MOVEMENT_TYPE, TRANSFER_STATUS } from '../utils/format';
 
 const useInvalidateInventory = () => {
   const qc = useQueryClient();
@@ -299,83 +299,6 @@ function TransfersTab() {
   );
 }
 
-// ---------------- Nhập hàng ----------------
-
-function ReceiptsTab() {
-  const { isAdmin } = useAuth();
-  const { message } = App.useApp();
-  const invalidate = useInvalidateInventory();
-  const { data: warehouses = [] } = useWarehouses();
-  const { data: products = [] } = useProducts(false);
-  const [page, setPage] = useState(1);
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [form] = Form.useForm();
-
-  const { data, isFetching } = useQuery({
-    queryKey: ['inventory', 'receipts', page],
-    queryFn: () => get<Paginated<StockReceipt>>('/inventory/receipts', { page, pageSize: 15 }),
-    placeholderData: (p) => p,
-  });
-
-  const create = async () => {
-    const v = await form.validateFields();
-    setBusy(true);
-    try {
-      await post('/inventory/receipts', v);
-      message.success('Đã nhập hàng');
-      setOpen(false);
-      form.resetFields();
-      invalidate();
-    } catch (e) {
-      message.error(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      {isAdmin && (
-        <Button type="primary" icon={<PlusOutlined />} style={{ marginBottom: 12 }} onClick={() => setOpen(true)}>
-          Nhập hàng
-        </Button>
-      )}
-      <Table<StockReceipt>
-        rowKey="id"
-        size="middle"
-        loading={isFetching}
-        dataSource={data?.items}
-        scroll={{ x: 800 }}
-        pagination={{ current: page, pageSize: 15, total: data?.total, onChange: setPage }}
-        columns={[
-          { title: '#', dataIndex: 'id' },
-          { title: 'Thời gian', dataIndex: 'createdAt', render: dateTime },
-          { title: 'Kho', dataIndex: ['warehouse', 'name'] },
-          { title: 'Nguồn hàng', dataIndex: 'supplier' },
-          { title: 'Hàng', key: 'items', render: (_, r) => r.items.map((i) => <div key={i.id}>{i.product.name} × {i.quantity}</div>) },
-          { title: 'Tổng vốn', dataIndex: 'totalCost', align: 'right', render: money },
-          { title: 'Người nhập', dataIndex: ['createdBy', 'fullName'] },
-        ]}
-      />
-      <Modal title="Phiếu nhập hàng" open={open} onCancel={() => setOpen(false)} onOk={create} okText="Nhập" confirmLoading={busy} width={680} destroyOnHidden>
-        <Form form={form} layout="vertical" preserve={false}>
-          <Form.Item name="warehouseId" label="Nhập vào kho" rules={[{ required: true }]}>
-            <Select options={warehouses.map((w) => ({ value: w.id, label: w.name }))} />
-          </Form.Item>
-          <Form.Item name="supplier" label="Nguồn hàng / nhà cung cấp">
-            <Input maxLength={160} />
-          </Form.Item>
-          <ItemLinesField name="items" products={products} withCost />
-          <Form.Item name="note" label="Ghi chú" style={{ marginTop: 12 }}>
-            <Input.TextArea maxLength={500} autoSize={{ minRows: 1 }} />
-          </Form.Item>
-        </Form>
-      </Modal>
-    </>
-  );
-}
-
 // ---------------- Điều chỉnh (admin) ----------------
 
 function AdjustmentForm() {
@@ -489,8 +412,8 @@ export default function InventoryPage() {
         <Tabs
           items={[
             { key: 'stock', label: 'Tồn kho', children: <StockMatrix /> },
-            { key: 'transfer', label: 'Chuyển kho', children: <TransfersTab /> },
             { key: 'receipt', label: 'Nhập hàng', children: <ReceiptsTab /> },
+            { key: 'transfer', label: 'Chuyển kho', children: <TransfersTab /> },
             ...(isAdmin ? [{ key: 'adjust', label: 'Điều chỉnh', children: <AdjustmentForm /> }] : []),
             { key: 'history', label: 'Lịch sử', children: <MovementsTab /> },
           ]}

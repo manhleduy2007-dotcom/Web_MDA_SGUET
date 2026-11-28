@@ -19,7 +19,7 @@ import { Type } from 'class-transformer';
 import { DataSource, EntityManager, FindOptionsRelations } from 'typeorm';
 import { AdminOnly, AuthUser, CurrentUser, isAdmin } from '../../common/auth';
 import { EventsService } from '../../common/events';
-import { paginate } from '../../common/http';
+import { likePattern, paginate } from '../../common/http';
 import {
   MovementType,
   StockMovement,
@@ -33,6 +33,7 @@ import {
   CreateTransferDto,
   MovementQueryDto,
   ReceiptQueryDto,
+  ReceiptSummaryQueryDto,
   ReceiveTransferDto,
   TransferQueryDto,
 } from './inventory.dto';
@@ -152,8 +153,48 @@ export class InventoryService {
       .addSelect(['p.id', 'p.name', 'p.unit', 'w.id', 'w.name', 'u.id', 'u.fullName'])
       .orderBy('r.id', 'DESC');
     if (q.warehouseId) qb.andWhere('r.warehouseId = :wid', { wid: q.warehouseId });
+    if (q.from) qb.andWhere('r.createdAt >= :from', { from: q.from });
+    if (q.to) qb.andWhere('r.createdAt <= :to', { to: q.to });
+    if (q.search) qb.andWhere('r.supplier ILIKE :s', { s: likePattern(q.search.trim()) });
     const [items, total] = await qb.skip((q.page - 1) * q.pageSize).take(q.pageSize).getManyAndCount();
     return paginate(items, total, q);
+  }
+
+  /**
+   * Tổng hợp nhập hàng: theo từng kho (số phiếu, số lượng, tiền vốn, lần nhập gần nhất)
+   * và bảng chéo mặt hàng × kho (đã nhập bao nhiêu).
+   */
+  async receiptSummary(from: string | null, to: string | null) {
+    const p = [from, to];
+    const range = `($1::timestamptz IS NULL OR r.created_at >= $1) AND ($2::timestamptz IS NULL OR r.created_at <= $2)`;
+    const [byWarehouse, byProduct] = await Promise.all([
+      this.ds.query(
+        `SELECT w.id AS "warehouseId", w.code, w.name, w.address, w.is_sales_point AS "isSalesPoint",
+                COUNT(DISTINCT r.id)::int AS receipts,
+                COALESCE(SUM(i.quantity), 0)::int AS quantity,
+                COALESCE(SUM(i.quantity * i.unit_cost), 0)::bigint AS cost,
+                MAX(r.created_at) AS "lastAt",
+                (SELECT COALESCE(SUM(s.quantity), 0)::int FROM stocks s WHERE s.warehouse_id = w.id) AS "stockNow"
+         FROM warehouses w
+         LEFT JOIN stock_receipts r ON r.warehouse_id = w.id AND ${range}
+         LEFT JOIN stock_receipt_items i ON i.receipt_id = r.id
+         WHERE w.is_active
+         GROUP BY w.id ORDER BY w.name`,
+        p,
+      ),
+      this.ds.query(
+        `SELECT p.id AS "productId", p.name, p.unit, r.warehouse_id AS "warehouseId",
+                SUM(i.quantity)::int AS quantity, SUM(i.quantity * i.unit_cost)::bigint AS cost
+         FROM stock_receipt_items i
+         JOIN stock_receipts r ON r.id = i.receipt_id
+         JOIN products p ON p.id = i.product_id
+         WHERE ${range}
+         GROUP BY p.id, r.warehouse_id ORDER BY p.name`,
+        p,
+      ),
+    ]);
+    const toNum = (r: Record<string, unknown>) => ({ ...r, cost: Number(r.cost) });
+    return { byWarehouse: byWarehouse.map(toNum), byProduct: byProduct.map(toNum) };
   }
 
   // ---------------- Chuyển kho ----------------
@@ -361,6 +402,11 @@ export class InventoryController {
   @Get('receipts')
   receipts(@Query() q: ReceiptQueryDto) {
     return this.service.receipts(q);
+  }
+
+  @Get('receipts/summary')
+  receiptSummary(@Query() q: ReceiptSummaryQueryDto) {
+    return this.service.receiptSummary(q.from ?? null, q.to ?? null);
   }
 
   @AdminOnly()
