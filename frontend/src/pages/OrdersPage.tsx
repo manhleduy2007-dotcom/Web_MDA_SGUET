@@ -1,6 +1,7 @@
 import { QrcodeOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Checkbox, Col, Input, Modal, Row, Select, Space, Table, Tag, Typography } from 'antd';
+import { App, Button, Card, Checkbox, Col, Input, Modal, Row, Select, Space, Tag, Tooltip, Typography } from 'antd';
+import ResponsiveTable from '../components/ResponsiveTable';
 import { useState } from 'react';
 import { errorMessage, get, post } from '../api/client';
 import type { Order, OrderStatus, Paginated, PaymentMethod } from '../api/types';
@@ -53,6 +54,57 @@ export default function OrdersPage() {
 
   const canCancel = (o: Order) =>
     o.status !== 'CANCELLED' && (isAdmin || (o.status === 'PENDING_PAYMENT' && o.createdById === user?.id));
+
+  const renderOrderCard = (o: Order) => {
+    const st = ORDER_STATUS[o.status];
+    return (
+      <>
+        <div className="m-card-head">
+          <div style={{ minWidth: 0 }}>
+            <Typography.Text code>{o.code}</Typography.Text>
+            <div style={{ fontWeight: 600, marginTop: 2 }}>
+              {o.buyerName || 'Khách lẻ'}
+              {o.buyerPhone && <span style={{ fontWeight: 400, color: '#888' }}> · {o.buyerPhone}</span>}
+            </div>
+            <div style={{ fontSize: 12, color: '#888' }}>{dateTime(o.createdAt)}</div>
+          </div>
+          <Tag color={st.color} style={{ marginInlineEnd: 0 }}>
+            {st.label}
+          </Tag>
+        </div>
+        <div style={{ fontSize: 13, color: '#555', lineHeight: 1.5 }}>
+          {o.items.map((i) => `${i.product.name} ×${i.quantity}`).join(' · ')}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, gap: 8 }}>
+          <div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: '#c41d7f' }}>{money(o.totalAmount)}</div>
+            <div style={{ fontSize: 12, color: '#888' }}>{PAYMENT_METHOD[o.paymentMethod]}</div>
+          </div>
+          {o.paymentMethod === 'TRANSFER' &&
+            (o.billId ? <BillImage billId={o.billId} size={48} /> : <Typography.Text type="warning" style={{ fontSize: 12 }}>Chưa có bill</Typography.Text>)}
+        </div>
+        <div style={{ fontSize: 12, color: '#999', marginTop: 6 }}>
+          {location === 'ALL' && o.warehouse?.name ? `${o.warehouse.name} · ` : ''}Người bán: {o.createdBy?.fullName ?? '—'}
+        </div>
+        {o.note && <div style={{ fontSize: 12, color: '#888' }}>Ghi chú: {o.note}</div>}
+        {o.cancelReason && <Typography.Text type="danger" style={{ fontSize: 12 }}>Lý do huỷ: {o.cancelReason}</Typography.Text>}
+        {(o.status === 'PENDING_PAYMENT' || canCancel(o)) && (
+          <div className="m-card-actions">
+            {o.status === 'PENDING_PAYMENT' && (
+              <Button type="primary" icon={<QrcodeOutlined />} onClick={() => setQrOrderId(o.id)}>
+                Xác nhận
+              </Button>
+            )}
+            {canCancel(o) && (
+              <Button danger icon={<StopOutlined />} onClick={() => setCancelling(o)}>
+                Huỷ
+              </Button>
+            )}
+          </div>
+        )}
+      </>
+    );
+  };
 
   return (
     <>
@@ -141,8 +193,8 @@ export default function OrdersPage() {
               options={Object.entries(PAYMENT_METHOD).map(([value, label]) => ({ value, label }))}
             />
           </Col>
-          <Col xs={8} md={3}>
-            <Space>
+          <Col xs={24} md={4}>
+            <Space style={{ width: '100%', justifyContent: 'space-between' }}>
               <Checkbox checked={mine} onChange={(e) => setMine(e.target.checked)}>
                 Của tôi
               </Checkbox>
@@ -151,12 +203,13 @@ export default function OrdersPage() {
           </Col>
         </Row>
 
-        <Table<Order>
+        <ResponsiveTable<Order>
+          renderCard={(o) => renderOrderCard(o)}
           rowKey="id"
           size="middle"
           loading={isFetching}
           dataSource={data?.items}
-          scroll={{ x: 900 }}
+          scroll={{ x: 'max-content' }}
           pagination={{
             current: page,
             pageSize,
@@ -184,48 +237,60 @@ export default function OrdersPage() {
             ),
           }}
           columns={[
-            { title: 'Mã', dataIndex: 'code', render: (v) => <Typography.Text code>{v}</Typography.Text> },
-            { title: 'Thời gian', dataIndex: 'createdAt', render: dateTime },
+            { title: 'Mã', dataIndex: 'code', render: (v) => <Typography.Text code style={{ whiteSpace: 'nowrap' }}>{v}</Typography.Text> },
+            { title: 'Thời gian', dataIndex: 'createdAt', render: (v: string) => <span style={{ whiteSpace: 'nowrap' }}>{dateTime(v)}</span> },
             {
               title: 'Người mua',
               dataIndex: 'buyerName',
               render: (v, o) => (
-                <>
-                  {v}
+                <div style={{ whiteSpace: 'nowrap' }}>
+                  {v || 'Khách lẻ'}
                   {o.buyerPhone && <div style={{ fontSize: 12, color: '#888' }}>{o.buyerPhone}</div>}
-                </>
+                </div>
               ),
             },
-            { title: 'Tổng tiền', dataIndex: 'totalAmount', align: 'right', render: (v) => <b>{money(v)}</b> },
-            { title: 'Hình thức', dataIndex: 'paymentMethod', render: (v: PaymentMethod) => PAYMENT_METHOD[v] },
+            { title: 'Tổng tiền', dataIndex: 'totalAmount', align: 'right', render: (v) => <b style={{ whiteSpace: 'nowrap' }}>{money(v)}</b> },
             {
-              title: 'Bill',
-              dataIndex: 'billId',
-              render: (v: number | null, o) =>
-                o.paymentMethod !== 'TRANSFER' ? '' : v ? <BillImage billId={v} size={40} /> : <Typography.Text type="warning">Chưa có</Typography.Text>,
+              title: 'Thanh toán',
+              dataIndex: 'paymentMethod',
+              render: (v: PaymentMethod, o) => (
+                <Space size={8} style={{ whiteSpace: 'nowrap' }}>
+                  <span>{PAYMENT_METHOD[v]}</span>
+                  {v === 'TRANSFER' &&
+                    (o.billId ? <BillImage billId={o.billId} size={36} /> : <Typography.Text type="warning" style={{ fontSize: 12 }}>chưa có bill</Typography.Text>)}
+                </Space>
+              ),
             },
             {
               title: 'Trạng thái',
               dataIndex: 'status',
               render: (v: OrderStatus) => <Tag color={ORDER_STATUS[v].color}>{ORDER_STATUS[v].label}</Tag>,
             },
-            ...(location === 'ALL' ? [{ title: 'Điểm bán', dataIndex: ['warehouse', 'name'] }] : []),
-            { title: 'Người bán', dataIndex: ['createdBy', 'fullName'] },
+            {
+              title: location === 'ALL' ? 'Bán tại' : 'Người bán',
+              key: 'seller',
+              render: (_, o) => (
+                <div style={{ whiteSpace: 'nowrap' }}>
+                  {location === 'ALL' && <div title={o.warehouse?.name}>{o.warehouse?.name?.split(' – ')[0]}</div>}
+                  <div style={location === 'ALL' ? { fontSize: 12, color: '#888' } : undefined}>{o.createdBy?.fullName}</div>
+                </div>
+              ),
+            },
             {
               title: '',
               key: 'actions',
               fixed: 'right',
               render: (_, o) => (
-                <Space>
+                <Space size={6}>
                   {o.status === 'PENDING_PAYMENT' && (
                     <Button size="small" type="primary" icon={<QrcodeOutlined />} onClick={() => setQrOrderId(o.id)}>
                       Xác nhận
                     </Button>
                   )}
                   {canCancel(o) && (
-                    <Button size="small" danger icon={<StopOutlined />} onClick={() => setCancelling(o)}>
-                      Huỷ
-                    </Button>
+                    <Tooltip title="Huỷ đơn">
+                      <Button size="small" danger icon={<StopOutlined />} onClick={() => setCancelling(o)} aria-label="Huỷ đơn" />
+                    </Tooltip>
                   )}
                 </Space>
               ),

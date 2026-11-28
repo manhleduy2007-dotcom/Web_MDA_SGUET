@@ -42,6 +42,7 @@ import StockCheckTable, { checksPayload, type CheckValues } from '../components/
 import { useAuth } from '../hooks/auth';
 import { useOverview, useStocks, useUserOptions, useWarehouses } from '../hooks/queries';
 import { dateTime, money, moneyInput } from '../utils/format';
+import ResponsiveTable from '../components/ResponsiveTable';
 
 const BRAND = '#b5203a';
 
@@ -668,7 +669,29 @@ export default function ShiftsPage() {
 
       {/* Lịch sử */}
       <Card title={`Lịch sử ca${current ? ` · ${current.name}` : ''}`} style={{ marginTop: 16 }}>
-        <Table<Shift>
+        <ResponsiveTable<Shift>
+          renderCard={(s) => (
+            <Link to={`/shifts/${s.id}`} style={{ color: 'inherit', display: 'block' }}>
+              <div className="m-card-head">
+                <div>
+                  <b>#{s.id}</b> · {s.schedule ? `${s.schedule.label} (${s.schedule.startTime}–${s.schedule.endTime})` : 'Ngoài lịch'}
+                  <div style={{ fontSize: 12, color: '#888' }}>
+                    {selected === 'ALL' ? `${s.warehouse?.name} · ` : ''}Trưởng ca: {s.lead?.fullName ?? '—'}
+                  </div>
+                </div>
+                {s.status === 'OPEN' ? <Tag color="green" style={{ marginInlineEnd: 0 }}>Đang mở</Tag> : <Tag style={{ marginInlineEnd: 0 }}>Đã kết</Tag>}
+              </div>
+              <div style={{ fontSize: 12, color: '#888' }}>
+                {dateTime(s.openedAt)}
+                {s.closedAt ? ` → ${dateTime(s.closedAt)}` : ''}
+              </div>
+              {s.closingCashCounted !== null && (
+                <div style={{ marginTop: 4, fontSize: 13 }}>
+                  Tiền mặt bàn giao: <b>{money(s.closingCashCounted)}</b>
+                </div>
+              )}
+            </Link>
+          )}
           rowKey="id"
           size="middle"
           loading={isFetching}

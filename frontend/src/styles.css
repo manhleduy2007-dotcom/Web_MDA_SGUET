@@ -130,3 +130,78 @@ body,
 .table-responsive {
   overflow-x: auto;
 }
+
+/* ---------- Thẻ thay cho bảng trên điện thoại ---------- */
+.m-card {
+  background: #fff;
+  border: 1px solid #f0e6e6;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.m-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.m-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.m-card-actions > * {
+  flex: 1;
+}
+
+/* Điện thoại: thu gọn khoảng trắng của Card để nội dung rộng hơn */
+@media (max-width: 767px) {
+  .ant-card .ant-card-body {
+    padding: 12px;
+  }
+  .ant-card .ant-card-head {
+    padding: 0 12px;
+    min-height: 46px;
+  }
+  .page-title {
+    margin-bottom: 10px !important;
+  }
+}
+
+/* Bộ lọc: điện thoại thì giãn đều cả hàng thay vì độ rộng cố định */
+@media (max-width: 767px) {
+  .m-filters {
+    display: flex !important;
+    width: 100%;
+  }
+  .m-filters > .ant-space-item {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .m-filters .ant-select,
+  .m-filters .ant-input-search,
+  .m-filters .ant-picker {
+    width: 100% !important;
+  }
+}
+
+/* Block địa điểm trên điện thoại: trượt ngang */
+.loc-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  margin: 0 -12px;
+  padding: 2px 12px 6px;
+  scrollbar-width: none;
+}
+.loc-strip::-webkit-scrollbar {
+  display: none;
+}
+.loc-strip-item {
+  flex: 0 0 78%;
+  scroll-snap-align: start;
+}

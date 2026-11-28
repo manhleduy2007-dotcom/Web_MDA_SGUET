@@ -29,6 +29,7 @@ import { useAuth } from '../hooks/auth';
 import { useStocks, useUserOptions } from '../hooks/queries';
 import { dateTime, money, moneyInput, ORDER_STATUS, PAYMENT_METHOD, time } from '../utils/format';
 import { DiscrepancyAlert } from './ShiftsPage';
+import ResponsiveTable from '../components/ResponsiveTable';
 
 function CloseShiftModal({ shift, open, onClose }: { shift: Shift; open: boolean; onClose: () => void }) {
   const { message, modal } = App.useApp();
@@ -385,7 +386,25 @@ export default function ShiftDetailPage() {
       </Row>
 
       <Card title={`Đơn hàng trong ca (${orders?.total ?? 0})`} style={{ marginTop: 16 }}>
-        <Table<Order>
+        <ResponsiveTable<Order>
+          renderCard={(o) => (
+            <>
+              <div className="m-card-head">
+                <div>
+                  <b>{o.code}</b> <span style={{ color: '#888', fontSize: 12 }}>{time(o.createdAt)}</span>
+                  {o.buyerName && <div style={{ fontSize: 13 }}>{o.buyerName}</div>}
+                </div>
+                <Tag color={ORDER_STATUS[o.status].color} style={{ marginInlineEnd: 0 }}>
+                  {ORDER_STATUS[o.status].label}
+                </Tag>
+              </div>
+              <div style={{ fontSize: 13, color: '#555' }}>{o.items.map((i) => `${i.product.name} ×${i.quantity}`).join(' · ')}</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
+                <span style={{ color: '#888', fontSize: 12 }}>{PAYMENT_METHOD[o.paymentMethod]}</span>
+                <b>{money(o.totalAmount)}</b>
+              </div>
+            </>
+          )}
           rowKey="id"
           size="small"
           dataSource={orders?.items}

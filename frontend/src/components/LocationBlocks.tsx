@@ -1,5 +1,5 @@
 import { AppstoreOutlined, CheckCircleFilled, HomeOutlined } from '@ant-design/icons';
-import { Col, Row, Space } from 'antd';
+import { Col, Grid, Row, Space } from 'antd';
 import type { ReactNode } from 'react';
 
 const BRAND = '#b5203a';
@@ -21,7 +21,9 @@ export function LocationBlock({
   onClick,
   icon,
   item,
+  compact,
 }: {
+  compact?: boolean;
   active: boolean;
   onClick: () => void;
   icon: ReactNode;
@@ -38,7 +40,7 @@ export function LocationBlock({
         cursor: 'pointer',
         height: '100%',
         borderRadius: 12,
-        padding: 16,
+        padding: compact ? 12 : 16,
         background: active ? '#fff5f6' : '#fff',
         border: `${active ? 2 : 1}px solid ${active ? BRAND : '#f0e6e6'}`,
         transition: 'border-color .15s, background .15s',
@@ -48,8 +50,8 @@ export function LocationBlock({
       <Space align="start" size={12} style={{ width: '100%' }}>
         <div
           style={{
-            width: 40,
-            height: 40,
+            width: compact ? 32 : 40,
+            height: compact ? 32 : 40,
             borderRadius: 10,
             display: 'grid',
             placeItems: 'center',
@@ -88,6 +90,25 @@ export default function LocationBlocks({
   selected: LocationKey;
   onSelect: (k: LocationKey) => void;
 }) {
+  const screens = Grid.useBreakpoint();
+  // Điện thoại: dải trượt ngang (block sau ló ra một chút để biết còn nữa), không chiếm cả màn hình
+  if (!screens.sm) {
+    return (
+      <div className="loc-strip">
+        {items.map((it) => (
+          <div key={String(it.key)} className="loc-strip-item">
+            <LocationBlock
+              compact
+              active={selected === it.key}
+              onClick={() => onSelect(it.key)}
+              icon={it.key === 'ALL' ? <AppstoreOutlined /> : <HomeOutlined />}
+              item={it}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
   const span = items.length <= 4 ? { xs: 24, sm: 12, xl: 24 / items.length } : { xs: 24, sm: 12, xl: 6 };
   return (
     <Row gutter={[12, 12]}>

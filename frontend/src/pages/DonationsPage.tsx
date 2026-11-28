@@ -1,6 +1,6 @@
 import { PlusOutlined, QrcodeOutlined, StopOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Form, Input, InputNumber, Modal, Row, Segmented, Select, Space, Table, Tag, Typography } from 'antd';
+import { App, Button, Card, Form, Input, InputNumber, Modal, Row, Segmented, Select, Space, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { errorMessage, get, post } from '../api/client';
 import type { Donation, DonationStatus, Paginated, PaymentMethod } from '../api/types';
@@ -8,6 +8,7 @@ import BillImage from '../components/BillImage';
 import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import { useAuth } from '../hooks/auth';
 import { useCurrentShifts } from '../hooks/queries';
+import ResponsiveTable from '../components/ResponsiveTable';
 import { dateTime, money, moneyInput, PAYMENT_METHOD } from '../utils/format';
 import { newRequestId } from '../utils/files';
 
@@ -89,7 +90,7 @@ export default function DonationsPage() {
         </Button>
       </Row>
       <Card>
-        <Space wrap style={{ marginBottom: 12 }}>
+        <Space wrap className="m-filters" style={{ marginBottom: 12 }}>
           <Input.Search
             placeholder="Tên người góp / mã"
             allowClear
@@ -111,7 +112,49 @@ export default function DonationsPage() {
             options={Object.entries(STATUS).map(([value, { label }]) => ({ value, label }))}
           />
         </Space>
-        <Table<Donation>
+        <ResponsiveTable<Donation>
+          renderCard={(d) => (
+            <>
+              <div className="m-card-head">
+                <div style={{ minWidth: 0 }}>
+                  <Typography.Text code>{d.code}</Typography.Text>
+                  <div style={{ fontWeight: 600, marginTop: 2 }}>
+                    {d.donorName || 'Ẩn danh'}
+                    {d.donorPhone && <span style={{ fontWeight: 400, color: '#888' }}> · {d.donorPhone}</span>}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#888' }}>{dateTime(d.createdAt)}</div>
+                </div>
+                <Tag color={STATUS[d.status].color} style={{ marginInlineEnd: 0 }}>
+                  {STATUS[d.status].label}
+                </Tag>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: '#c41d7f' }}>{money(d.amount)}</div>
+                  <div style={{ fontSize: 12, color: '#888' }}>{PAYMENT_METHOD[d.paymentMethod]}</div>
+                </div>
+                {d.paymentMethod === 'TRANSFER' && d.billId && <BillImage billId={d.billId} size={48} />}
+              </div>
+              <div style={{ fontSize: 12, color: '#999', marginTop: 6 }}>
+                {d.shift ? `Ca #${d.shift.id} · ${d.shift.warehouse.name} · ` : ''}Người nhận: {d.createdBy?.fullName ?? '—'}
+              </div>
+              {d.cancelReason && <Typography.Text type="danger" style={{ fontSize: 12 }}>Lý do huỷ: {d.cancelReason}</Typography.Text>}
+              {(d.status === 'PENDING_PAYMENT' || (d.status !== 'CANCELLED' && isAdmin)) && (
+                <div className="m-card-actions">
+                  {d.status === 'PENDING_PAYMENT' && (
+                    <Button type="primary" icon={<QrcodeOutlined />} onClick={() => setPayment({ kind: 'donation', id: d.id })}>
+                      Xác nhận
+                    </Button>
+                  )}
+                  {d.status !== 'CANCELLED' && (isAdmin || (d.status === 'PENDING_PAYMENT' && d.createdById === user?.id)) && (
+                    <Button danger icon={<StopOutlined />} onClick={() => setCancelling(d)}>
+                      Huỷ
+                    </Button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
           rowKey="id"
           size="middle"
           loading={isFetching}

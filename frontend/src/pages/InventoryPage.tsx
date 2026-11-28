@@ -31,6 +31,7 @@ import ReceiptsTab from '../components/ReceiptsTab';
 import { useAuth } from '../hooks/auth';
 import { useProducts, useStocks, useWarehouses } from '../hooks/queries';
 import { dateTime, MOVEMENT_TYPE, TRANSFER_STATUS } from '../utils/format';
+import ResponsiveTable from '../components/ResponsiveTable';
 
 const useInvalidateInventory = () => {
   const qc = useQueryClient();
@@ -58,7 +59,29 @@ function StockMatrix() {
   }, [rows]);
 
   return (
-    <Table
+    <ResponsiveTable
+      renderCard={(r) => (
+        <>
+          <div className="m-card-head" style={{ marginBottom: 8 }}>
+            <b>{r.name}</b>
+            <span>
+              Tổng <b>{r.total}</b> {r.unit}
+            </span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(warehouses.length || 1, 4)}, 1fr)`, gap: 6 }}>
+            {warehouses.map((w) => {
+              const q = r.qty[w.id] ?? 0;
+              const low = w.isSalesPoint && q <= r.threshold;
+              return (
+                <div key={w.id} style={{ background: low ? '#fff1f0' : '#fafafa', borderRadius: 8, padding: '6px 4px', textAlign: 'center' }}>
+                  <div style={{ fontSize: 11, color: '#888' }}>{w.code}</div>
+                  <div style={{ fontWeight: 700, color: low ? '#cf1322' : undefined }}>{q}</div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
       rowKey="productId"
       size="middle"
       loading={isLoading}
@@ -158,7 +181,7 @@ function TransfersTab() {
 
   return (
     <>
-      <Space wrap style={{ marginBottom: 12 }}>
+      <Space wrap className="m-filters" style={{ marginBottom: 12 }}>
         <Button type="primary" icon={<SwapOutlined />} onClick={() => setCreateOpen(true)}>
           Tạo phiếu chuyển
         </Button>
@@ -174,7 +197,54 @@ function TransfersTab() {
           options={Object.entries(TRANSFER_STATUS).map(([value, { label }]) => ({ value, label }))}
         />
       </Space>
-      <Table<StockTransfer>
+      <ResponsiveTable<StockTransfer>
+        renderCard={(t) => (
+          <>
+            <div className="m-card-head">
+              <div>
+                <b>#{t.id}</b> · {t.fromWarehouse.name} → <b>{t.toWarehouse.name}</b>
+                <div style={{ fontSize: 12, color: '#888' }}>
+                  {dateTime(t.createdAt)} · {t.createdBy?.fullName}
+                </div>
+              </div>
+              <Tag color={TRANSFER_STATUS[t.status].color} style={{ marginInlineEnd: 0 }}>
+                {TRANSFER_STATUS[t.status].label}
+              </Tag>
+            </div>
+            <div style={{ fontSize: 13 }}>
+              {t.items.map((i) => (
+                <div key={i.id}>
+                  {i.product.name} × {i.quantity}
+                  {i.receivedQuantity !== null && i.receivedQuantity !== i.quantity && <Typography.Text type="danger"> (nhận {i.receivedQuantity})</Typography.Text>}
+                </div>
+              ))}
+            </div>
+            {t.receivedBy && <div style={{ fontSize: 12, color: '#888', marginTop: 4 }}>Nhận: {t.receivedBy.fullName} · {dateTime(t.receivedAt)}</div>}
+            {t.receiveNote && <div style={{ fontSize: 12, color: '#888' }}>{t.receiveNote}</div>}
+            {t.status === 'IN_TRANSIT' && (
+              <div className="m-card-actions">
+                <Button
+                  type="primary"
+                  icon={<CheckOutlined />}
+                  onClick={() => {
+                    setReceived({});
+                    setReceiveNote('');
+                    setReceiving(t);
+                  }}
+                >
+                  Nhận hàng
+                </Button>
+                {(isAdmin || t.createdById === user?.id) && (
+                  <Popconfirm title="Huỷ phiếu chuyển?" onConfirm={() => cancel(t)}>
+                    <Button danger icon={<StopOutlined />}>
+                      Huỷ
+                    </Button>
+                  </Popconfirm>
+                )}
+              </div>
+            )}
+          </>
+        )}
         rowKey="id"
         size="middle"
         loading={isFetching}
@@ -369,12 +439,32 @@ function MovementsTab() {
 
   return (
     <>
-      <Space wrap style={{ marginBottom: 12 }}>
+      <Space wrap className="m-filters" style={{ marginBottom: 12 }}>
         <Select allowClear placeholder="Kho" style={{ width: 200 }} value={warehouseId} onChange={reset(setWarehouseId)} options={warehouses.map((w) => ({ value: w.id, label: w.name }))} />
         <Select allowClear showSearch optionFilterProp="label" placeholder="Mặt hàng" style={{ width: 200 }} value={productId} onChange={reset(setProductId)} options={products.map((p) => ({ value: p.id, label: p.name }))} />
         <Select allowClear placeholder="Loại" style={{ width: 160 }} value={type} onChange={reset(setType)} options={Object.entries(MOVEMENT_TYPE).map(([value, { label }]) => ({ value, label }))} />
       </Space>
-      <Table<StockMovement>
+      <ResponsiveTable<StockMovement>
+        renderCard={(m) => (
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ minWidth: 0 }}>
+              <div>
+                <Tag color={MOVEMENT_TYPE[m.type].color}>{MOVEMENT_TYPE[m.type].label}</Tag>
+                <b>{m.product?.name}</b>
+              </div>
+              <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>
+                {m.warehouse?.name} · {dateTime(m.createdAt)} · {m.createdBy?.fullName}
+              </div>
+              {m.note && <div style={{ fontSize: 12, color: '#888' }}>{m.note}</div>}
+            </div>
+            <div style={{ textAlign: 'right', flexShrink: 0 }}>
+              <b className={m.quantity < 0 ? 'stat-diff-neg' : 'stat-diff-pos'} style={{ fontSize: 16 }}>
+                {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
+              </b>
+              <div style={{ fontSize: 11, color: '#888' }}>còn {m.balanceAfter}</div>
+            </div>
+          </div>
+        )}
         rowKey="id"
         size="small"
         loading={isFetching}

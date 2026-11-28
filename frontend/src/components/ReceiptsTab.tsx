@@ -9,6 +9,7 @@ import { useProducts, useStocks } from '../hooks/queries';
 import { fileUrl } from '../utils/files';
 import { dateTime, money, moneyInput } from '../utils/format';
 import QtyStepper from './QtyStepper';
+import ResponsiveTable from './ResponsiveTable';
 
 const BRAND = '#b5203a';
 const TINTS = ['#fde2e4', '#fff1b8', '#d9f7be', '#bae7ff', '#efdbff', '#ffd8bf'];
@@ -401,7 +402,28 @@ export default function ReceiptsTab() {
       )}
 
       <Card title={selected === 'ALL' ? 'Lịch sử nhập hàng (tất cả kho)' : `Lịch sử nhập hàng – ${current?.name ?? ''}`} style={{ marginTop: 16 }}>
-        <Table<StockReceipt>
+        <ResponsiveTable<StockReceipt>
+          renderCard={(r) => (
+            <>
+              <div className="m-card-head">
+                <div>
+                  <b>{r.supplier ?? 'Không rõ nguồn'}</b>
+                  <div style={{ fontSize: 12, color: '#888' }}>
+                    {dateTime(r.createdAt)} · {r.createdBy?.fullName}
+                  </div>
+                </div>
+                {selected === 'ALL' && <Tag style={{ marginInlineEnd: 0 }}>{r.warehouse?.name}</Tag>}
+              </div>
+              <Space size={[4, 4]} wrap>
+                {r.items.map((i) => (
+                  <Tag key={i.id} color="green">
+                    {i.product.name} +{i.quantity}
+                  </Tag>
+                ))}
+              </Space>
+              {!!r.totalCost && <div style={{ marginTop: 6, fontSize: 13 }}>Tiền vốn: <b>{money(r.totalCost)}</b></div>}
+            </>
+          )}
           rowKey="id"
           size="middle"
           loading={isFetching}
