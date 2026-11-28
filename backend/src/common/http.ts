@@ -83,3 +83,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
       .json({ statusCode: 500, message: 'Lỗi hệ thống, vui lòng thử lại' });
   }
 }
+
+/** Dùng với @Transform: "2026-12-29" (chỉ ngày) → đầu / cuối ngày theo giờ Việt Nam; ISO đầy đủ giữ nguyên */
+export const vnDayBound =
+  (end: boolean) =>
+  ({ value }: { value: unknown }) =>
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? new Date(`${value}T${end ? '23:59:59.999' : '00:00:00.000'}+07:00`).toISOString()
+      : value;

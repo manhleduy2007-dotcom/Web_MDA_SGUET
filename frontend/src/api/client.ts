@@ -56,6 +56,9 @@ export function errorMessage(err: unknown): string {
     if (msg) return msg;
     if (err.code === 'ECONNABORTED') return 'Mạng chậm, vui lòng thử lại';
     if (!err.response) return 'Không kết nối được máy chủ';
+    // Proxy trả 502/500 rỗng khi backend đang tắt
+    if (err.response.status >= 500) return 'Máy chủ không phản hồi – kiểm tra backend có đang chạy không';
+    if (err.response.status === 429) return 'Thao tác quá nhanh, vui lòng thử lại sau ít phút';
   }
   return 'Có lỗi xảy ra';
 }

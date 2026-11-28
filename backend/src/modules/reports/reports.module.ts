@@ -1,5 +1,6 @@
 import { Controller, Get, Module, Query, Res, StreamableFile } from '@nestjs/common';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+import { vnDayBound } from '../../common/http';
 import { IsInt, IsISO8601, IsOptional } from 'class-validator';
 import { Response } from 'express';
 import { AdminOnly } from '../../common/auth';
@@ -9,10 +10,12 @@ import { ReportsService, TZ } from './reports.service';
 
 class RangeQueryDto {
   @IsOptional()
+  @Transform(vnDayBound(false))
   @IsISO8601()
   from?: string;
 
   @IsOptional()
+  @Transform(vnDayBound(true))
   @IsISO8601()
   to?: string;
 }

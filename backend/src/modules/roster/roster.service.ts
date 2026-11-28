@@ -367,10 +367,13 @@ export class RosterService {
   async board(id: number) {
     const r = await this.loadRound(id);
     const dates = roundDates(r);
-    const [warehouses, schedules] = await Promise.all([
-      this.boardWarehouses(r),
-      this.schedules.list(dates[0], dates[dates.length - 1], undefined, undefined, { includeDrafts: true, roundId: id }),
-    ]);
+    const warehouses = await this.boardWarehouses(r);
+    // Lấy theo NGÀY của đợt (không theo round_id): đợt làm lại trùng ngày vẫn thấy và sửa được các ô đã có
+    const whIds = new Set(warehouses.map((w) => w.id));
+    const dateSet = new Set(dates);
+    const schedules = (
+      await this.schedules.list(dates[0], dates[dates.length - 1], undefined, undefined, { includeDrafts: true })
+    ).filter((s) => dateSet.has(s.date) && whIds.has(s.warehouseId));
     return {
       round: this.view(r),
       slots: SLOTS,
@@ -382,12 +385,14 @@ export class RosterService {
   /** Công bố: các ô đã có người → nhân sự thấy; báo cho từng người số ca của mình */
   async publish(id: number) {
     const r = await this.loadRound(id);
+    const dates = roundDates(r);
+    const whIds = (await this.boardWarehouses(r)).map((w) => w.id);
     const recipients = await this.ds.transaction(async (em) => {
       await em.query(
-        `UPDATE shift_schedules sc SET published_at = now()
-         WHERE sc.round_id = $1 AND sc.published_at IS NULL
+        `UPDATE shift_schedules sc SET published_at = now(), round_id = COALESCE(sc.round_id, $1)
+         WHERE sc.date = ANY($2::date[]) AND sc.warehouse_id = ANY($3) AND sc.published_at IS NULL
            AND (sc.lead_id IS NOT NULL OR EXISTS (SELECT 1 FROM shift_schedule_members m WHERE m.schedule_id = sc.id))`,
-        [id],
+        [id, dates, whIds],
       );
       await em.update(AvailabilityRound, id, { publishedAt: new Date(), status: RoundStatus.CLOSED });
       const rows: { userId: number; date: string; label: string; startTime: string; code: string; isLead: boolean }[] = await em.query(
@@ -396,9 +401,9 @@ export class RosterService {
          FROM shift_schedules sc
          JOIN warehouses w ON w.id = sc.warehouse_id
          JOIN LATERAL (SELECT sc.lead_id AS uid UNION SELECT m.user_id FROM shift_schedule_members m WHERE m.schedule_id = sc.id) x ON x.uid IS NOT NULL
-         WHERE sc.round_id = $1 AND sc.published_at IS NOT NULL
+         WHERE sc.date = ANY($1::date[]) AND sc.warehouse_id = ANY($2) AND sc.published_at IS NOT NULL
          ORDER BY sc.date, sc.start_time`,
-        [id],
+        [dates, whIds],
       );
       const byUser = new Map<number, typeof rows>();
       for (const row of rows) byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), row]);

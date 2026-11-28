@@ -1,7 +1,8 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { UserThrottlerGuard } from './common/throttle';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtAuthGuard, Public, RolesGuard } from './common/auth';
 import { EventsModule } from './common/events';
@@ -35,7 +36,8 @@ class HealthController {
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRoot({ ...dataSourceOptions, migrationsRun: process.env.RUN_MIGRATIONS === 'true' }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    // Mỗi tài khoản 600 request/phút (dư cho 1 người bấm liên tục); chưa đăng nhập thì tính theo IP
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     StorageModule,
     EventsModule,
     NotificationsModule,
@@ -54,7 +56,7 @@ class HealthController {
   ],
   controllers: [HealthController],
   providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: UserThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

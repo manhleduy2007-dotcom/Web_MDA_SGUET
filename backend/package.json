@@ -13,7 +13,9 @@
     "migration:run:prod": "typeorm -d dist/database/data-source.js migration:run",
     "seed": "ts-node src/database/seed.ts",
     "seed:prod": "node dist/database/seed.js",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "simulate": "node scripts/simulate-event.mjs",
+    "db:reset": "npm run typeorm -- schema:drop && npm run migration:run && npm run seed"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",

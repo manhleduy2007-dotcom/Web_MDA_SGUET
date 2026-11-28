@@ -152,3 +152,25 @@ frontend/src
 **Khoá ca:** nhân sự chỉ *Nhận ca* / *Vào ca* được ca có tên mình trong lịch. *Mở ca ngoài lịch* chỉ admin làm được.
 
 **Đăng nhập:** sai mật khẩu 8 lần liền → tài khoản đó tạm khoá 10 phút (tính theo từng tài khoản, nên cả CLB dùng chung Wi-Fi trường vẫn đăng nhập bình thường).
+
+## Test tự động: mô phỏng cả sự kiện
+
+Không đủ người để test thì cho máy đóng vai ~35 nhân sự (tên theo sheet chia bàn) + admin:
+
+```bash
+cd backend
+npm run simulate            # backend phải đang chạy
+npm run simulate -- --force # nếu G3/GD4 đang có ca mở, để kịch bản tự kết ca cũ
+```
+
+Kịch bản chạy ~10 giây, in ✔/✘ từng bước:
+1. Tạo tài khoản nhân sự (mật khẩu `123456`, username = tên không dấu, VD `nguyenducmanh`, `trinhduyloc`)
+2. Mở đợt báo lịch 29/12 – 05/01, nhân sự tick lịch rảnh, 2 người cố tình chưa báo
+3. Admin xếp ca **đúng như ảnh chia bàn** (29/12 GD4, 30/12 và 31/12 G3 + GD4), công bố
+4. Đổi ca: nhờ 1 người, nhờ chung, từ chối, nhờ người Hoà Lạc (bị chặn)
+5. Một ngày trực bàn hôm nay: nhận ca, người ngoài lịch bị chặn, 2 máy bán cùng lúc giành món sắp hết,
+   bấm thanh toán 3 lần, chuyển khoản phải có bill + tích quỹ, quyên góp, huỷ đơn, kết ca lệch tiền, bàn giao ca sau
+6. Đối chiếu doanh thu, quyên góp, tồn kho, bill
+
+Xong thì đăng nhập web bằng các tài khoản đó để xem từng góc nhìn. Muốn xoá sạch dữ liệu thử: `npm run db:reset`
+(**xoá toàn bộ database** rồi tạo lại – chỉ dùng trên máy test).

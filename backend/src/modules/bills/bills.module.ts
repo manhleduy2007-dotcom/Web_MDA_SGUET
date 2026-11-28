@@ -17,13 +17,13 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { IsIn, IsInt, IsISO8601, IsOptional } from 'class-validator';
 import { Response } from 'express';
 import { DataSource, EntityManager } from 'typeorm';
 import { AdminOnly, AuthUser, CurrentUser, isAdmin } from '../../common/auth';
 import { EventsService } from '../../common/events';
-import { paginate, PaginationQueryDto } from '../../common/http';
+import { paginate, PaginationQueryDto, vnDayBound } from '../../common/http';
 import { MAX_IMAGE_BYTES, StorageService } from '../../common/storage';
 import { buildBillsWorkbook } from '../reports/reports.excel';
 import {
@@ -43,10 +43,12 @@ export class BillQueryDto extends PaginationQueryDto {
   warehouseId?: number;
 
   @IsOptional()
+  @Transform(vnDayBound(false))
   @IsISO8601()
   from?: string;
 
   @IsOptional()
+  @Transform(vnDayBound(true))
   @IsISO8601()
   to?: string;
 
@@ -93,10 +95,12 @@ export class BillTreeQueryDto {
   warehouseId?: number;
 
   @IsOptional()
+  @Transform(vnDayBound(false))
   @IsISO8601()
   from?: string;
 
   @IsOptional()
+  @Transform(vnDayBound(true))
   @IsISO8601()
   to?: string;
 }
