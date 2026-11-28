@@ -19,3 +19,7 @@ export function isUniqueViolation(err: unknown, column?: string) {
   const e = err as { code?: string; detail?: string };
   return e?.code === '23505' && (!column || (e.detail ?? '').includes(column));
 }
+
+/** Ngày hôm nay theo giờ Việt Nam, dạng YYYY-MM-DD */
+export const vnToday = (d: Date = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);

@@ -1,5 +1,6 @@
 import {
   Column,
+  CreateDateColumn,
   Entity,
   Index,
   JoinColumn,
@@ -58,6 +59,10 @@ export class Shift {
   @Column({ name: 'closed_at', type: 'timestamptz', nullable: true })
   closedAt: Date | null;
 
+  /** Ca trong lịch trực mà ca này được mở theo (nếu có) */
+  @Column({ name: 'schedule_id', type: 'int', nullable: true, unique: true })
+  scheduleId: number | null;
+
   @ManyToOne(() => Warehouse)
   @JoinColumn({ name: 'warehouse_id' })
   warehouse: Warehouse;
@@ -65,6 +70,10 @@ export class Shift {
   @ManyToOne(() => User)
   @JoinColumn({ name: 'lead_id' })
   lead: User;
+
+  @ManyToOne(() => ShiftSchedule, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'schedule_id' })
+  schedule: ShiftSchedule | null;
 
   @OneToMany(() => ShiftMember, (m) => m.shift)
   members: ShiftMember[];
@@ -125,4 +134,74 @@ export class ShiftStockCheck {
   @ManyToOne(() => Product)
   @JoinColumn({ name: 'product_id' })
   product: Product;
+}
+
+/**
+ * Lịch trực xếp trước (thay sheet "chia bàn"): ngày, giờ, điểm bán, trưởng ca, thành viên.
+ * Khi trưởng ca bấm "Nhận ca", một Shift được mở và gắn với lịch này.
+ */
+@Entity('shift_schedules')
+@Unique(['date', 'warehouseId', 'startTime'])
+@Index(['date'])
+export class ShiftSchedule {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  /** Ngày trực (giờ Việt Nam), dạng YYYY-MM-DD */
+  @Column({ type: 'date' })
+  date: string;
+
+  @Column({ name: 'warehouse_id', type: 'int' })
+  warehouseId: number;
+
+  /** Tên ca: "Ca 1", "Setup"... */
+  @Column({ type: 'varchar', length: 30 })
+  label: string;
+
+  /** Giờ bắt đầu / kết thúc dạng HH:mm */
+  @Column({ name: 'start_time', type: 'varchar', length: 5 })
+  startTime: string;
+
+  @Column({ name: 'end_time', type: 'varchar', length: 5 })
+  endTime: string;
+
+  @Column({ name: 'lead_id', type: 'int', nullable: true })
+  leadId: number | null;
+
+  @Column({ type: 'varchar', length: 300, nullable: true })
+  note: string | null;
+
+  @Column({ name: 'created_by_id', type: 'int' })
+  createdById: number;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt: Date;
+
+  @ManyToOne(() => Warehouse)
+  @JoinColumn({ name: 'warehouse_id' })
+  warehouse: Warehouse;
+
+  @ManyToOne(() => User, { nullable: true })
+  @JoinColumn({ name: 'lead_id' })
+  lead: User | null;
+
+  @OneToMany(() => ShiftScheduleMember, (m) => m.schedule)
+  members: ShiftScheduleMember[];
+}
+
+@Entity('shift_schedule_members')
+export class ShiftScheduleMember {
+  @PrimaryColumn({ name: 'schedule_id', type: 'int' })
+  scheduleId: number;
+
+  @PrimaryColumn({ name: 'user_id', type: 'int' })
+  userId: number;
+
+  @ManyToOne(() => ShiftSchedule, (s) => s.members, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'schedule_id' })
+  schedule: ShiftSchedule;
+
+  @ManyToOne(() => User)
+  @JoinColumn({ name: 'user_id' })
+  user: User;
 }

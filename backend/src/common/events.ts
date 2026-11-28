@@ -26,7 +26,8 @@ export type LiveEvent =
   | { type: 'order'; id: number; status: string; shiftId: number | null }
   | { type: 'donation'; id: number; status: string; shiftId: number | null }
   | { type: 'shift'; id: number; warehouseId: number }
-  | { type: 'catalog' };
+  | { type: 'catalog' }
+  | { type: 'schedule' };
 
 const TICKET_TTL_MS = 60_000;
 

@@ -188,6 +188,8 @@ export interface Shift {
   closedAt: string | null;
   warehouse: { id: number; name: string; code: string };
   lead: UserRef;
+  scheduleId?: number | null;
+  schedule?: { id: number; label: string; startTime: string; endTime: string; date: string } | null;
   members: { shiftId: number; userId: number; user: UserRef }[];
   stockChecks?: StockCheck[];
   summary?: ShiftSummary;
@@ -308,6 +310,7 @@ export interface BillRow {
   uploadedByName: string;
   shiftId: number | null;
   warehouseName: string | null;
+  warehouseId: number | null;
   createdAt: string;
   billAt: string;
 }
@@ -376,4 +379,57 @@ export interface Dashboard {
     threshold: number;
   }[];
   pendingTransfers: number;
+}
+
+export interface ScheduleView {
+  id: number;
+  date: string;
+  warehouseId: number;
+  warehouseName: string;
+  label: string;
+  startTime: string;
+  endTime: string;
+  note: string | null;
+  lead: UserRef | null;
+  members: UserRef[];
+  shift: { id: number; status: ShiftStatus; openedAt: string; closedAt: string | null; leadName: string } | null;
+}
+
+export interface LocationOverview {
+  warehouseId: number;
+  code: string;
+  name: string;
+  address: string | null;
+  openShift: { id: number; openedAt: string; leadName: string; scheduleLabel: string | null; members: UserRef[] } | null;
+  schedules: ScheduleView[];
+  stats: {
+    orders: number;
+    revenue: number;
+    cash: number;
+    transfer: number;
+    pendingOrders: number;
+    bills: number;
+    transferMissingBills: number;
+    donations: number;
+  };
+}
+
+export interface BillShiftGroup {
+  shiftId: number | null;
+  label: string;
+  warehouseName: string | null;
+  leadName: string | null;
+  openedAt: string | null;
+  closedAt: string | null;
+  status: ShiftStatus | null;
+  members: string[];
+  stats: { bills: number; billAmount: number; transferOrders: number; transferAmount: number; missingBills: number };
+  bills: BillRow[];
+}
+
+export interface BillDayGroup {
+  date: string;
+  bills: number;
+  amount: number;
+  shifts: BillShiftGroup[];
 }

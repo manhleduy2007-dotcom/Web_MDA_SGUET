@@ -7,20 +7,22 @@ import type { Order, OrderStatus, Paginated, PaymentMethod } from '../api/types'
 import BillImage from '../components/BillImage';
 import PaymentModal from '../components/PaymentModal';
 import { useAuth } from '../hooks/auth';
-import { useWarehouses } from '../hooks/queries';
+import LocationBlocks, { type LocationKey } from '../components/LocationBlocks';
+import { useOverview } from '../hooks/queries';
 import { dateTime, money, ORDER_STATUS, PAYMENT_METHOD } from '../utils/format';
 
 export default function OrdersPage() {
   const { user, isAdmin } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
-  const { data: warehouses = [] } = useWarehouses();
+  const { data: overview = [] } = useOverview();
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [status, setStatus] = useState<OrderStatus>();
   const [method, setMethod] = useState<PaymentMethod>();
-  const [warehouseId, setWarehouseId] = useState<number>();
+  const [location, setLocation] = useState<LocationKey>('ALL');
+  const warehouseId = location === 'ALL' ? undefined : location;
   const [search, setSearch] = useState('');
   const [mine, setMine] = useState(false);
   const [qrOrderId, setQrOrderId] = useState<number | null>(null);
@@ -54,10 +56,54 @@ export default function OrdersPage() {
 
   return (
     <>
-      <Typography.Title level={4} className="page-title">
+      <Typography.Title level={4} style={{ margin: 0 }}>
         Đơn hàng
       </Typography.Title>
-      <Card>
+      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
+        Chọn một điểm bán để xem riêng đơn của điểm đó · số liệu trên block là của hôm nay
+      </Typography.Text>
+      <LocationBlocks
+        selected={location}
+        onSelect={(k) => {
+          setLocation(k);
+          setPage(1);
+        }}
+        items={[
+          {
+            key: 'ALL',
+            title: 'Tất cả điểm',
+            subtitle: 'Hôm nay',
+            lines: [
+              <>
+                <b>{overview.reduce((s, o) => s + o.stats.orders, 0)}</b> đơn · <b>{money(overview.reduce((s, o) => s + o.stats.revenue, 0))}</b>
+              </>,
+              <>
+                Chờ chuyển khoản: <b>{overview.reduce((s, o) => s + o.stats.pendingOrders, 0)}</b>
+              </>,
+            ],
+          },
+          ...overview.map((o) => ({
+            key: o.warehouseId,
+            title: o.name,
+            subtitle: o.address,
+            badge: o.stats.pendingOrders ? <Tag color="gold">{o.stats.pendingOrders} chờ CK</Tag> : undefined,
+            lines: [
+              <>
+                <b>{o.stats.orders}</b> đơn · <b>{money(o.stats.revenue)}</b>
+              </>,
+              <>
+                Tiền mặt {money(o.stats.cash)} · CK {money(o.stats.transfer)}
+              </>,
+              o.stats.transferMissingBills ? (
+                <span style={{ color: '#d46b08' }}>{o.stats.transferMissingBills} đơn CK chưa có bill</span>
+              ) : (
+                <span style={{ color: '#888' }}>{o.stats.bills} bill chuyển khoản</span>
+              ),
+            ],
+          })),
+        ]}
+      />
+      <Card style={{ marginTop: 16 }} title={location === 'ALL' ? 'Tất cả đơn hàng' : `Đơn hàng · ${overview.find((o) => o.warehouseId === location)?.name ?? ''}`}>
         <Row gutter={[8, 8]} style={{ marginBottom: 12 }}>
           <Col xs={24} md={8}>
             <Input.Search
@@ -93,19 +139,6 @@ export default function OrdersPage() {
                 setPage(1);
               }}
               options={Object.entries(PAYMENT_METHOD).map(([value, label]) => ({ value, label }))}
-            />
-          </Col>
-          <Col xs={16} md={5}>
-            <Select
-              allowClear
-              placeholder="Điểm bán"
-              style={{ width: '100%' }}
-              value={warehouseId}
-              onChange={(v) => {
-                setWarehouseId(v);
-                setPage(1);
-              }}
-              options={warehouses.filter((w) => w.isSalesPoint).map((w) => ({ value: w.id, label: w.name }))}
             />
           </Col>
           <Col xs={8} md={3}>
@@ -176,7 +209,7 @@ export default function OrdersPage() {
               dataIndex: 'status',
               render: (v: OrderStatus) => <Tag color={ORDER_STATUS[v].color}>{ORDER_STATUS[v].label}</Tag>,
             },
-            { title: 'Điểm bán', dataIndex: ['warehouse', 'name'] },
+            ...(location === 'ALL' ? [{ title: 'Điểm bán', dataIndex: ['warehouse', 'name'] }] : []),
             { title: 'Người bán', dataIndex: ['createdBy', 'fullName'] },
             {
               title: '',

@@ -7,7 +7,7 @@ import {
   StockTransferItem,
 } from './inventory.entity';
 import { Donation, Order, OrderItem, PaymentBill, PaymentTransaction, Setting } from './sales.entity';
-import { Shift, ShiftMember, ShiftStockCheck } from './shift.entity';
+import { Shift, ShiftMember, ShiftSchedule, ShiftScheduleMember, ShiftStockCheck } from './shift.entity';
 import { User } from './user.entity';
 
 export * from './enums';
@@ -30,6 +30,8 @@ export const ENTITIES = [
   Shift,
   ShiftMember,
   ShiftStockCheck,
+  ShiftSchedule,
+  ShiftScheduleMember,
   Order,
   OrderItem,
   PaymentTransaction,

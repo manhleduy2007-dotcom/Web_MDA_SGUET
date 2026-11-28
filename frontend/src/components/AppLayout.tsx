@@ -23,6 +23,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/auth';
 import { useLiveEvents } from '../hooks/live';
 import ChangePasswordModal from './ChangePasswordModal';
+import MyShiftsBell from './MyShiftsBell';
 
 const { Header, Sider, Content } = Layout;
 
@@ -119,6 +120,7 @@ export default function AppLayout() {
             {isMobile && <Typography.Text strong>❄ Mùa Đông Ấm</Typography.Text>}
           </Space>
           <Space size={12}>
+          <MyShiftsBell />
           <Tooltip
             title={
               live === 'online'

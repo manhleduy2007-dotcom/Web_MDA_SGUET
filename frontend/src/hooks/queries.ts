@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { get } from '../api/client';
-import type { Product, Shift, StockRow, UserRef, Warehouse } from '../api/types';
+import type { LocationOverview, Product, ScheduleView, Shift, StockRow, UserRef, Warehouse } from '../api/types';
 
 export const useWarehouses = (activeOnly = true) =>
   useQuery({
@@ -35,4 +35,21 @@ export const useUserOptions = () =>
     queryKey: ['users', 'options'],
     queryFn: () => get<UserRef[]>('/users/options'),
     staleTime: 5 * 60_000,
+  });
+
+/** Tổng quan theo điểm bán trong 1 ngày (mặc định hôm nay) */
+export const useOverview = (date?: string) =>
+  useQuery({
+    queryKey: ['overview', date ?? 'today'],
+    queryFn: () => get<LocationOverview[]>('/locations/overview', { date }),
+    refetchInterval: 60_000,
+  });
+
+/** Lịch trực của tôi từ hôm nay (cho thông báo) */
+export const useMySchedules = (enabled = true) =>
+  useQuery({
+    queryKey: ['schedules', 'me'],
+    queryFn: () => get<ScheduleView[]>('/schedules/me'),
+    enabled,
+    refetchInterval: 5 * 60_000,
   });

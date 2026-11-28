@@ -35,6 +35,8 @@ import {
   CheckPhase,
   Shift,
   ShiftMember,
+  ShiftSchedule,
+  ShiftScheduleMember,
   ShiftStatus,
   ShiftStockCheck,
   User,
@@ -42,6 +44,7 @@ import {
 import { InventoryModule } from '../inventory/inventory.module';
 import { StockLedgerService } from '../inventory/stock-ledger.service';
 import { EventsService } from '../../common/events';
+import { vnToday } from '../../common/codes';
 
 // ---------------- DTO ----------------
 
@@ -65,6 +68,12 @@ class OpenShiftDto {
   @Type(() => Number)
   @IsInt()
   warehouseId: number;
+
+  /** Nhận ca theo lịch trực đã xếp (thành viên lấy từ lịch) */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  scheduleId?: number;
 
   @Type(() => Number)
   @IsInt()
@@ -227,19 +236,41 @@ export class ShiftsService {
       });
       if (existing) throw new ConflictException(`${wh.name} đang có ca #${existing.id} chưa kết thúc`);
 
+      // Nhận ca theo lịch: kiểm tra lịch đúng điểm, đúng ngày, chưa ai nhận; lấy thành viên từ lịch
+      let scheduleMembers: number[] = [];
+      let leadId = user.id;
+      if (dto.scheduleId) {
+        const sc = await em.findOne(ShiftSchedule, { where: { id: dto.scheduleId }, lock: { mode: 'pessimistic_write' } });
+        if (!sc) throw new BadRequestException('Không tìm thấy ca trong lịch');
+        if (sc.warehouseId !== wh.id) throw new BadRequestException('Lịch trực không thuộc điểm bán này');
+        if (sc.date !== vnToday()) throw new BadRequestException('Chỉ nhận được ca của ngày hôm nay');
+        if (await em.exists(Shift, { where: { scheduleId: sc.id } })) {
+          throw new ConflictException(`${sc.label} đã được nhận rồi`);
+        }
+        const rows = await em.find(ShiftScheduleMember, { where: { scheduleId: sc.id }, select: ['userId'] });
+        scheduleMembers = [...(sc.leadId ? [sc.leadId] : []), ...rows.map((r) => r.userId)];
+        if (!isAdmin(user) && !scheduleMembers.includes(user.id)) {
+          throw new ForbiddenException('Bạn không có tên trong ca này');
+        }
+        // Trưởng ca theo lịch luôn là người chịu trách nhiệm, kể cả khi người khác mở hộ
+        if (sc.leadId) leadId = sc.leadId;
+      }
+
       const shift = await em.save(
         em.create(Shift, {
           warehouseId: wh.id,
-          leadId: user.id,
+          leadId,
+          scheduleId: dto.scheduleId ?? null,
           openingCash: dto.openingCash,
           openingNote: dto.openingNote?.trim() || null,
         }),
       );
-      await this.replaceMembers(em, shift.id, [user.id, ...(dto.memberIds ?? [])]);
+      await this.replaceMembers(em, shift.id, [leadId, user.id, ...scheduleMembers, ...(dto.memberIds ?? [])], true);
       const discrepancies = await this.saveChecks(em, shift, CheckPhase.OPENING, dto.stockChecks);
       return { id: shift.id, discrepancies };
     });
     this.events.emit({ type: 'shift', id: res.id, warehouseId: dto.warehouseId });
+    if (dto.scheduleId) this.events.emit({ type: 'schedule' });
     return res;
   }
 
@@ -363,7 +394,11 @@ export class ShiftsService {
       .leftJoin('s.lead', 'l')
       .leftJoinAndSelect('s.members', 'm')
       .leftJoin('m.user', 'mu')
-      .addSelect(['w.id', 'w.name', 'w.code', 'l.id', 'l.fullName', 'mu.id', 'mu.fullName', 'mu.username']);
+      .leftJoin('s.schedule', 'sc')
+      .addSelect([
+        'w.id', 'w.name', 'w.code', 'l.id', 'l.fullName', 'mu.id', 'mu.fullName', 'mu.username',
+        'sc.id', 'sc.label', 'sc.startTime', 'sc.endTime', 'sc.date',
+      ]);
   }
 
   private async loadOpenShift(em: EntityManager, id: number, user: AuthUser) {
@@ -376,10 +411,11 @@ export class ShiftsService {
     return shift;
   }
 
-  private async replaceMembers(em: EntityManager, shiftId: number, userIds: number[]) {
-    const ids = [...new Set(userIds)];
+  private async replaceMembers(em: EntityManager, shiftId: number, userIds: number[], skipInactive = false) {
+    let ids = [...new Set(userIds)];
     const users = await em.find(User, { where: { id: In(ids), isActive: true }, select: ['id'] });
-    if (users.length !== ids.length) throw new BadRequestException('Có thành viên không tồn tại hoặc đã bị khoá');
+    if (skipInactive) ids = users.map((u) => u.id);
+    else if (users.length !== ids.length) throw new BadRequestException('Có thành viên không tồn tại hoặc đã bị khoá');
     await em.delete(ShiftMember, { shiftId });
     await em.insert(ShiftMember, ids.map((userId) => ({ shiftId, userId })));
   }

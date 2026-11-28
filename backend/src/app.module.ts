@@ -15,6 +15,7 @@ import { DonationsModule } from './modules/donations/donations.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { SchedulesModule } from './modules/schedules/schedules.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { ShiftsModule } from './modules/shifts/shifts.module';
 import { UsersModule } from './modules/users/users.module';
@@ -45,6 +46,7 @@ class HealthController {
     DonationsModule,
     BillsModule,
     ReportsModule,
+    SchedulesModule,
   ],
   controllers: [HealthController],
   providers: [

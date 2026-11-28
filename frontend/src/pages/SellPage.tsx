@@ -28,7 +28,7 @@ import type { Order, PaymentMethod, StockRow } from '../api/types';
 import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import QtyStepper from '../components/QtyStepper';
 import { useAuth } from '../hooks/auth';
-import { useCurrentShifts, useStocks, useWarehouses } from '../hooks/queries';
+import { useCurrentShifts, useMySchedules, useStocks, useWarehouses } from '../hooks/queries';
 import { fileUrl, newRequestId } from '../utils/files';
 import { money, moneyInput } from '../utils/format';
 
@@ -88,11 +88,20 @@ export default function SellPage() {
   const salesPoints = useMemo(() => warehouses.filter((w) => w.isSalesPoint), [warehouses]);
 
   const [warehouseId, setWarehouseId] = useState<number | undefined>(readSaved);
-  // Tự chọn điểm bán: ca mình đang trực → điểm đang có ca mở → điểm đầu tiên
+  const { data: mySchedules = [], isSuccess: schedulesLoaded } = useMySchedules(!!user);
+
+  // Tự chọn điểm bán: ca mình đang trực → điểm có lịch trực của mình hôm nay → điểm đang có ca mở → điểm đầu tiên
   const [autoPicked, setAutoPicked] = useState(false);
   useEffect(() => {
-    if (!shiftsLoaded || !salesPoints.length) return;
-    const myShift = shifts.find((s) => s.members.some((m) => m.userId === user?.id));
+    if (!shiftsLoaded || !schedulesLoaded || !salesPoints.length) return;
+    const today = new Date().toLocaleDateString('en-CA');
+    const nowHm = new Date().toTimeString().slice(0, 5);
+    const mySchedule = mySchedules
+      .filter((s) => s.date === today && s.endTime > nowHm && s.shift?.status !== 'CLOSED')
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
+    const myShift =
+      shifts.find((s) => s.members.some((m) => m.userId === user?.id)) ??
+      (mySchedule ? { warehouseId: mySchedule.warehouseId } : undefined);
     const valid = warehouseId && salesPoints.some((w) => w.id === warehouseId);
     if (myShift && myShift.warehouseId !== warehouseId && !autoPicked) {
       setWarehouseId(myShift.warehouseId);
@@ -100,7 +109,7 @@ export default function SellPage() {
       setWarehouseId(shifts.find((s) => salesPoints.some((w) => w.id === s.warehouseId))?.warehouseId ?? salesPoints[0].id);
     }
     setAutoPicked(true);
-  }, [shiftsLoaded, shifts, salesPoints, warehouseId, user?.id, autoPicked]);
+  }, [shiftsLoaded, schedulesLoaded, mySchedules, shifts, salesPoints, warehouseId, user?.id, autoPicked]);
   useEffect(() => {
     try {
       if (warehouseId) localStorage.setItem(WH_KEY, String(warehouseId));

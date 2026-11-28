@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { BillRow } from '../bills/bills.module';
+import type { BillDayGroup, BillRow } from '../bills/bills.module';
 import { DailyRow, ShiftRow } from './reports.service';
 
 const MONEY = '#,##0';
@@ -266,5 +266,90 @@ export async function buildReportWorkbook(d: ExportData): Promise<Buffer> {
     })),
   );
 
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/** Sheet bill chuyển khoản theo thứ tự Ngày → Ca trực → Bill */
+export async function buildBillsWorkbook(days: BillDayGroup[]): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Mùa Đông Ấm SGUET';
+  const rows: Record<string, unknown>[] = [];
+  const chronological = [...days].sort((a, b) => a.date.localeCompare(b.date));
+  for (const day of chronological) {
+    for (const s of day.shifts) {
+      for (const b of s.bills) {
+        rows.push({
+          day: ddmm(day.date),
+          shift: s.label,
+          warehouseName: s.warehouseName ?? b.warehouseName,
+          leadName: s.leadName ?? '',
+          billAt: vnDate(b.billAt),
+          kindLabel: b.kind === 'ORDER' ? 'Đơn hàng' : 'Quyên góp',
+          code: b.code,
+          customerName: b.customerName,
+          itemsSummary: b.itemsSummary,
+          amount: b.amount,
+          sellerName: b.sellerName,
+          uploadedByName: b.uploadedByName,
+          statusLabel: STATUS[b.status] ?? b.status,
+        });
+      }
+    }
+  }
+  addTable(
+    wb,
+    'Bill theo ca',
+    [
+      { header: 'Ngày', key: 'day', width: 11 },
+      { header: 'Ca trực', key: 'shift', width: 22 },
+      { header: 'Điểm bán', key: 'warehouseName', width: 20 },
+      { header: 'Trưởng ca', key: 'leadName', width: 18 },
+      { header: 'Giờ chụp bill', key: 'billAt', width: 16, date: true },
+      { header: 'Loại', key: 'kindLabel', width: 10 },
+      { header: 'Mã', key: 'code', width: 12 },
+      { header: 'Khách', key: 'customerName', width: 18 },
+      { header: 'Nội dung', key: 'itemsSummary', width: 34 },
+      { header: 'Số tiền', key: 'amount', width: 13, money: true, sum: true },
+      { header: 'Người bán', key: 'sellerName', width: 18 },
+      { header: 'Người chụp bill', key: 'uploadedByName', width: 18 },
+      { header: 'Trạng thái', key: 'statusLabel', width: 14 },
+    ],
+    rows,
+    'Bill chuyển khoản theo ngày → ca trực',
+  );
+
+  // Thống kê từng ca
+  const shiftRows: Record<string, unknown>[] = [];
+  for (const day of chronological)
+    for (const s of day.shifts)
+      shiftRows.push({
+        day: ddmm(day.date),
+        shift: s.label,
+        warehouseName: s.warehouseName ?? '',
+        leadName: s.leadName ?? '',
+        members: s.members.join(', '),
+        bills: s.stats.bills,
+        billAmount: s.stats.billAmount,
+        transferOrders: s.stats.transferOrders,
+        transferAmount: s.stats.transferAmount,
+        missingBills: s.stats.missingBills,
+      });
+  addTable(
+    wb,
+    'Thống kê từng ca',
+    [
+      { header: 'Ngày', key: 'day', width: 11 },
+      { header: 'Ca trực', key: 'shift', width: 22 },
+      { header: 'Điểm bán', key: 'warehouseName', width: 20 },
+      { header: 'Trưởng ca', key: 'leadName', width: 18 },
+      { header: 'Thành viên', key: 'members', width: 36 },
+      { header: 'Số bill', key: 'bills', width: 9, sum: true },
+      { header: 'Tiền trên bill', key: 'billAmount', width: 14, money: true, sum: true },
+      { header: 'Đơn CK', key: 'transferOrders', width: 9, sum: true },
+      { header: 'Tiền CK', key: 'transferAmount', width: 14, money: true, sum: true },
+      { header: 'Đơn CK thiếu bill', key: 'missingBills', width: 12, sum: true },
+    ],
+    shiftRows,
+  );
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
