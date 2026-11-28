@@ -146,7 +146,7 @@ export default function DonationsPage() {
                       Xác nhận
                     </Button>
                   )}
-                  {d.status !== 'CANCELLED' && (isAdmin || (d.status === 'PENDING_PAYMENT' && d.createdById === user?.id)) && (
+                  {(isAdmin || (d.status === 'PENDING_PAYMENT' && d.createdById === user?.id)) && (
                     <Button danger icon={<StopOutlined />} onClick={() => setCancelling(d)}>
                       Huỷ
                     </Button>

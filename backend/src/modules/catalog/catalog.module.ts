@@ -18,6 +18,7 @@ import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { PartialType } from '@nestjs/mapped-types';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsIn,
   IsBoolean,
   IsInt,
   IsOptional,
@@ -59,6 +60,11 @@ class CreateWarehouseDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  /** CITY = nội thành (G3, GD4, Xuân Thuỷ), HOA_LAC = Hoà Lạc */
+  @IsOptional()
+  @IsIn(['CITY', 'HOA_LAC'])
+  zone?: 'CITY' | 'HOA_LAC';
 }
 class UpdateWarehouseDto extends PartialType(CreateWarehouseDto) {}
 

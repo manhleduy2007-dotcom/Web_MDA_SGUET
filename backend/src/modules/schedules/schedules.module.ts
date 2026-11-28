@@ -20,6 +20,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsDateString,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -31,18 +32,14 @@ import { DataSource, EntityManager, In } from 'typeorm';
 import { AdminOnly, AuthUser, CurrentUser } from '../../common/auth';
 import { vnToday } from '../../common/codes';
 import { EventsService } from '../../common/events';
-import { ShiftSchedule, ShiftScheduleMember, User, Warehouse } from '../../database/entities';
+import { NotificationsService } from '../../common/notifications';
+import { SLOTS, slotByStart } from './slots';
+import { ScheduleKind, ShiftSchedule, ShiftScheduleMember, User, Warehouse } from '../../database/entities';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Khung ca mặc định theo sheet chia bàn */
-export const DEFAULT_SLOTS = [
-  { label: 'Ca 1', startTime: '08:00', endTime: '10:00' },
-  { label: 'Ca 2', startTime: '10:00', endTime: '12:00' },
-  { label: 'Ca 3', startTime: '12:00', endTime: '14:00' },
-  { label: 'Ca 4', startTime: '14:00', endTime: '16:00' },
-  { label: 'Ca 5', startTime: '16:00', endTime: '18:00' },
-];
+/** Khung ca bán mặc định theo sheet chia bàn (Ca 1 – Ca 5) */
+export const DEFAULT_SLOTS = SLOTS.filter((s) => s.kind === ScheduleKind.SHIFT);
 
 class CreateScheduleDto {
   @IsDateString({}, { message: 'Ngày không hợp lệ' })
@@ -78,6 +75,10 @@ class CreateScheduleDto {
   @IsString()
   @MaxLength(300)
   note?: string;
+
+  @IsOptional()
+  @IsEnum(ScheduleKind)
+  kind?: ScheduleKind;
 }
 class UpdateScheduleDto extends PartialType(CreateScheduleDto) {}
 
@@ -116,6 +117,11 @@ export interface ScheduleView {
   note: string | null;
   lead: { id: number; fullName: string } | null;
   members: { id: number; fullName: string }[];
+  slot: string | null;
+  kind: ScheduleKind;
+  /** false = bản nháp, nhân sự chưa thấy */
+  published: boolean;
+  roundId: number | null;
   /** Ca thực tế đã mở theo lịch này */
   shift: { id: number; status: 'OPEN' | 'CLOSED'; openedAt: string; closedAt: string | null; leadName: string } | null;
 }
@@ -125,13 +131,24 @@ export class SchedulesService {
   constructor(
     @InjectDataSource() private readonly ds: DataSource,
     private readonly events: EventsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
-  /** Lịch trực trong khoảng ngày, kèm thành viên và trạng thái ca thực tế */
-  async list(from: string, to: string, warehouseId?: number, userId?: number): Promise<ScheduleView[]> {
+  /**
+   * Lịch trực trong khoảng ngày, kèm thành viên và trạng thái ca thực tế.
+   * Mặc định chỉ trả lịch đã công bố; bảng xếp ca của admin mới lấy cả bản nháp.
+   */
+  async list(
+    from: string,
+    to: string,
+    warehouseId?: number,
+    userId?: number,
+    opts: { includeDrafts?: boolean; roundId?: number } = {},
+  ): Promise<ScheduleView[]> {
     const rows: (Omit<ScheduleView, 'lead' | 'members' | 'shift'> & Record<string, unknown>)[] = await this.ds.query(
       `SELECT sc.id, to_char(sc.date, 'YYYY-MM-DD') AS date, sc.warehouse_id AS "warehouseId", w.name AS "warehouseName",
               sc.label, sc.start_time AS "startTime", sc.end_time AS "endTime", sc.note,
+              sc.slot, sc.kind, sc.published_at IS NOT NULL AS published, sc.round_id AS "roundId",
               sc.lead_id AS "leadId", lu.full_name AS "leadName",
               s.id AS "shiftId", s.status::text AS "shiftStatus", s.opened_at AS "openedAt", s.closed_at AS "closedAt",
               su.full_name AS "shiftLeadName"
@@ -144,8 +161,10 @@ export class SchedulesService {
          AND ($3::int IS NULL OR sc.warehouse_id = $3)
          AND ($4::int IS NULL OR sc.lead_id = $4
               OR EXISTS (SELECT 1 FROM shift_schedule_members m WHERE m.schedule_id = sc.id AND m.user_id = $4))
+         AND ($5::boolean OR sc.published_at IS NOT NULL)
+         AND ($6::int IS NULL OR sc.round_id = $6)
        ORDER BY sc.date, sc.start_time, w.name`,
-      [from, to, warehouseId ?? null, userId ?? null],
+      [from, to, warehouseId ?? null, userId ?? null, !!opts.includeDrafts, opts.roundId ?? null],
     );
     if (!rows.length) return [];
     const members: { scheduleId: number; id: number; fullName: string }[] = await this.ds.query(
@@ -163,6 +182,10 @@ export class SchedulesService {
       startTime: r.startTime,
       endTime: r.endTime,
       note: r.note,
+      slot: (r.slot as string | null) ?? null,
+      kind: r.kind as ScheduleKind,
+      published: r.published as boolean,
+      roundId: (r.roundId as number | null) ?? null,
       lead: r.leadId ? { id: r.leadId as number, fullName: r.leadName as string } : null,
       members: members.filter((m) => m.scheduleId === r.id).map(({ id, fullName }) => ({ id, fullName })),
       shift: r.shiftId
@@ -188,6 +211,7 @@ export class SchedulesService {
     this.assertTimes(dto.startTime, dto.endTime);
     const id = await this.ds.transaction(async (em) => {
       await this.assertWarehouse(em, dto.warehouseId);
+      const slot = slotByStart(dto.startTime);
       const saved = await em.save(
         em.create(ShiftSchedule, {
           date: dto.date.slice(0, 10),
@@ -195,14 +219,19 @@ export class SchedulesService {
           label: dto.label.trim(),
           startTime: dto.startTime,
           endTime: dto.endTime,
+          slot: slot?.key ?? null,
+          kind: dto.kind ?? slot?.kind ?? ScheduleKind.SHIFT,
+          publishedAt: new Date(),
           leadId: dto.leadId ?? null,
           note: dto.note?.trim() || null,
           createdById: user.id,
         }),
       );
-      await this.setMembers(em, saved.id, dto.leadId ?? null, dto.memberIds ?? []);
+      const diff = await this.setMembers(em, saved, dto.leadId ?? null, dto.memberIds ?? []);
+      await this.notifyAssignment(em, saved, diff);
       return saved.id;
     });
+    this.notifications.flush(this.pendingFlush.splice(0));
     this.notify();
     return this.one(id);
   }
@@ -215,7 +244,19 @@ export class SchedulesService {
       .createQueryBuilder()
       .insert()
       .into(ShiftSchedule)
-      .values(DEFAULT_SLOTS.map((s) => ({ ...s, date, warehouseId: dto.warehouseId, createdById: user.id })))
+      .values(
+        DEFAULT_SLOTS.map((s) => ({
+          label: s.label,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          slot: s.key,
+          kind: s.kind,
+          publishedAt: new Date(),
+          date,
+          warehouseId: dto.warehouseId,
+          createdById: user.id,
+        })),
+      )
       .orIgnore()
       .execute();
     this.notify();
@@ -241,12 +282,16 @@ export class SchedulesService {
         note: dto.note === undefined ? sc.note : dto.note.trim() || null,
       };
       this.assertTimes(next.startTime, next.endTime);
-      await em.update(ShiftSchedule, id, next);
-      if (dto.memberIds !== undefined || dto.leadId !== undefined) {
+      const slot = slotByStart(next.startTime);
+      await em.update(ShiftSchedule, id, { ...next, slot: slot?.key ?? null, ...(dto.kind ? { kind: dto.kind } : {}) });
+      const updated = { ...sc, ...next };
+      if (dto.memberIds !== undefined || dto.leadId !== undefined || dto.date || dto.startTime || dto.endTime) {
         const current = await em.find(ShiftScheduleMember, { where: { scheduleId: id } });
-        await this.setMembers(em, id, next.leadId, dto.memberIds ?? current.map((m) => m.userId));
+        const diff = await this.setMembers(em, updated, next.leadId, dto.memberIds ?? current.map((m) => m.userId), sc.leadId);
+        if (sc.publishedAt) await this.notifyAssignment(em, updated, diff);
       }
     });
+    this.notifications.flush(this.pendingFlush.splice(0));
     this.notify();
     return this.one(id);
   }
@@ -263,7 +308,7 @@ export class SchedulesService {
   async one(id: number) {
     const sc = await this.ds.getRepository(ShiftSchedule).findOneBy({ id });
     if (!sc) throw new NotFoundException('Không tìm thấy ca trong lịch');
-    const [view] = (await this.list(sc.date, sc.date, sc.warehouseId)).filter((v) => v.id === id);
+    const [view] = (await this.list(sc.date, sc.date, sc.warehouseId, undefined, { includeDrafts: true })).filter((v) => v.id === id);
     return view;
   }
 
@@ -283,16 +328,68 @@ export class SchedulesService {
     if (!wh.isSalesPoint) throw new BadRequestException(`"${wh.name}" không phải điểm bán`);
   }
 
-  /** Thành viên = danh sách chọn, không tính trưởng ca (trưởng ca lưu riêng) */
-  private async setMembers(em: EntityManager, scheduleId: number, leadId: number | null, memberIds: number[]) {
+  /** Người nhận thông báo đang chờ đẩy real-time sau khi transaction commit */
+  private readonly pendingFlush: number[] = [];
+
+  /**
+   * Thành viên = danh sách chọn, không tính trưởng ca (trưởng ca lưu riêng).
+   * Chặn xếp 1 người vào 2 ca trùng giờ trong cùng ngày. Trả về ai được thêm / bị bỏ.
+   */
+  async setMembers(
+    em: EntityManager,
+    sc: Pick<ShiftSchedule, 'id' | 'date' | 'startTime' | 'endTime'>,
+    leadId: number | null,
+    memberIds: number[],
+    prevLeadId: number | null = null,
+  ) {
     const ids = [...new Set(memberIds)].filter((id) => id !== leadId);
-    const check = [...ids, ...(leadId ? [leadId] : [])];
-    if (check.length) {
-      const found = await em.count(User, { where: { id: In(check), isActive: true } });
-      if (found !== check.length) throw new BadRequestException('Có thành viên không tồn tại hoặc đã bị khoá');
+    const all = [...ids, ...(leadId ? [leadId] : [])];
+    if (all.length) {
+      const found = await em.count(User, { where: { id: In(all), isActive: true } });
+      if (found !== all.length) throw new BadRequestException('Có thành viên không tồn tại hoặc đã bị khoá');
+      const clash: { name: string; label: string; code: string }[] = await em.query(
+        `SELECT u.full_name AS name, o.label, w.code
+         FROM shift_schedules o
+         JOIN warehouses w ON w.id = o.warehouse_id
+         JOIN LATERAL (SELECT o.lead_id AS uid UNION SELECT m.user_id FROM shift_schedule_members m WHERE m.schedule_id = o.id) x ON x.uid IS NOT NULL
+         JOIN users u ON u.id = x.uid
+         WHERE o.id <> $1 AND o.date = $2 AND o.start_time < $4 AND $3 < o.end_time AND x.uid = ANY($5)
+         LIMIT 3`,
+        [sc.id ?? 0, sc.date, sc.startTime, sc.endTime, all],
+      );
+      if (clash.length) {
+        throw new BadRequestException(
+          `Trùng giờ: ${clash.map((c) => `${c.name} đã có ${c.label} ở ${c.code}`).join('; ')}`,
+        );
+      }
     }
-    await em.delete(ShiftScheduleMember, { scheduleId });
-    if (ids.length) await em.insert(ShiftScheduleMember, ids.map((userId) => ({ scheduleId, userId })));
+    const before = await em.find(ShiftScheduleMember, { where: { scheduleId: sc.id } });
+    const prev = new Set([...before.map((m) => m.userId), ...(prevLeadId ? [prevLeadId] : [])]);
+    const next = new Set(all);
+    await em.delete(ShiftScheduleMember, { scheduleId: sc.id });
+    if (ids.length) await em.insert(ShiftScheduleMember, ids.map((userId) => ({ scheduleId: sc.id, userId })));
+    return {
+      added: [...next].filter((u) => !prev.has(u)),
+      removed: [...prev].filter((u) => !next.has(u)),
+      leadChanged: leadId !== prevLeadId ? leadId : null,
+    };
+  }
+
+  /** Báo cho người được thêm / bị bỏ khỏi 1 ca đã công bố */
+  private async notifyAssignment(
+    em: EntityManager,
+    sc: Pick<ShiftSchedule, 'id' | 'date' | 'label' | 'startTime' | 'endTime' | 'warehouseId'>,
+    diff: { added: number[]; removed: number[]; leadChanged: number | null },
+  ) {
+    if (!diff.added.length && !diff.removed.length && !diff.leadChanged) return;
+    const wh = await em.findOneBy(Warehouse, { id: sc.warehouseId });
+    const when = `${sc.label} (${sc.startTime}–${sc.endTime}) ngày ${sc.date.split('-').reverse().slice(0, 2).join('/')} · ${wh?.name ?? ''}`;
+    await this.notifications.send(diff.added, { type: 'schedule', title: 'Bạn được xếp thêm 1 ca trực', body: when, link: '/my-shifts' }, em);
+    await this.notifications.send(diff.removed, { type: 'schedule', title: 'Bạn đã được rút khỏi 1 ca trực', body: when, link: '/my-shifts' }, em);
+    if (diff.leadChanged && !diff.added.includes(diff.leadChanged)) {
+      await this.notifications.send([diff.leadChanged], { type: 'schedule', title: 'Bạn là trưởng ca', body: when, link: '/my-shifts' }, em);
+    }
+    this.pendingFlush.push(...diff.added, ...diff.removed, ...(diff.leadChanged ? [diff.leadChanged] : []));
   }
 }
 

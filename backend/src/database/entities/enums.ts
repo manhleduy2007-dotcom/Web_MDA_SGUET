@@ -51,3 +51,27 @@ export enum FundType {
   SALES = 'SALES',
   DONATION = 'DONATION',
 }
+
+/** Khu vực trực: nội thành (G3, GD4, Xuân Thuỷ) hoặc Hoà Lạc */
+export enum Zone {
+  CITY = 'CITY',
+  HOA_LAC = 'HOA_LAC',
+}
+
+/** SHIFT = ca bán (mở ca được); SUPPORT = hỗ trợ setup / thu dọn */
+export enum ScheduleKind {
+  SHIFT = 'SHIFT',
+  SUPPORT = 'SUPPORT',
+}
+
+export enum RoundStatus {
+  OPEN = 'OPEN', // nhân sự đang báo lịch rảnh
+  CLOSED = 'CLOSED', // hết hạn báo, admin đang xếp / đã công bố
+}
+
+export enum SwapStatus {
+  PENDING = 'PENDING',
+  ACCEPTED = 'ACCEPTED',
+  DECLINED = 'DECLINED',
+  CANCELLED = 'CANCELLED',
+}

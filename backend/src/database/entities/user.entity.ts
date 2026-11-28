@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
-import { Role } from './enums';
+import { Role, Zone } from './enums';
 
 @Entity('users')
 export class User {
@@ -20,6 +20,14 @@ export class User {
 
   @Column({ type: 'enum', enum: Role, default: Role.MEMBER })
   role: Role;
+
+  /** Khoá: "S13", "S14", "S15"... */
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  cohort: string | null;
+
+  /** Khu vực trực. null = trực được mọi nơi */
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  zone: Zone | null;
 
   @Column({ name: 'is_active', default: true })
   isActive: boolean;

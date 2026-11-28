@@ -33,6 +33,7 @@ import { AuthUser, CurrentUser, isAdmin } from '../../common/auth';
 import { paginate, PaginationQueryDto } from '../../common/http';
 import {
   CheckPhase,
+  ScheduleKind,
   Shift,
   ShiftMember,
   ShiftSchedule,
@@ -239,9 +240,14 @@ export class ShiftsService {
       // Nhận ca theo lịch: kiểm tra lịch đúng điểm, đúng ngày, chưa ai nhận; lấy thành viên từ lịch
       let scheduleMembers: number[] = [];
       let leadId = user.id;
+      // Nhân sự chỉ được nhận ca có tên mình trong lịch; mở ca ngoài lịch là việc của admin
+      if (!dto.scheduleId && !isAdmin(user)) {
+        throw new ForbiddenException('Bạn chỉ nhận được ca có tên mình trong lịch trực. Ca ngoài lịch do admin mở.');
+      }
       if (dto.scheduleId) {
         const sc = await em.findOne(ShiftSchedule, { where: { id: dto.scheduleId }, lock: { mode: 'pessimistic_write' } });
-        if (!sc) throw new BadRequestException('Không tìm thấy ca trong lịch');
+        if (!sc || !sc.publishedAt) throw new BadRequestException('Không tìm thấy ca trong lịch');
+        if (sc.kind === ScheduleKind.SUPPORT) throw new BadRequestException(`${sc.label} là ca hỗ trợ, không mở bán`);
         if (sc.warehouseId !== wh.id) throw new BadRequestException('Lịch trực không thuộc điểm bán này');
         if (sc.date !== vnToday()) throw new BadRequestException('Chỉ nhận được ca của ngày hôm nay');
         if (await em.exists(Shift, { where: { scheduleId: sc.id } })) {
@@ -279,6 +285,16 @@ export class ShiftsService {
     const shift = await this.ds.getRepository(Shift).findOneBy({ id });
     if (!shift) throw new NotFoundException('Không tìm thấy ca trực');
     if (shift.status !== ShiftStatus.OPEN) throw new BadRequestException('Ca trực đã kết thúc');
+    if (!isAdmin(user)) {
+      const allowed: unknown[] = shift.scheduleId
+        ? await this.ds.query(
+            `SELECT 1 FROM shift_schedules sc WHERE sc.id = $1 AND (sc.lead_id = $2
+               OR EXISTS (SELECT 1 FROM shift_schedule_members m WHERE m.schedule_id = sc.id AND m.user_id = $2))`,
+            [shift.scheduleId, user.id],
+          )
+        : [];
+      if (!allowed.length) throw new ForbiddenException('Bạn không có tên trong ca này – nhờ trưởng ca hoặc admin thêm vào');
+    }
     await this.ds
       .createQueryBuilder()
       .insert()

@@ -1,6 +1,6 @@
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Form, Input, Modal, Row, Switch, Table, Tag, Typography } from 'antd';
+import { App, Button, Card, Form, Input, Modal, Row, Select, Switch, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { errorMessage, patch, post } from '../../api/client';
 import type { Warehouse } from '../../api/types';
@@ -16,7 +16,7 @@ export default function WarehousesPage() {
 
   const openForm = (w: Warehouse | 'new') => {
     setEditing(w);
-    form.setFieldsValue(w === 'new' ? { isSalesPoint: true, isActive: true, code: '', name: '', address: '' } : w);
+    form.setFieldsValue(w === 'new' ? { isSalesPoint: true, isActive: true, code: '', name: '', address: '', zone: 'CITY' } : w);
   };
 
   const save = async () => {
@@ -58,6 +58,7 @@ export default function WarehousesPage() {
             { title: 'Tên', dataIndex: 'name' },
             { title: 'Địa chỉ', dataIndex: 'address' },
             { title: 'Loại', dataIndex: 'isSalesPoint', render: (v) => (v ? <Tag color="red">Điểm bán</Tag> : <Tag>Kho chứa</Tag>) },
+            { title: 'Khu vực', dataIndex: 'zone', render: (v) => (v === 'HOA_LAC' ? <Tag color="purple">Hoà Lạc</Tag> : <Tag color="blue">Nội thành</Tag>) },
             { title: 'Trạng thái', dataIndex: 'isActive', render: (v) => (v ? <Tag color="green">Hoạt động</Tag> : <Tag>Ngừng</Tag>) },
             { title: '', key: 'e', render: (_, w) => <Button size="small" icon={<EditOutlined />} onClick={() => openForm(w)} /> },
           ]}
@@ -73,6 +74,9 @@ export default function WarehousesPage() {
           </Form.Item>
           <Form.Item name="address" label="Địa chỉ / vị trí">
             <Input maxLength={255} />
+          </Form.Item>
+          <Form.Item name="zone" label="Khu vực" extra="Quyết định nhân sự khoá nào được xếp trực ở đây">
+            <Select options={[{ value: 'CITY', label: 'Nội thành (G3 · GD4 · Xuân Thuỷ)' }, { value: 'HOA_LAC', label: 'Hoà Lạc' }]} />
           </Form.Item>
           <Form.Item name="isSalesPoint" label="Là điểm bán (mở ca trực được)" valuePropName="checked">
             <Switch />

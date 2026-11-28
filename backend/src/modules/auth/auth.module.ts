@@ -1,4 +1,5 @@
 import {
+  HttpException,
   Body,
   Controller,
   Get,
@@ -79,21 +80,53 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 }
 
+/** Sai mật khẩu quá số lần này trong cửa sổ thời gian → tạm khoá đăng nhập tài khoản đó */
+const MAX_FAILS = 8;
+const FAIL_WINDOW_MS = 10 * 60_000;
+
 @Injectable()
 export class AuthService {
+  /**
+   * Đếm lần sai theo TỪNG tài khoản (không theo IP): cả CLB dùng chung Wi-Fi trường vẫn đăng nhập được cùng lúc,
+   * còn dò mật khẩu 1 tài khoản thì bị chặn.
+   */
+  private readonly fails = new Map<string, { count: number; until: number }>();
+
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly jwt: JwtService,
   ) {}
 
+  private checkLock(username: string) {
+    const f = this.fails.get(username);
+    if (f && f.count >= MAX_FAILS && f.until > Date.now()) {
+      const min = Math.ceil((f.until - Date.now()) / 60_000);
+      throw new HttpException(`Sai mật khẩu quá nhiều lần. Thử lại sau ${min} phút.`, 429);
+    }
+  }
+
+  private recordFail(username: string) {
+    const now = Date.now();
+    const f = this.fails.get(username);
+    const fresh = !f || f.until <= now;
+    this.fails.set(username, { count: fresh ? 1 : f.count + 1, until: now + FAIL_WINDOW_MS });
+    if (this.fails.size > 5000) for (const [k, v] of this.fails) if (v.until <= now) this.fails.delete(k);
+  }
+
   async login(dto: LoginDto) {
+    const username = dto.username.trim().toLowerCase();
+    this.checkLock(username);
     const user = await this.users.findOne({
-      where: { username: dto.username.trim().toLowerCase() },
+      where: { username },
       select: ['id', 'username', 'fullName', 'role', 'isActive', 'passwordHash', 'tokenVersion'],
     });
     // Luôn chạy bcrypt để tránh lộ thông tin qua thời gian phản hồi
     const ok = await bcrypt.compare(dto.password, user?.passwordHash ?? DUMMY_HASH);
-    if (!user || !ok) throw new UnauthorizedException('Sai tên đăng nhập hoặc mật khẩu');
+    if (!user || !ok) {
+      this.recordFail(username);
+      throw new UnauthorizedException('Sai tên đăng nhập hoặc mật khẩu');
+    }
+    this.fails.delete(username);
     if (!user.isActive) throw new UnauthorizedException('Tài khoản đã bị khoá');
 
     const accessToken = await this.jwt.signAsync({ sub: user.id, ver: user.tokenVersion });
@@ -124,7 +157,8 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  // Theo IP: đủ rộng cho cả CLB chung 1 Wi-Fi; chống dò mật khẩu đã có khoá theo từng tài khoản
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @Post('login')
   @HttpCode(200)
   login(@Body() dto: LoginDto) {

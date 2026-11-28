@@ -134,3 +134,21 @@ frontend/src
 | POST + SSE | `/api/events/ticket` → `/api/events/stream?ticket=` | đăng nhập |
 | GET | `/api/reports/dashboard?from=&to=` | admin |
 | POST | `/api/payments/sepay/webhook` | API key |
+
+## Quy trình lịch trực hằng tuần
+
+1. **Thứ 7 – Admin mở đợt báo lịch rảnh** (Quản trị → *Lịch rảnh & xếp ca* → *Mở đợt báo lịch*): chọn các ngày có sự kiện, hạn chót (mặc định 23:59 thứ 7), khu vực.
+   Nhân sự nhận thông báo ở chuông và popup khi mở web.
+2. **Nhân sự tick lịch rảnh** (menu *Lịch rảnh*): mỗi ngày 7 ô – Setup (7h–8h), Ca 1 → Ca 5, Thu dọn (18h–18h30). Sửa được tới hạn chót.
+   Admin xem tiến độ, bảng số người rảnh từng ca, nhắc người chưa báo, xuất Excel giống sheet khảo sát.
+3. **Chủ nhật – Admin xếp ca** (tab *Xếp ca*): *Tạo bảng xếp ca* → bấm từng ô, chỉ hiện người đã tick rảnh, đúng khu vực, không trùng giờ; ☆ chọn trưởng ca.
+   Bảng là **bản nháp** – nhân sự chưa thấy cho tới khi bấm **Công bố lịch**. Công bố xong mỗi người nhận thông báo các ca của mình.
+4. **Đổi ca** (menu *Ca của tôi*): nhờ 1 người cụ thể hoặc "ai rảnh cũng được"; người kia bấm **Nhận ca** là xong, không cần admin duyệt.
+   Trưởng ca đổi ca → người nhận thành trưởng ca. Không đổi được khi ca đã bắt đầu hoặc đã được nhận.
+
+**Khu vực:** nhân sự có *Khoá* (S13, S14, S15…). Khoá S15 trở đi tự xếp trực **Hoà Lạc**, còn lại trực **nội thành** (G3, GD4).
+Đổi mốc bằng biến môi trường `HOA_LAC_FROM_COHORT` (mặc định 15). Admin sửa được khu vực từng người ở trang *Nhân sự*, khu vực từng kho ở *Kho / điểm bán*.
+
+**Khoá ca:** nhân sự chỉ *Nhận ca* / *Vào ca* được ca có tên mình trong lịch. *Mở ca ngoài lịch* chỉ admin làm được.
+
+**Đăng nhập:** sai mật khẩu 8 lần liền → tài khoản đó tạm khoá 10 phút (tính theo từng tài khoản, nên cả CLB dùng chung Wi-Fi trường vẫn đăng nhập bình thường).

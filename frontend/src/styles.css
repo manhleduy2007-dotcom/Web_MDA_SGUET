@@ -205,3 +205,218 @@ body,
   flex: 0 0 78%;
   scroll-snap-align: start;
 }
+
+/* ---------- Lịch rảnh: ô chọn khung giờ ---------- */
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+@media (max-width: 767px) {
+  .slot-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+}
+.slot-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 56px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1.5px solid #e8dede;
+  background: #fff;
+  color: #333;
+  cursor: pointer;
+  font: inherit;
+  transition: background 0.12s, border-color 0.12s, transform 0.08s;
+  -webkit-tap-highlight-color: transparent;
+}
+.slot-chip:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.slot-chip.support {
+  border-style: dashed;
+  background: #fafdf7;
+}
+.slot-chip.on {
+  background: #b5203a;
+  border-color: #b5203a;
+  border-style: solid;
+  color: #fff;
+}
+.slot-chip:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+.slot-chip-label {
+  font-weight: 700;
+  font-size: 14px;
+}
+.slot-chip-time {
+  font-size: 11px;
+  opacity: 0.75;
+}
+.slot-chip-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-size: 11px;
+}
+
+/* Thanh thao tác dính đáy màn hình */
+.sticky-action {
+  position: sticky;
+  bottom: 12px;
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  background: #fff;
+  border: 1px solid #f0e6e6;
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  z-index: 5;
+}
+
+/* ---------- Admin: bảng số người rảnh ---------- */
+.heat-table {
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-size: 13px;
+}
+.heat-table th {
+  font-weight: 600;
+  text-align: center;
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+.heat-table tbody th {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: #fff;
+  z-index: 1;
+}
+.heat-time {
+  font-size: 11px;
+  color: #999;
+  font-weight: 400;
+}
+.heat-table td {
+  border-radius: 8px;
+  min-width: 56px;
+  padding: 0;
+}
+.heat-cell {
+  width: 100%;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---------- Admin: bảng xếp ca ---------- */
+.board-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 6px;
+  table-layout: fixed;
+  min-width: 320px;
+}
+.board-table thead th {
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  padding: 2px 4px;
+}
+.board-table tbody th {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 4px;
+  font-size: 13px;
+}
+.board-table tr.support th {
+  color: #389e0d;
+}
+.board-cell {
+  min-height: 64px;
+  border: 1.5px dashed #e8dede;
+  border-radius: 10px;
+  padding: 6px 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #fff;
+  transition: border-color 0.12s, background 0.12s;
+}
+.board-cell:hover {
+  border-color: #b5203a;
+}
+.board-cell.filled {
+  border-style: solid;
+  border-color: #f0d9dc;
+  background: #fffafa;
+}
+.board-table tr.support .board-cell.filled {
+  background: #f8fdf4;
+  border-color: #d9f0c7;
+}
+.board-cell.empty {
+  cursor: default;
+  color: #ccc;
+  align-items: center;
+  justify-content: center;
+}
+.board-name {
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.board-name.lead {
+  font-weight: 700;
+}
+.board-add {
+  color: #b5203a;
+  font-size: 13px;
+}
+.board-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  margin-top: 4px;
+}
+.board-draft {
+  color: #d46b08;
+}
+
+/* Dòng chọn người trong hộp xếp ca */
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 4px;
+  border: 1px solid #f0f0f0;
+  border-radius: 10px;
+  cursor: pointer;
+  background: #fff;
+}
+.pick-row.on {
+  border-color: #b5203a;
+  background: #fff5f6;
+}
+.pick-row.off {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

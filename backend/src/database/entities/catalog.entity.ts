@@ -32,6 +32,10 @@ export class Warehouse {
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 
+  /** Khu vực: nội thành hay Hoà Lạc – quyết định nhân sự khoá nào trực ở đây */
+  @Column({ type: 'varchar', length: 10, default: 'CITY' })
+  zone: 'CITY' | 'HOA_LAC';
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

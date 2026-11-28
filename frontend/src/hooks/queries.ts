@@ -1,6 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { get } from '../api/client';
-import type { LocationOverview, Product, ScheduleView, Shift, StockRow, UserRef, Warehouse } from '../api/types';
+import type {
+  AppNotification,
+  LocationOverview,
+  MyShift,
+  Product,
+  Round,
+  ScheduleView,
+  Shift,
+  StockRow,
+  SwapRow,
+  UserRef,
+  Warehouse,
+} from '../api/types';
 
 export const useWarehouses = (activeOnly = true) =>
   useQuery({
@@ -52,4 +64,34 @@ export const useMySchedules = (enabled = true) =>
     queryFn: () => get<ScheduleView[]>('/schedules/me'),
     enabled,
     refetchInterval: 5 * 60_000,
+  });
+
+/** Các đợt báo lịch rảnh (nhân sự: đợt thuộc khu vực của mình) */
+export const useRounds = (enabled = true) =>
+  useQuery({
+    queryKey: ['roster', 'rounds'],
+    queryFn: () => get<Round[]>('/roster/rounds'),
+    enabled,
+    staleTime: 30_000,
+  });
+
+export const useNotifications = (enabled = true) =>
+  useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => get<{ unread: number; items: AppNotification[] }>('/notifications'),
+    enabled,
+    refetchInterval: 5 * 60_000,
+  });
+
+/** Ca của tôi (đã công bố) kèm trạng thái đổi ca */
+export const useMyShifts = () =>
+  useQuery({
+    queryKey: ['schedules', 'my-shifts'],
+    queryFn: () => get<MyShift[]>('/roster/my-shifts'),
+  });
+
+export const useSwaps = () =>
+  useQuery({
+    queryKey: ['schedules', 'swaps'],
+    queryFn: () => get<{ incoming: SwapRow[]; open: SwapRow[]; outgoing: SwapRow[] }>('/roster/swaps'),
   });

@@ -8,7 +8,9 @@ type LiveEvent =
   | { type: 'donation'; id: number; status: string; shiftId: number | null }
   | { type: 'shift'; id: number; warehouseId: number }
   | { type: 'catalog' }
-  | { type: 'schedule' };
+  | { type: 'schedule' }
+  | { type: 'notification' }
+  | { type: 'availability'; roundId: number };
 
 export type LiveStatus = 'connecting' | 'online' | 'offline';
 
@@ -30,8 +32,9 @@ export function useLiveEvents(enabled: boolean): LiveStatus {
     let stopped = false;
 
     const handle = (e: LiveEvent) => {
-      if (e.type !== 'shift' && e.type !== 'schedule') qc.invalidateQueries({ queryKey: ['dashboard'] });
-      if (e.type !== 'catalog') qc.invalidateQueries({ queryKey: ['overview'] });
+      const roster = e.type === 'notification' || e.type === 'availability';
+      if (e.type !== 'shift' && e.type !== 'schedule' && !roster) qc.invalidateQueries({ queryKey: ['dashboard'] });
+      if (e.type !== 'catalog' && !roster) qc.invalidateQueries({ queryKey: ['overview'] });
       switch (e.type) {
         case 'stock':
           qc.invalidateQueries({ queryKey: ['stocks'] });
@@ -57,6 +60,15 @@ export function useLiveEvents(enabled: boolean): LiveStatus {
         case 'schedule':
           qc.invalidateQueries({ queryKey: ['schedules'] });
           qc.invalidateQueries({ queryKey: ['shifts'] });
+          qc.invalidateQueries({ queryKey: ['roster'] });
+          break;
+        case 'notification':
+          qc.invalidateQueries({ queryKey: ['notifications'] });
+          qc.invalidateQueries({ queryKey: ['schedules'] });
+          qc.invalidateQueries({ queryKey: ['roster', 'rounds'] });
+          break;
+        case 'availability':
+          qc.invalidateQueries({ queryKey: ['roster'] });
           break;
         case 'catalog':
           qc.invalidateQueries({ queryKey: ['products'] });

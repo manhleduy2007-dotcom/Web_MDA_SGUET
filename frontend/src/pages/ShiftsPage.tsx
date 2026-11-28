@@ -27,7 +27,6 @@ import {
   Row,
   Select,
   Space,
-  Table,
   Tag,
   TimePicker,
   Typography,
@@ -319,6 +318,8 @@ function slotState(s: ScheduleView, now: Dayjs): SlotState {
   if (s.shift?.status === 'CLOSED') return 'done';
   const start = dayjs(`${s.date} ${s.startTime}`);
   const end = dayjs(`${s.date} ${s.endTime}`);
+  // Ca hỗ trợ (setup / thu dọn) không mở ca bán → chỉ theo giờ
+  if (s.kind === 'SUPPORT') return now.isAfter(end) ? 'done' : now.isAfter(start) ? 'running' : 'upcoming';
   if (now.isAfter(end)) return 'missed';
   if (now.isAfter(start.subtract(15, 'minute'))) return 'now';
   return 'upcoming';
@@ -377,6 +378,11 @@ function ScheduleRow({
           <Tag color={tag.color} style={{ marginInlineEnd: 0 }}>
             {tag.text}
           </Tag>
+          {s.kind === 'SUPPORT' && (
+            <Tag color="green" style={{ marginInlineEnd: 0 }}>
+              Hỗ trợ
+            </Tag>
+          )}
           {showLocation && <Tag style={{ marginInlineEnd: 0 }}>{s.warehouseName}</Tag>}
           {isMine && (
             <Tag color="red" style={{ marginInlineEnd: 0 }}>
@@ -556,9 +562,16 @@ export default function ShiftsPage() {
             <Button icon={<RightOutlined />} onClick={() => setDate((d) => d.add(1, 'day'))} aria-label="Ngày sau" />
           </Space.Compact>
           {!isToday && <Button onClick={() => setDate(dayjs())}>Hôm nay</Button>}
-          <Button icon={<PlusOutlined />} onClick={() => setOpenTarget({ warehouseId: warehouseId })}>
-            Mở ca ngoài lịch
-          </Button>
+          {isAdmin && (
+            <Button icon={<PlusOutlined />} onClick={() => setOpenTarget({ warehouseId: warehouseId })}>
+              Mở ca ngoài lịch
+            </Button>
+          )}
+          {!isAdmin && (
+            <Link to="/my-shifts">
+              <Button icon={<CalendarOutlined />}>Ca của tôi / đổi ca</Button>
+            </Link>
+          )}
         </Space>
       </Row>
 
@@ -597,7 +610,9 @@ export default function ShiftsPage() {
               </Typography.Text>
             </div>
             <Space>
-              {!current.openShift.members.some((m) => m.id === user?.id) && (
+              {!current.openShift.members.some((m) => m.id === user?.id) &&
+                // Chỉ người có tên trong lịch của ca này (hoặc admin) mới vào được
+                (isAdmin || current.schedules.some((sc) => sc.shift?.id === current.openShift!.id && inSchedule(sc))) && (
                 <Button type="primary" icon={<LoginOutlined />} loading={joining === current.openShift.id} onClick={() => join(current.openShift!.id)}>
                   Vào ca
                 </Button>
@@ -654,7 +669,9 @@ export default function ShiftsPage() {
                 showLocation={selected === 'ALL'}
                 isMine={inSchedule(s)}
                 isAdmin={isAdmin}
-                canOpen={isToday && !openShiftAt(s.warehouseId) && (isAdmin || inSchedule(s)) && slotState(s, dayjs()) !== 'missed'}
+                canOpen={
+                  s.kind !== 'SUPPORT' && isToday && !openShiftAt(s.warehouseId) && (isAdmin || inSchedule(s)) && slotState(s, dayjs()) !== 'missed'
+                }
                 onOpen={() => setOpenTarget({ schedule: s })}
                 onEdit={() => {
                   setSelected(s.warehouseId);

@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { randomBytes } from 'crypto';
-import { interval, map, merge, Observable, Subject } from 'rxjs';
+import { filter, interval, map, merge, Observable, Subject } from 'rxjs';
 import { AuthUser, CurrentUser, Public } from './auth';
 
 /**
@@ -27,7 +27,10 @@ export type LiveEvent =
   | { type: 'donation'; id: number; status: string; shiftId: number | null }
   | { type: 'shift'; id: number; warehouseId: number }
   | { type: 'catalog' }
-  | { type: 'schedule' };
+  | { type: 'schedule' }
+  /** Chỉ gửi tới đúng những người nhận */
+  | { type: 'notification'; userIds: number[] }
+  | { type: 'availability'; roundId: number };
 
 const TICKET_TTL_MS = 60_000;
 
@@ -83,10 +86,15 @@ export class EventsController {
   @SkipThrottle()
   @Sse('stream')
   stream(@Query('ticket') ticket?: string): Observable<MessageEvent> {
-    if (!this.events.consumeTicket(ticket)) throw new UnauthorizedException('Vé kết nối không hợp lệ');
+    const userId = this.events.consumeTicket(ticket);
+    if (!userId) throw new UnauthorizedException('Vé kết nối không hợp lệ');
     // Gửi "ping" định kỳ để proxy / mạng di động không cắt kết nối rảnh
     const heartbeat = interval(25_000).pipe(map(() => ({ type: 'ping', data: {} }) as MessageEvent));
-    const events = this.events.stream().pipe(map((e) => ({ type: 'message', data: e }) as MessageEvent));
+    const events = this.events.stream().pipe(
+      // Thông báo cá nhân chỉ đi tới người nhận, và không lộ danh sách người nhận
+      filter((e) => e.type !== 'notification' || e.userIds.includes(userId)),
+      map((e) => ({ type: 'message', data: e.type === 'notification' ? { type: 'notification' } : e }) as MessageEvent),
+    );
     return merge(events, heartbeat);
   }
 }

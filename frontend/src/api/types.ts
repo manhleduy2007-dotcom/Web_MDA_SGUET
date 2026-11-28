@@ -35,8 +35,12 @@ export interface AuthUser {
   role: Role;
 }
 
+export type Zone = 'CITY' | 'HOA_LAC';
+
 export interface User extends AuthUser {
   phone: string | null;
+  cohort: string | null;
+  zone: Zone | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -48,6 +52,7 @@ export interface Warehouse {
   address: string | null;
   isSalesPoint: boolean;
   isActive: boolean;
+  zone: Zone;
 }
 
 export interface Product {
@@ -390,6 +395,10 @@ export interface ScheduleView {
   startTime: string;
   endTime: string;
   note: string | null;
+  slot: string | null;
+  kind: 'SHIFT' | 'SUPPORT';
+  published: boolean;
+  roundId: number | null;
   lead: UserRef | null;
   members: UserRef[];
   shift: { id: number; status: ShiftStatus; openedAt: string; closedAt: string | null; leadName: string } | null;
@@ -432,4 +441,104 @@ export interface BillDayGroup {
   bills: number;
   amount: number;
   shifts: BillShiftGroup[];
+}
+
+// ---------------- Lịch rảnh · xếp ca · đổi ca ----------------
+
+export interface SlotDef {
+  key: string;
+  label: string;
+  startTime: string;
+  endTime: string;
+  kind: 'SHIFT' | 'SUPPORT';
+}
+
+export interface Round {
+  id: number;
+  title: string;
+  dates: string[];
+  deadline: string;
+  zone: Zone | null;
+  status: 'OPEN' | 'CLOSED';
+  publishedAt: string | null;
+  locked: boolean;
+  mySubmittedAt?: string | null;
+  myCount?: number;
+  submitted?: number;
+  eligible?: number;
+}
+
+export interface MyAvailability {
+  round: Round;
+  slots: SlotDef[];
+  entries: { date: string; slot: string }[];
+  submittedAt: string | null;
+  note: string | null;
+}
+
+export interface RoundSummary {
+  round: Round;
+  slots: SlotDef[];
+  counts: Record<string, number>;
+  users: {
+    id: number;
+    fullName: string;
+    cohort: string | null;
+    zone: Zone | null;
+    submittedAt: string | null;
+    note: string | null;
+    entries: string[];
+    assigned: number;
+  }[];
+}
+
+export interface RoundBoard {
+  round: Round;
+  slots: SlotDef[];
+  warehouses: { id: number; code: string; name: string; zone: Zone }[];
+  schedules: ScheduleView[];
+}
+
+export interface MyShift extends ScheduleView {
+  isLead: boolean;
+  canSwap: boolean;
+  pendingSwap: { id: number; scheduleId: number; toName: string | null } | null;
+}
+
+export interface SwapCandidate {
+  id: number;
+  fullName: string;
+  cohort: string | null;
+  free: boolean;
+  shifts: number;
+}
+
+export interface SwapRow {
+  id: number;
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
+  note: string | null;
+  createdAt: string;
+  respondedAt: string | null;
+  scheduleId: number;
+  fromUserId: number;
+  fromName: string;
+  toUserId: number | null;
+  toName: string | null;
+  acceptedByName: string | null;
+  date: string;
+  label: string;
+  startTime: string;
+  endTime: string;
+  warehouseName: string;
+  isLead: boolean;
+}
+
+export interface AppNotification {
+  id: number;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  createdAt: string;
+  readAt: string | null;
 }

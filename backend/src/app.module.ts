@@ -5,6 +5,8 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtAuthGuard, Public, RolesGuard } from './common/auth';
 import { EventsModule } from './common/events';
+import { NotificationsModule } from './common/notifications';
+import { RosterModule } from './modules/roster/roster.module';
 import { AllExceptionsFilter } from './common/http';
 import { StorageModule } from './common/storage';
 import { dataSourceOptions } from './database/data-source';
@@ -36,6 +38,7 @@ class HealthController {
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     StorageModule,
     EventsModule,
+    NotificationsModule,
     AuthModule,
     UsersModule,
     CatalogModule,
@@ -47,6 +50,7 @@ class HealthController {
     BillsModule,
     ReportsModule,
     SchedulesModule,
+    RosterModule,
   ],
   controllers: [HealthController],
   providers: [

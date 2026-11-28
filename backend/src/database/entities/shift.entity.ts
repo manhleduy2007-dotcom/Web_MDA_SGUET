@@ -11,7 +11,7 @@ import {
   Unique,
 } from 'typeorm';
 import { Product, Warehouse } from './catalog.entity';
-import { CheckPhase, ShiftStatus } from './enums';
+import { CheckPhase, ScheduleKind, ShiftStatus } from './enums';
 import { User } from './user.entity';
 
 @Entity('shifts')
@@ -167,6 +167,21 @@ export class ShiftSchedule {
 
   @Column({ name: 'lead_id', type: 'int', nullable: true })
   leadId: number | null;
+
+  /** Mã khung giờ: SETUP, CA1..CA5, CLEANUP (khớp với lịch rảnh) */
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  slot: string | null;
+
+  @Column({ type: 'varchar', length: 10, default: ScheduleKind.SHIFT })
+  kind: ScheduleKind;
+
+  /** null = bản nháp (nhân sự chưa thấy) */
+  @Column({ name: 'published_at', type: 'timestamptz', nullable: true })
+  publishedAt: Date | null;
+
+  /** Đợt báo lịch rảnh dùng để xếp ca này */
+  @Column({ name: 'round_id', type: 'int', nullable: true })
+  roundId: number | null;
 
   @Column({ type: 'varchar', length: 300, nullable: true })
   note: string | null;

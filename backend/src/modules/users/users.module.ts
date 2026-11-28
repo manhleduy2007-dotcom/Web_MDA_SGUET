@@ -30,8 +30,19 @@ import {
 import { In, Repository } from 'typeorm';
 import { AdminOnly, AuthUser, CurrentUser } from '../../common/auth';
 import { likePattern, paginate, PaginationQueryDto } from '../../common/http';
-import { Role, User } from '../../database/entities';
+import { Role, User, Zone } from '../../database/entities';
 import { hashPassword } from '../auth/auth.module';
+
+const COHORT = /^S\d{1,2}$/;
+const cohortTransform = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? (value.trim() ? value.trim().toUpperCase().replace(/^K?(\d)/, 'S$1') : null) : value;
+
+/** Khoá từ S15 trở đi trực ở Hoà Lạc (đổi bằng biến môi trường HOA_LAC_FROM_COHORT) */
+export const zoneForCohort = (cohort: string | null | undefined): Zone | null => {
+  const n = cohort ? Number(cohort.replace(/\D/g, '')) : NaN;
+  if (!Number.isFinite(n)) return null;
+  return n >= Number(process.env.HOA_LAC_FROM_COHORT ?? 15) ? Zone.HOA_LAC : Zone.CITY;
+};
 
 const toLowerTrim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
@@ -61,6 +72,17 @@ class CreateUserDto {
   @IsOptional()
   @IsEnum(Role)
   role?: Role;
+
+  /** Khoá, VD "S14". Bỏ trống nếu không thuộc khoá nào */
+  @IsOptional()
+  @Transform(cohortTransform)
+  @Matches(COHORT, { message: 'Khoá dạng S14, S15…' })
+  cohort?: string | null;
+
+  /** Bỏ trống → tự suy ra từ khoá */
+  @IsOptional()
+  @IsEnum(Zone)
+  zone?: Zone | null;
 }
 
 class UpdateUserDto {
@@ -82,6 +104,17 @@ class UpdateUserDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @Transform(cohortTransform)
+  @Matches(COHORT, { message: 'Khoá dạng S14, S15…' })
+  cohort?: string | null;
+
+  /** null = trực được mọi nơi */
+  @IsOptional()
+  @Transform(({ value }) => (value === '' ? null : value))
+  @IsEnum(Zone)
+  zone?: Zone | null;
 }
 
 class ResetPasswordDto {
@@ -128,7 +161,7 @@ export class UsersService {
   options() {
     return this.users.find({
       where: { isActive: true },
-      select: ['id', 'username', 'fullName'],
+      select: ['id', 'username', 'fullName', 'cohort', 'zone'],
       order: { fullName: 'ASC' },
     });
   }
@@ -139,6 +172,8 @@ export class UsersService {
       fullName: dto.fullName.trim(),
       phone: dto.phone?.trim() || null,
       role: dto.role ?? Role.MEMBER,
+      cohort: dto.cohort ?? null,
+      zone: dto.zone ?? zoneForCohort(dto.cohort),
       passwordHash: await hashPassword(dto.password),
     });
     const saved = await this.users.save(user);
@@ -162,6 +197,8 @@ export class UsersService {
           fullName: u.fullName.trim(),
           phone: u.phone?.trim() || null,
           role: u.role ?? Role.MEMBER,
+          cohort: u.cohort ?? null,
+          zone: u.zone ?? zoneForCohort(u.cohort),
           passwordHash: await hashPassword(u.password),
         }),
       ),
@@ -187,6 +224,11 @@ export class UsersService {
       ...(dto.phone !== undefined && { phone: dto.phone.trim() || null }),
       ...(dto.role !== undefined && { role: dto.role }),
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+      ...(dto.cohort !== undefined && { cohort: dto.cohort }),
+      // Đổi khoá mà không chọn khu vực → khu vực đi theo khoá
+      ...(dto.zone !== undefined
+        ? { zone: dto.zone }
+        : dto.cohort !== undefined && { zone: zoneForCohort(dto.cohort) }),
     });
     await this.users.save(user);
     if (revoke) await this.users.increment({ id }, 'tokenVersion', 1);

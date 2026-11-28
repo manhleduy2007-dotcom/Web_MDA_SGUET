@@ -12,7 +12,7 @@ const WAREHOUSES: Partial<Warehouse>[] = [
   { code: 'GD4', name: 'GD4 – Phòng trực giảng 106 tòa B', isSalesPoint: true },
   { code: 'G3', name: 'G3 – Văn phòng Đoàn', isSalesPoint: true },
   { code: 'XT', name: 'Kho Xuân Thuỷ', isSalesPoint: false },
-  { code: 'HL', name: 'Kho Hoà Lạc', isSalesPoint: true },
+  { code: 'HL', name: 'Kho Hoà Lạc', isSalesPoint: true, zone: 'HOA_LAC' as const },
 ];
 
 const SAMPLE_PRODUCTS: Partial<Product>[] = [

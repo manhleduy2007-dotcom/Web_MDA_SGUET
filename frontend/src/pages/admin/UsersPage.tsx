@@ -1,13 +1,22 @@
 import { EditOutlined, KeyOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Card, Form, Input, Modal, Row, Select, Space, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Form, Input, Modal, Row, Select, Space, Switch, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { errorMessage, get, patch, post } from '../../api/client';
 import type { Paginated, Role, User } from '../../api/types';
 import { useAuth } from '../../hooks/auth';
 import { dateTime } from '../../utils/format';
 
-/** Mỗi dòng: username, Họ tên, SĐT(tuỳ chọn), mật khẩu(tuỳ chọn) – phân tách bằng dấu phẩy hoặc tab (dán từ Excel/Sheet) */
+const COHORT_RE = /^[SK]\d{1,2}$/i;
+const ZONE_TAG: Record<string, { label: string; color: string }> = {
+  CITY: { label: 'Nội thành', color: 'blue' },
+  HOA_LAC: { label: 'Hoà Lạc', color: 'purple' },
+};
+
+/**
+ * Mỗi dòng: username, Họ tên, [Khoá], SĐT(tuỳ chọn), mật khẩu(tuỳ chọn) – phân tách bằng dấu phẩy hoặc tab (dán từ Excel/Sheet).
+ * Cột khoá (S14, S15…) nằm ở đâu sau họ tên cũng được.
+ */
 function parseBulk(text: string, defaultPassword: string) {
   const errors: string[] = [];
   const users = text
@@ -15,9 +24,17 @@ function parseBulk(text: string, defaultPassword: string) {
     .map((l) => l.trim())
     .filter(Boolean)
     .map((line, i) => {
-      const [username, fullName, phone, password] = line.split(/\t|,/).map((s) => s?.trim());
+      const [username, fullName, ...rest] = line.split(/\t|,/).map((s) => s?.trim());
+      const cohort = rest.find((t) => COHORT_RE.test(t ?? ''));
+      const [phone, password] = rest.filter((t) => t !== cohort);
       if (!username || !fullName) errors.push(`Dòng ${i + 1}: thiếu username hoặc họ tên`);
-      return { username: username?.toLowerCase(), fullName, phone: phone || undefined, password: password || defaultPassword };
+      return {
+        username: username?.toLowerCase(),
+        fullName,
+        cohort: cohort ? cohort.toUpperCase().replace(/^K/, 'S') : undefined,
+        phone: phone || undefined,
+        password: password || defaultPassword,
+      };
     });
   return { users, errors };
 }
@@ -73,7 +90,15 @@ export default function UsersPage() {
       editing === 'new'
         ? await run(() => post('/users', v), 'Đã tạo tài khoản')
         : await run(
-            () => patch(`/users/${(editing as User).id}`, { fullName: v.fullName, phone: v.phone ?? '', role: v.role, isActive: v.isActive }),
+            () =>
+              patch(`/users/${(editing as User).id}`, {
+                fullName: v.fullName,
+                phone: v.phone ?? '',
+                role: v.role,
+                isActive: v.isActive,
+                cohort: v.cohort ?? '',
+                zone: v.zone ?? '',
+              }),
             'Đã cập nhật',
           );
     if (ok) setEditing(null);
@@ -134,6 +159,12 @@ export default function UsersPage() {
           columns={[
             { title: 'Họ tên', dataIndex: 'fullName' },
             { title: 'Username', dataIndex: 'username', render: (v) => <Typography.Text code>{v}</Typography.Text> },
+            { title: 'Khoá', dataIndex: 'cohort', render: (v: string | null) => v ?? '—' },
+            {
+              title: 'Khu vực trực',
+              dataIndex: 'zone',
+              render: (v: string | null) => (v ? <Tag color={ZONE_TAG[v].color}>{ZONE_TAG[v].label}</Tag> : <Typography.Text type="secondary">Mọi nơi</Typography.Text>),
+            },
             { title: 'SĐT', dataIndex: 'phone' },
             { title: 'Vai trò', dataIndex: 'role', render: (v: Role) => (v === 'ADMIN' ? <Tag color="red">Admin</Tag> : <Tag>Member</Tag>) },
             { title: 'Trạng thái', dataIndex: 'isActive', render: (v) => (v ? <Tag color="green">Hoạt động</Tag> : <Tag>Đã khoá</Tag>) },
@@ -160,6 +191,25 @@ export default function UsersPage() {
           <Form.Item name="fullName" label="Họ tên" rules={[{ required: true, min: 2 }]}>
             <Input maxLength={120} />
           </Form.Item>
+          <Row gutter={12}>
+            <Col span={10}>
+              <Form.Item name="cohort" label="Khoá" rules={[{ pattern: /^[SsKk]\d{1,2}$/, message: 'VD: S14' }]}>
+                <Input placeholder="S14" maxLength={4} />
+              </Form.Item>
+            </Col>
+            <Col span={14}>
+              <Form.Item name="zone" label="Khu vực trực" extra="Bỏ trống = theo khoá (S15+ → Hoà Lạc)">
+                <Select
+                  allowClear
+                  placeholder="Theo khoá"
+                  options={[
+                    { value: 'CITY', label: 'Nội thành (G3 · GD4)' },
+                    { value: 'HOA_LAC', label: 'Hoà Lạc' },
+                  ]}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
           <Form.Item name="phone" label="SĐT">
             <Input maxLength={20} />
           </Form.Item>
@@ -189,10 +239,10 @@ export default function UsersPage() {
 
       <Modal title="Thêm nhân sự hàng loạt" open={bulkOpen} onCancel={() => setBulkOpen(false)} onOk={submitBulk} okText={`Tạo ${bulk.users.length} tài khoản`} okButtonProps={{ disabled: !!bulk.errors.length || !bulk.users.length }} confirmLoading={busy} width={640}>
         <Typography.Paragraph type="secondary">
-          Mỗi dòng một người: <code>username, Họ tên, SĐT, mật khẩu</code>. Có thể copy các cột từ Google Sheet rồi dán vào. SĐT và mật khẩu
+          Mỗi dòng một người: <code>username, Họ tên, Khoá, SĐT, mật khẩu</code> (VD <code>nva, Nguyễn Văn A, S14</code>). Khoá S15 trở đi tự xếp trực Hoà Lạc. Có thể copy các cột từ Google Sheet rồi dán vào. SĐT và mật khẩu
           không bắt buộc.
         </Typography.Paragraph>
-        <Input.TextArea rows={10} value={bulkText} onChange={(e) => setBulkText(e.target.value)} placeholder={'nguyenvana, Nguyễn Văn A, 0912345678\ntranthib, Trần Thị B'} />
+        <Input.TextArea rows={10} value={bulkText} onChange={(e) => setBulkText(e.target.value)} placeholder={'nguyenvana, Nguyễn Văn A, S14, 0912345678\ntranthib, Trần Thị B, S15'} />
         <Space style={{ marginTop: 12 }}>
           <span>Mật khẩu mặc định:</span>
           <Input value={bulkPwd} onChange={(e) => setBulkPwd(e.target.value)} style={{ width: 160 }} />
