@@ -13,28 +13,75 @@ const ZONE_TAG: Record<string, { label: string; color: string }> = {
   HOA_LAC: { label: 'Hoà Lạc', color: 'purple' },
 };
 
+const slugName = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+
+export interface BulkRow {
+  username: string;
+  fullName: string;
+  cohort?: string;
+  department?: string;
+  email?: string;
+  phone?: string;
+  password: string;
+}
+
 /**
- * Mỗi dòng: username, Họ tên, [Khoá], SĐT(tuỳ chọn), mật khẩu(tuỳ chọn) – phân tách bằng dấu phẩy hoặc tab (dán từ Excel/Sheet).
- * Cột khoá (S14, S15…) nằm ở đâu sau họ tên cũng được.
+ * Dán thẳng các cột từ Google Sheet / Excel (tab) hoặc gõ phân tách bằng dấu phẩy.
+ * Mỗi dòng: [username,] Họ tên, rồi các cột Thế hệ / Ban / Email / SĐT theo thứ tự bất kỳ:
+ *  - Thế hệ: S14, S15… · Email: có "@" · SĐT: dãy số · còn lại: Ban
+ *  - Không có username (cột đầu là họ tên có dấu cách) → tự tạo từ họ tên: "Nguyễn Văn A" → nguyenvana
+ *  - Dòng tiêu đề (có chữ "Họ tên"/"username") tự bỏ qua
  */
-function parseBulk(text: string, defaultPassword: string) {
+export function parseBulk(text: string, defaultPassword: string) {
   const errors: string[] = [];
-  const users = text
+  const taken = new Set<string>();
+  const users: BulkRow[] = [];
+  text
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean)
-    .map((line, i) => {
-      const [username, fullName, ...rest] = line.split(/\t|,/).map((s) => s?.trim());
-      const cohort = rest.find((t) => COHORT_RE.test(t ?? ''));
-      const [phone, password] = rest.filter((t) => t !== cohort);
-      if (!username || !fullName) errors.push(`Dòng ${i + 1}: thiếu username hoặc họ tên`);
-      return {
-        username: username?.toLowerCase(),
+    .forEach((line, i) => {
+      const cols = line.split(/\t|,/).map((c) => c.trim()).filter((c, idx, arr) => c || idx < arr.length - 1);
+      if (/^(username|tên đăng nhập|họ tên|họ và tên|stt)$/i.test(cols[0] ?? '') || /họ (và )?tên/i.test(cols[1] ?? '')) return;
+      let username: string | undefined;
+      let fullName: string | undefined;
+      let rest: string[];
+      if ((cols[0] ?? '').includes(' ')) {
+        fullName = cols[0];
+        rest = cols.slice(1);
+      } else {
+        username = cols[0];
+        fullName = cols[1];
+        rest = cols.slice(2);
+      }
+      if (!fullName) {
+        errors.push(`Dòng ${i + 1}: thiếu họ tên`);
+        return;
+      }
+      const cohort = rest.find((t) => COHORT_RE.test(t));
+      const email = rest.find((t) => t.includes('@'));
+      const phone = rest.find((t) => /^\+?\d[\d .]{7,14}$/.test(t));
+      const department = rest.find((t) => t && t !== cohort && t !== email && t !== phone);
+      let u = (username ?? slugName(fullName)).toLowerCase();
+      if (!username) for (let n = 2; taken.has(u); n++) u = `${slugName(fullName)}${n}`;
+      if (taken.has(u)) errors.push(`Dòng ${i + 1}: username "${u}" bị trùng trong danh sách`);
+      taken.add(u);
+      users.push({
+        username: u,
         fullName,
         cohort: cohort ? cohort.toUpperCase().replace(/^K/, 'S') : undefined,
-        phone: phone || undefined,
-        password: password || defaultPassword,
-      };
+        department,
+        email: email?.toLowerCase(),
+        phone: phone?.replace(/[ .]/g, ''),
+        password: defaultPassword,
+      });
     });
   return { users, errors };
 }
@@ -97,6 +144,8 @@ export default function UsersPage() {
                 role: v.role,
                 isActive: v.isActive,
                 cohort: v.cohort ?? '',
+                department: v.department ?? '',
+                email: v.email ?? '',
                 zone: v.zone ?? '',
               }),
             'Đã cập nhật',
@@ -154,12 +203,14 @@ export default function UsersPage() {
           size="middle"
           loading={isFetching}
           dataSource={data?.items}
-          scroll={{ x: 700 }}
+          scroll={{ x: 'max-content' }}
           pagination={{ current: page, pageSize: 20, total: data?.total, onChange: setPage, showTotal: (t) => `${t} người` }}
           columns={[
             { title: 'Họ tên', dataIndex: 'fullName' },
             { title: 'Username', dataIndex: 'username', render: (v) => <Typography.Text code>{v}</Typography.Text> },
-            { title: 'Khoá', dataIndex: 'cohort', render: (v: string | null) => v ?? '—' },
+            { title: 'Ban', dataIndex: 'department', render: (v: string | null) => v ?? '—' },
+            { title: 'Thế hệ', dataIndex: 'cohort', render: (v: string | null) => v ?? '—' },
+            { title: 'Email', dataIndex: 'email', render: (v: string | null) => v ?? '—' },
             {
               title: 'Khu vực trực',
               dataIndex: 'zone',
@@ -193,15 +244,15 @@ export default function UsersPage() {
           </Form.Item>
           <Row gutter={12}>
             <Col span={10}>
-              <Form.Item name="cohort" label="Khoá" rules={[{ pattern: /^[SsKk]\d{1,2}$/, message: 'VD: S14' }]}>
+              <Form.Item name="cohort" label="Thế hệ" rules={[{ pattern: /^[SsKk]\d{1,2}$/, message: 'VD: S14' }]}>
                 <Input placeholder="S14" maxLength={4} />
               </Form.Item>
             </Col>
             <Col span={14}>
-              <Form.Item name="zone" label="Khu vực trực" extra="Bỏ trống = theo khoá (S15+ → Hoà Lạc)">
+              <Form.Item name="zone" label="Khu vực trực" extra="Bỏ trống = theo thế hệ (S15+ → Hoà Lạc)">
                 <Select
                   allowClear
-                  placeholder="Theo khoá"
+                  placeholder="Theo thế hệ"
                   options={[
                     { value: 'CITY', label: 'Nội thành (G3 · GD4)' },
                     { value: 'HOA_LAC', label: 'Hoà Lạc' },
@@ -210,6 +261,12 @@ export default function UsersPage() {
               </Form.Item>
             </Col>
           </Row>
+          <Form.Item name="department" label="Ban">
+            <Input placeholder="VD: Ban Truyền thông" maxLength={60} />
+          </Form.Item>
+          <Form.Item name="email" label="Email" rules={[{ type: 'email', message: 'Email không hợp lệ' }]}>
+            <Input placeholder="ten@gmail.com" maxLength={120} />
+          </Form.Item>
           <Form.Item name="phone" label="SĐT">
             <Input maxLength={20} />
           </Form.Item>
@@ -238,11 +295,34 @@ export default function UsersPage() {
       </Modal>
 
       <Modal title="Thêm nhân sự hàng loạt" open={bulkOpen} onCancel={() => setBulkOpen(false)} onOk={submitBulk} okText={`Tạo ${bulk.users.length} tài khoản`} okButtonProps={{ disabled: !!bulk.errors.length || !bulk.users.length }} confirmLoading={busy} width={640}>
-        <Typography.Paragraph type="secondary">
-          Mỗi dòng một người: <code>username, Họ tên, Khoá, SĐT, mật khẩu</code> (VD <code>nva, Nguyễn Văn A, S14</code>). Khoá S15 trở đi tự xếp trực Hoà Lạc. Có thể copy các cột từ Google Sheet rồi dán vào. SĐT và mật khẩu
-          không bắt buộc.
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
+          Copy các cột <b>Họ tên · Thế hệ · Ban · Email · SĐT</b> từ Google Sheet rồi dán vào (thứ tự cột nào cũng được). Username tự tạo từ họ tên (
+          <code>Nguyễn Văn A → nguyenvana</code>), hoặc thêm cột username ở đầu nếu muốn tự đặt. Thế hệ S15 trở đi tự xếp trực Hoà Lạc.
         </Typography.Paragraph>
-        <Input.TextArea rows={10} value={bulkText} onChange={(e) => setBulkText(e.target.value)} placeholder={'nguyenvana, Nguyễn Văn A, S14, 0912345678\ntranthib, Trần Thị B, S15'} />
+        <Input.TextArea
+          rows={7}
+          value={bulkText}
+          onChange={(e) => setBulkText(e.target.value)}
+          placeholder={'Nguyễn Văn A\tS14\tBan Truyền thông\tnva@gmail.com\t0912345678\nTrần Thị B, S15, Ban Sự kiện, ttb@gmail.com'}
+        />
+        {bulk.users.length > 0 && (
+          <Table<BulkRow>
+            size="small"
+            rowKey="username"
+            style={{ marginTop: 12 }}
+            dataSource={bulk.users}
+            pagination={{ pageSize: 6, size: 'small', hideOnSinglePage: true }}
+            scroll={{ x: 'max-content' }}
+            columns={[
+              { title: 'Username', dataIndex: 'username', render: (v) => <Typography.Text code>{v}</Typography.Text> },
+              { title: 'Họ tên', dataIndex: 'fullName' },
+              { title: 'Thế hệ', dataIndex: 'cohort', render: (v) => v ?? <Typography.Text type="warning">trống</Typography.Text> },
+              { title: 'Ban', dataIndex: 'department', render: (v) => v ?? '—' },
+              { title: 'Email', dataIndex: 'email', render: (v) => v ?? '—' },
+              { title: 'SĐT', dataIndex: 'phone', render: (v) => v ?? '—' },
+            ]}
+          />
+        )}
         <Space style={{ marginTop: 12 }}>
           <span>Mật khẩu mặc định:</span>
           <Input value={bulkPwd} onChange={(e) => setBulkPwd(e.target.value)} style={{ width: 160 }} />

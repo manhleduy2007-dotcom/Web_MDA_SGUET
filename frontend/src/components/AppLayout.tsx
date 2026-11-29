@@ -15,6 +15,8 @@ import {
   ScheduleOutlined,
   SettingOutlined,
   ShoppingCartOutlined,
+  IdcardOutlined,
+  EllipsisOutlined,
   TeamOutlined,
   UnorderedListOutlined,
   UserOutlined,
@@ -24,6 +26,8 @@ import type { MenuProps } from 'antd';
 import { useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/auth';
+import { useRounds } from '../hooks/queries';
+import { initials } from '../utils/format';
 import { useLiveEvents } from '../hooks/live';
 import ChangePasswordModal from './ChangePasswordModal';
 import MyShiftsBell from './MyShiftsBell';
@@ -39,16 +43,28 @@ export default function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [pwdOpen, setPwdOpen] = useState(false);
   const live = useLiveEvents(!!user);
+  const { data: rounds = [] } = useRounds(!!user && !isAdmin);
+  const availPending = rounds.some((r) => !r.locked && !r.mySubmittedAt);
 
   const items: MenuProps['items'] = [
     ...(isAdmin ? [{ key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan' }] : []),
     { key: '/sell', icon: <ShoppingCartOutlined />, label: 'Bán hàng' },
     { key: '/orders', icon: <UnorderedListOutlined />, label: 'Đơn hàng' },
     { key: '/my-shifts', icon: <CarryOutOutlined />, label: 'Ca của tôi' },
-    { key: '/availability', icon: <FormOutlined />, label: 'Lịch rảnh' },
+    {
+      key: '/availability',
+      icon: <FormOutlined />,
+      label: (
+        <Space size={6}>
+          Lịch rảnh
+          {availPending && <Badge color="#faad14" text={<span style={{ color: '#faad14', fontSize: 12 }}>cần báo</span>} />}
+        </Space>
+      ),
+    },
     { key: '/shifts', icon: <ScheduleOutlined />, label: 'Ca trực' },
     { key: '/inventory', icon: <HomeOutlined />, label: 'Kho hàng' },
     { key: '/donations', icon: <GiftOutlined />, label: 'Quyên góp' },
+    { key: '/profile', icon: <IdcardOutlined />, label: 'Trang cá nhân' },
     ...(isAdmin
       ? [
           {
@@ -90,8 +106,18 @@ export default function AppLayout() {
     </div>
   );
 
+  // Điện thoại: 4 trang hay dùng nhất ở thanh dưới, còn lại trong "Thêm"
+  const tabs = [
+    ...(isAdmin ? [{ key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan' }] : []),
+    { key: '/sell', icon: <ShoppingCartOutlined />, label: 'Bán hàng' },
+    { key: '/orders', icon: <UnorderedListOutlined />, label: 'Đơn hàng' },
+    { key: '/my-shifts', icon: <CarryOutOutlined />, label: 'Ca của tôi' },
+    ...(!isAdmin ? [{ key: '/availability', icon: <FormOutlined />, label: 'Lịch rảnh', dot: availPending }] : []),
+  ] as { key: string; icon: React.ReactNode; label: string; dot?: boolean }[];
+  const inTabs = tabs.some((t) => t.key === selected);
+
   return (
-    <Layout style={{ minHeight: '100vh' }}>
+    <Layout style={{ minHeight: '100vh' }} className={isMobile ? 'has-bottom-nav' : undefined}>
       {!isMobile && (
         <Sider width={230} style={{ position: 'sticky', top: 0, height: '100vh', overflow: 'auto' }}>
           {brand}
@@ -144,6 +170,18 @@ export default function AppLayout() {
           <Dropdown
             menu={{
               items: [
+                {
+                  key: 'profile',
+                  icon: <IdcardOutlined />,
+                  label: (
+                    <div style={{ lineHeight: 1.3 }}>
+                      <div style={{ fontWeight: 600 }}>{user?.fullName}</div>
+                      <div style={{ fontSize: 12, color: '#888' }}>Xem trang cá nhân</div>
+                    </div>
+                  ),
+                  onClick: () => navigate('/profile'),
+                },
+                { type: 'divider' },
                 { key: 'pwd', icon: <KeyOutlined />, label: 'Đổi mật khẩu', onClick: () => setPwdOpen(true) },
                 { type: 'divider' },
                 { key: 'logout', icon: <LogoutOutlined />, label: 'Đăng xuất', danger: true, onClick: logout },
@@ -151,17 +189,33 @@ export default function AppLayout() {
             }}
           >
             <Space style={{ cursor: 'pointer' }}>
-              <Avatar style={{ background: '#b5203a' }} icon={<UserOutlined />} />
+              <Avatar style={{ background: '#b5203a', fontWeight: 700 }}>{user ? initials(user.fullName) : <UserOutlined />}</Avatar>
               {!isMobile && <span>{user?.fullName}</span>}
               {isAdmin && <Tag color="red">Admin</Tag>}
             </Space>
           </Dropdown>
           </Space>
         </Header>
-        <Content style={{ padding: isMobile ? 12 : 24, paddingBottom: isMobile ? 96 : 24 }}>
+        <Content style={{ padding: isMobile ? 12 : 24, paddingBottom: isMobile ? 150 : 24 }}>
           <Outlet />
         </Content>
       </Layout>
+      {isMobile && (
+        <nav className="bottom-nav" aria-label="Điều hướng chính">
+          {tabs.map((t) => (
+            <button key={t.key} type="button" className={selected === t.key ? 'active' : undefined} onClick={() => navigate(t.key)} aria-current={selected === t.key ? 'page' : undefined}>
+              <Badge dot={!!t.dot} offset={[2, 2]} color="#faad14">
+                <span style={{ color: 'inherit' }}>{t.icon}</span>
+              </Badge>
+              {t.label}
+            </button>
+          ))}
+          <button type="button" className={!inTabs ? 'active' : undefined} onClick={() => setDrawerOpen(true)}>
+            <EllipsisOutlined />
+            Thêm
+          </button>
+        </nav>
+      )}
       <ChangePasswordModal open={pwdOpen} onClose={() => setPwdOpen(false)} />
     </Layout>
   );

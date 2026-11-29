@@ -150,6 +150,41 @@ export class AuthService {
     });
     return { success: true };
   }
+
+  /** Trang cá nhân: thông tin do admin nhập + vài con số của chính mình */
+  async profile(userId: number) {
+    const user = await this.users.findOneByOrFail({ id: userId });
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+    const [[stats]] = await Promise.all([
+      this.users.query(
+        `WITH mine AS (
+           SELECT sc.date, sc.kind FROM shift_schedules sc
+           WHERE sc.published_at IS NOT NULL
+             AND (sc.lead_id = $1 OR EXISTS (SELECT 1 FROM shift_schedule_members m WHERE m.schedule_id = sc.id AND m.user_id = $1))
+         )
+         SELECT
+           (SELECT COUNT(*)::int FROM mine WHERE date >= $2) AS "upcomingShifts",
+           (SELECT COUNT(*)::int FROM shift_members sm WHERE sm.user_id = $1) AS "shiftsWorked",
+           (SELECT COUNT(*)::int FROM orders o WHERE o.created_by_id = $1 AND o.status = 'PAID') AS "ordersSold",
+           (SELECT COALESCE(SUM(o.total_amount), 0)::bigint FROM orders o WHERE o.created_by_id = $1 AND o.status = 'PAID') AS "salesAmount",
+           (SELECT COUNT(*)::int FROM donations d WHERE d.created_by_id = $1 AND d.status = 'CONFIRMED') AS "donationsReceived"`,
+        [userId, today],
+      ),
+    ]);
+    return {
+      id: user.id,
+      username: user.username,
+      fullName: user.fullName,
+      role: user.role,
+      department: user.department,
+      cohort: user.cohort,
+      email: user.email,
+      phone: user.phone,
+      zone: user.zone,
+      createdAt: user.createdAt,
+      stats: { ...stats, salesAmount: Number(stats.salesAmount) },
+    };
+  }
 }
 
 @Controller('auth')
@@ -168,6 +203,11 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return user;
+  }
+
+  @Get('profile')
+  profile(@CurrentUser() user: AuthUser) {
+    return this.auth.profile(user.id);
   }
 
   @Post('change-password')

@@ -26,6 +26,8 @@ import {
   MaxLength,
   MinLength,
   ValidateNested,
+  IsEmail,
+  ValidateIf,
 } from 'class-validator';
 import { In, Repository } from 'typeorm';
 import { AdminOnly, AuthUser, CurrentUser } from '../../common/auth';
@@ -73,10 +75,22 @@ class CreateUserDto {
   @IsEnum(Role)
   role?: Role;
 
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
+  @MaxLength(60)
+  department?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() || null : value))
+  @ValidateIf((_, v) => v !== null)
+  @IsEmail({}, { message: 'Email không hợp lệ' })
+  @MaxLength(120)
+  email?: string | null;
+
   /** Khoá, VD "S14". Bỏ trống nếu không thuộc khoá nào */
   @IsOptional()
   @Transform(cohortTransform)
-  @Matches(COHORT, { message: 'Khoá dạng S14, S15…' })
+  @Matches(COHORT, { message: 'Thế hệ dạng S14, S15…' })
   cohort?: string | null;
 
   /** Bỏ trống → tự suy ra từ khoá */
@@ -106,8 +120,21 @@ class UpdateUserDto {
   isActive?: boolean;
 
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() || null : value))
+  @ValidateIf((_, v) => v !== null)
+  @MaxLength(60)
+  department?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() || null : value))
+  @ValidateIf((_, v) => v !== null)
+  @IsEmail({}, { message: 'Email không hợp lệ' })
+  @MaxLength(120)
+  email?: string | null;
+
+  @IsOptional()
   @Transform(cohortTransform)
-  @Matches(COHORT, { message: 'Khoá dạng S14, S15…' })
+  @Matches(COHORT, { message: 'Thế hệ dạng S14, S15…' })
   cohort?: string | null;
 
   /** null = trực được mọi nơi */
@@ -173,6 +200,8 @@ export class UsersService {
       phone: dto.phone?.trim() || null,
       role: dto.role ?? Role.MEMBER,
       cohort: dto.cohort ?? null,
+      department: dto.department ?? null,
+      email: dto.email ?? null,
       zone: dto.zone ?? zoneForCohort(dto.cohort),
       passwordHash: await hashPassword(dto.password),
     });
@@ -198,6 +227,8 @@ export class UsersService {
           phone: u.phone?.trim() || null,
           role: u.role ?? Role.MEMBER,
           cohort: u.cohort ?? null,
+          department: u.department ?? null,
+          email: u.email ?? null,
           zone: u.zone ?? zoneForCohort(u.cohort),
           passwordHash: await hashPassword(u.password),
         }),
@@ -225,6 +256,8 @@ export class UsersService {
       ...(dto.role !== undefined && { role: dto.role }),
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
       ...(dto.cohort !== undefined && { cohort: dto.cohort }),
+      ...(dto.department !== undefined && { department: dto.department }),
+      ...(dto.email !== undefined && { email: dto.email }),
       // Đổi khoá mà không chọn khu vực → khu vực đi theo khoá
       ...(dto.zone !== undefined
         ? { zone: dto.zone }

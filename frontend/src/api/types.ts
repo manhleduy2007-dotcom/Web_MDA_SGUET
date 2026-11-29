@@ -39,6 +39,8 @@ export type Zone = 'CITY' | 'HOA_LAC';
 
 export interface User extends AuthUser {
   phone: string | null;
+  department: string | null;
+  email: string | null;
   cohort: string | null;
   zone: Zone | null;
   isActive: boolean;
@@ -541,4 +543,18 @@ export interface AppNotification {
   link: string | null;
   createdAt: string;
   readAt: string | null;
+}
+
+export interface Profile {
+  id: number;
+  username: string;
+  fullName: string;
+  role: Role;
+  department: string | null;
+  cohort: string | null;
+  email: string | null;
+  phone: string | null;
+  zone: Zone | null;
+  createdAt: string;
+  stats: { upcomingShifts: number; shiftsWorked: number; ordersSold: number; salesAmount: number; donationsReceived: number };
 }

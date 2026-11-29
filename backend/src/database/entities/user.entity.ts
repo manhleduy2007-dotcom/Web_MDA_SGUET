@@ -21,7 +21,14 @@ export class User {
   @Column({ type: 'enum', enum: Role, default: Role.MEMBER })
   role: Role;
 
-  /** Khoá: "S13", "S14", "S15"... */
+  /** Ban trong CLB, VD "Ban Truyền thông" */
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  department: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  email: string | null;
+
+  /** Thế hệ: "S13", "S14", "S15"... */
   @Column({ type: 'varchar', length: 10, nullable: true })
   cohort: string | null;
 

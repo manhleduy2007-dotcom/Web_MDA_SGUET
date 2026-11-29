@@ -208,9 +208,11 @@ async function main() {
 
   // ---------------------------------------------------------------- 1
   head('1. Tạo tài khoản nhân sự (tên theo ảnh chia bàn)');
+  // Ban & email là dữ liệu giả lập (ảnh không có) – để trang cá nhân có nội dung khi xem thử
+  const BANS = ['Ban Truyền thông', 'Ban Sự kiện', 'Ban Hậu cần', 'Ban Đối ngoại', 'Ban Tài chính'];
   const roster = [
-    ...PEOPLE.map((fullName) => ({ fullName, username: slug(fullName), cohort: 'S14' })),
-    ...HOA_LAC.map((fullName, i) => ({ fullName, username: `s15.thu${i + 1}`, cohort: 'S15' })),
+    ...PEOPLE.map((fullName, i) => ({ fullName, username: slug(fullName), cohort: 'S14', department: BANS[i % BANS.length], email: `${slug(fullName)}@example.com` })),
+    ...HOA_LAC.map((fullName, i) => ({ fullName, username: `s15.thu${i + 1}`, cohort: 'S15', department: BANS[i], email: `s15.thu${i + 1}@example.com` })),
   ];
   const bulk = await A.post('/users/bulk', { users: roster.map((u) => ({ ...u, password: PW })) });
   check(`Tạo ${roster.length} tài khoản`, bulk.created + bulk.skipped.length === roster.length, `${bulk.created} mới, ${bulk.skipped.length} đã có`);

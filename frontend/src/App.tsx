@@ -21,6 +21,7 @@ const BillsPage = lazy(() => import('./pages/admin/BillsPage'));
 const RosterPage = lazy(() => import('./pages/admin/RosterPage'));
 const AvailabilityPage = lazy(() => import('./pages/AvailabilityPage'));
 const MyShiftsPage = lazy(() => import('./pages/MyShiftsPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 
 const FullSpin = () => (
   <div style={{ display: 'grid', placeItems: 'center', minHeight: '60vh' }}>
@@ -57,6 +58,7 @@ export default function App() {
         <Route path="/donations" element={<Suspense fallback={<FullSpin />}><DonationsPage /></Suspense>} />
         <Route path="/my-shifts" element={<Suspense fallback={<FullSpin />}><MyShiftsPage /></Suspense>} />
         <Route path="/availability" element={<Suspense fallback={<FullSpin />}><AvailabilityPage /></Suspense>} />
+        <Route path="/profile" element={<Suspense fallback={<FullSpin />}><ProfilePage /></Suspense>} />
         {[
           ['/dashboard', <DashboardPage />],
           ['/admin/products', <ProductsPage />],

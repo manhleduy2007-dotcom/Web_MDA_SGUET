@@ -38,3 +38,6 @@ export const MOVEMENT_TYPE: Record<MovementType, { label: string; color: string 
   SALE_CANCEL: { label: 'Huỷ đơn', color: 'default' },
   ADJUSTMENT: { label: 'Điều chỉnh', color: 'purple' },
 };
+
+/** "Nguyễn Đức Mạnh" → "M" (chữ đầu của tên gọi) – dùng cho avatar */
+export const initials = (name?: string) => (name?.trim().split(/\s+/).pop()?.[0] ?? '?').toUpperCase();
