@@ -15,6 +15,7 @@
     "seed:prod": "node dist/database/seed.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "simulate": "node scripts/simulate-event.mjs",
+    "db:local": "node scripts/local-db.mjs",
     "db:reset": "npm run typeorm -- schema:drop && npm run migration:run && npm run seed"
   },
   "dependencies": {
@@ -49,6 +50,7 @@
     "@types/node": "^26.6.11",
     "@types/passport-jwt": "^4.0.2",
     "@types/pg": "^8.23.1",
+    "embedded-postgres": "^16.16.0-beta.19",
     "ts-node": "^10.9.2",
     "typescript": "~5.6"
   }

@@ -1,7 +1,6 @@
-import { DeleteOutlined, LoginOutlined, ShoppingCartOutlined } from '@ant-design/icons';
+import { DeleteOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Alert,
   App,
   Badge,
   Button,
@@ -15,26 +14,27 @@ import {
   InputNumber,
   Modal,
   Row,
-  Segmented,
-  Select,
   Space,
-  Tag,
   Typography,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { errorMessage, post } from '../api/client';
-import type { Order, PaymentMethod, StockRow } from '../api/types';
+import type { Order, PaymentMethod, StockRow, Warehouse } from '../api/types';
+import OpenShiftModal, { type OpenShiftTarget } from '../components/OpenShiftModal';
 import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import QtyStepper from '../components/QtyStepper';
 import { useAuth } from '../hooks/auth';
 import { useCurrentShifts, useMySchedules, useStocks, useWarehouses } from '../hooks/queries';
 import { fileUrl, newRequestId } from '../utils/files';
-import { money, moneyInput } from '../utils/format';
+import { money, moneyInput, vnNowHm, vnToday } from '../utils/format';
 
 const WH_KEY = 'mda_sell_warehouse';
 const ALL = '__all__';
-const TINTS = ['#fde2e4', '#fff1b8', '#d9f7be', '#bae7ff', '#efdbff', '#ffd8bf'];
+const TONES = ['brand', 'cyan', 'amber'] as const;
+
+const shortPlaceName = (w: Warehouse) =>
+  w.name.replace(new RegExp(`^${w.code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[–-]\\s*`, 'i'), '').trim() || w.name;
 
 interface CartLine {
   productId: number;
@@ -52,24 +52,43 @@ const readSaved = () => {
   }
 };
 
-function ProductThumb({ s, size = 64 }: { s: StockRow; size?: number }) {
-  if (s.imageUrl) {
-    return <img src={fileUrl(s.imageUrl)} alt="" style={{ width: size, height: size, objectFit: 'cover', borderRadius: 10, flexShrink: 0 }} />;
+function ProductThumb({ s, size = 60 }: { s: StockRow; size?: number }) {
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+  const broken = brokenUrl === s.imageUrl;
+
+  if (s.imageUrl && !broken) {
+    return (
+      <img
+        src={fileUrl(s.imageUrl)}
+        alt=""
+        onError={() => setBrokenUrl(s.imageUrl ?? '')}
+        style={{
+          width: size,
+          height: size,
+          objectFit: 'cover',
+          borderRadius: 'var(--radius)',
+          border: '1px solid var(--border-subtle)',
+          flexShrink: 0,
+          display: 'block',
+        }}
+      />
+    );
   }
   return (
     <div
       style={{
         width: size,
         height: size,
-        borderRadius: 10,
+        borderRadius: 'var(--radius)',
+        border: '1px solid var(--cyan-border)',
         flexShrink: 0,
-        background: TINTS[s.productId % TINTS.length],
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        background: 'var(--cyan-bg)',
+        display: 'grid',
+        placeItems: 'center',
+        fontFamily: 'var(--font-display)',
         fontWeight: 700,
         fontSize: size / 2.6,
-        color: '#5c2230',
+        color: 'var(--info)',
       }}
     >
       {s.name.trim().charAt(0).toUpperCase()}
@@ -94,22 +113,23 @@ export default function SellPage() {
   const [autoPicked, setAutoPicked] = useState(false);
   useEffect(() => {
     if (!shiftsLoaded || !schedulesLoaded || !salesPoints.length) return;
-    const today = new Date().toLocaleDateString('en-CA');
-    const nowHm = new Date().toTimeString().slice(0, 5);
-    const mySchedule = mySchedules
-      .filter((s) => s.date === today && s.endTime > nowHm && s.shift?.status !== 'CLOSED')
+    const today = vnToday();
+    const nowHm = vnNowHm();
+    const myScheduleToday = mySchedules
+      .filter((s) => s.date === today && s.kind === 'SHIFT' && s.endTime > nowHm && s.shift?.status !== 'CLOSED')
       .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
-    const myShift =
-      shifts.find((s) => s.members.some((m) => m.userId === user?.id)) ??
-      (mySchedule ? { warehouseId: mySchedule.warehouseId } : undefined);
+    const myShiftMatch =
+      shifts.find((s) => s.leadId === user?.id || s.members.some((m) => m.userId === user?.id)) ??
+      (myScheduleToday ? { warehouseId: myScheduleToday.warehouseId } : undefined);
     const valid = warehouseId && salesPoints.some((w) => w.id === warehouseId);
-    if (myShift && myShift.warehouseId !== warehouseId && !autoPicked) {
-      setWarehouseId(myShift.warehouseId);
+    if (myShiftMatch && myShiftMatch.warehouseId !== warehouseId && !autoPicked) {
+      setWarehouseId(myShiftMatch.warehouseId);
     } else if (!valid || (!autoPicked && !shifts.some((s) => s.warehouseId === warehouseId) && shifts.length)) {
       setWarehouseId(shifts.find((s) => salesPoints.some((w) => w.id === s.warehouseId))?.warehouseId ?? salesPoints[0].id);
     }
     setAutoPicked(true);
   }, [shiftsLoaded, schedulesLoaded, mySchedules, shifts, salesPoints, warehouseId, user?.id, autoPicked]);
+
   useEffect(() => {
     try {
       if (warehouseId) localStorage.setItem(WH_KEY, String(warehouseId));
@@ -118,15 +138,35 @@ export default function SellPage() {
     }
   }, [warehouseId]);
 
-  const shift = shifts.find((s) => s.warehouseId === warehouseId);
-  const inShift = !!shift?.members.some((m) => m.userId === user?.id);
+  const today = vnToday();
+  const nowHm = vnNowHm();
+  const openWhShift = shifts.find((s) => s.warehouseId === warehouseId);
+  const myShift = shifts.find((s) => s.leadId === user?.id || s.members.some((m) => m.userId === user?.id));
+  const inShift = !!openWhShift && (openWhShift.leadId === user?.id || openWhShift.members.some((m) => m.userId === user?.id));
+  const mySchedule = useMemo(
+    () =>
+      mySchedules
+        .filter((s) => s.date === today && s.kind === 'SHIFT' && !s.shift && s.endTime > nowHm)
+        .sort((a, b) => Number(b.warehouseId === warehouseId) - Number(a.warehouseId === warehouseId) || a.startTime.localeCompare(b.startTime))[0],
+    [mySchedules, today, nowHm, warehouseId],
+  );
+  const selectedWhIdx = salesPoints.findIndex((w) => w.id === warehouseId);
+  const selectedWh = selectedWhIdx >= 0 ? salesPoints[selectedWhIdx] : undefined;
+  const selectedTone = TONES[(selectedWhIdx >= 0 ? selectedWhIdx : 0) % TONES.length];
+  const selectedBadgeBg =
+    selectedTone === 'cyan' ? 'var(--cyan-bg)' : selectedTone === 'amber' ? 'var(--yellow-bg)' : 'var(--brand-soft)';
+  const selectedBadgeBorder =
+    selectedTone === 'cyan' ? 'var(--cyan-border)' : selectedTone === 'amber' ? 'var(--yellow-border)' : 'var(--brand-border)';
+  const selectedBadgeInk =
+    selectedTone === 'cyan' ? 'var(--info)' : selectedTone === 'amber' ? 'var(--warn)' : 'var(--brand-dark)';
   const canSell = isAdmin || inShift;
+
   const [joining, setJoining] = useState(false);
+  const [openTarget, setOpenTarget] = useState<OpenShiftTarget | null>(null);
 
   const { data: stocks = [], isLoading } = useStocks(warehouseId);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<string>(ALL);
-  const [picks, setPicks] = useState<Record<number, number>>({});
   const [cart, setCart] = useState<CartLine[]>([]);
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
@@ -144,7 +184,6 @@ export default function SellPage() {
   // Đổi điểm bán thì xoá giỏ để tránh bán nhầm kho
   useEffect(() => {
     setCart([]);
-    setPicks({});
   }, [warehouseId]);
 
   const stockMap = useMemo(() => new Map(stocks.map((s) => [s.productId, s.quantity])), [stocks]);
@@ -183,12 +222,14 @@ export default function SellPage() {
   });
 
   const joinShift = async () => {
-    if (!shift) return;
+    if (!openWhShift) return;
     setJoining(true);
     try {
-      await post(`/shifts/${shift.id}/join`);
-      message.success(`Đã vào ca #${shift.id}`);
+      await post(`/shifts/${openWhShift.id}/join`);
+      message.success(`Đã vào ca #${openWhShift.id}`);
       qc.invalidateQueries({ queryKey: ['shifts'] });
+      qc.invalidateQueries({ queryKey: ['overview'] });
+      qc.invalidateQueries({ queryKey: ['schedules'] });
     } catch (e) {
       message.error(errorMessage(e));
     } finally {
@@ -196,22 +237,19 @@ export default function SellPage() {
     }
   };
 
-  const addToCart = (s: StockRow) => {
-    const want = picks[s.productId] ?? 1;
-    const left = s.quantity - inCart(s.productId);
-    const qty = Math.min(want, left);
-    if (qty <= 0) {
-      message.warning(`"${s.name}" đã hết hàng`);
-      return;
+  const setQty = (s: StockRow, nextQty: number) => {
+    const max = stockMap.get(s.productId) ?? s.quantity;
+    const qty = Math.min(Math.max(0, nextQty), max);
+    if (nextQty > max) {
+      message.warning(`"${s.name}" chỉ còn ${max} ${s.unit}`);
     }
-    setCart((c) =>
-      c.some((l) => l.productId === s.productId)
-        ? c.map((l) => (l.productId === s.productId ? { ...l, quantity: l.quantity + qty } : l))
-        : [...c, { productId: s.productId, name: s.name, unit: s.unit, price: s.price, quantity: qty }],
-    );
-    setPicks((p) => ({ ...p, [s.productId]: 1 }));
-    message.success({ content: `Đã thêm ${qty} ${s.name}`, duration: 1 });
-    if (qty < want) message.warning(`Chỉ còn ${left} ${s.unit}`);
+    setCart((c) => {
+      if (qty <= 0) return c.filter((l) => l.productId !== s.productId);
+      if (c.some((l) => l.productId === s.productId)) {
+        return c.map((l) => (l.productId === s.productId ? { ...l, quantity: qty } : l));
+      }
+      return [...c, { productId: s.productId, name: s.name, unit: s.unit, price: s.price, quantity: qty }];
+    });
   };
 
   const setLineQty = (productId: number, q: number | null) => {
@@ -262,53 +300,115 @@ export default function SellPage() {
     }
   };
 
-  const shiftBanner = !shift ? (
-    <Alert
-      type={isAdmin ? 'info' : 'warning'}
-      showIcon
-      style={{ marginBottom: 12 }}
-      message={isAdmin ? 'Điểm bán chưa mở ca – admin vẫn bán được (đơn không gắn ca).' : 'Điểm bán này chưa mở ca trực.'}
-      action={<Link to="/shifts">Mở ca</Link>}
-    />
-  ) : !inShift && !isAdmin ? (
-    <Card style={{ marginBottom: 12, borderColor: 'var(--brand)' }} styles={{ body: { padding: 14 } }}>
-      <Row align="middle" gutter={[12, 12]}>
-        <Col flex="auto">
-          <div style={{ fontWeight: 600 }}>Ca #{shift.id} đang mở tại đây</div>
-          <Typography.Text type="secondary">Trưởng ca: {shift.lead.fullName} · {shift.members.length} người</Typography.Text>
-        </Col>
-        <Col>
-          <Button type="primary" size="large" icon={<LoginOutlined />} loading={joining} onClick={joinShift}>
-            Vào ca
-          </Button>
-        </Col>
-      </Row>
-    </Card>
+  // Trạng thái ca hôm nay
+  const shiftBanner = inShift && openWhShift ? (
+    <div className="shift-strip tone-ok">
+      <div style={{ minWidth: 0 }}>
+        <div className="font-display" style={{ fontWeight: 700 }}>
+          Đang trực ca <span className="num">#{openWhShift.id}</span>
+          {openWhShift.schedule ? ` · ${openWhShift.schedule.label}` : ''} · {openWhShift.warehouse.name}
+        </div>
+        <div className="num" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+          Trưởng ca: {openWhShift.lead.fullName} · {openWhShift.members.length} người
+        </div>
+      </div>
+      <Link to={`/shifts/${openWhShift.id}`}>
+        <Button size="small">Chi tiết ca</Button>
+      </Link>
+    </div>
+  ) : openWhShift ? (
+    <div className="shift-strip tone-warn">
+      <div style={{ minWidth: 0 }}>
+        <div className="font-display" style={{ fontWeight: 700 }}>
+          Ca <span className="num">#{openWhShift.id}</span> đang mở tại {openWhShift.warehouse.name}
+          {openWhShift.schedule ? ` · ${openWhShift.schedule.label}` : ''}
+        </div>
+        <div className="num" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+          Trưởng ca: {openWhShift.lead.fullName} · {openWhShift.members.length} người
+          {isAdmin ? ' · Admin có thể tạo đơn hoặc vào ca' : ' · Bấm “Vào ca” để bán hàng'}
+        </div>
+      </div>
+      <Space size={8}>
+        <Link to={`/shifts/${openWhShift.id}`}>
+          <Button size="small">Chi tiết ca</Button>
+        </Link>
+        <Button type="primary" className="cta-accent" loading={joining} onClick={joinShift}>
+          Vào ca
+        </Button>
+      </Space>
+    </div>
+  ) : mySchedule ? (
+    <div className="shift-strip tone-brand">
+      <div style={{ minWidth: 0 }}>
+        <div className="font-display" style={{ fontWeight: 700 }}>
+          Ca hôm nay: {mySchedule.label} (<span className="num">{mySchedule.startTime}–{mySchedule.endTime}</span>)
+        </div>
+        <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+          {mySchedule.warehouseName}
+          {mySchedule.lead ? ` · Trưởng ca: ${mySchedule.lead.fullName}` : ''}
+        </div>
+      </div>
+      <Button type="primary" className="cta-accent" onClick={() => setOpenTarget({ schedule: mySchedule })}>
+        Nhận ca
+      </Button>
+    </div>
   ) : (
-    <div style={{ marginBottom: 12 }}>
-      <Tag color="green">Đang trực ca #{shift.id}</Tag>
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        Trưởng ca {shift.lead.fullName}
-      </Typography.Text>
+    <div className="shift-strip tone-warn">
+      <div style={{ minWidth: 0 }}>
+        <div className="font-display" style={{ fontWeight: 700 }}>
+          {selectedWh?.name ?? 'Điểm bán'} chưa có ca mở
+        </div>
+        <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+          {myShift
+            ? `Bạn đang trực ca #${myShift.id} tại ${myShift.warehouse.name}.`
+            : isAdmin
+              ? 'Admin vẫn tạo đơn được (không gắn ca), hoặc mở ca mới.'
+              : 'Chưa có ca nào mở tại điểm này. Xem lịch trực hoặc nhờ trưởng ca nhận ca.'}
+        </div>
+      </div>
+      <Space size={8}>
+        {myShift && (
+          <Link to={`/shifts/${myShift.id}`}>
+            <Button size="small">Chi tiết ca #{myShift.id}</Button>
+          </Link>
+        )}
+        <Link to="/shifts">
+          <Button size="small">Ca trực</Button>
+        </Link>
+        {isAdmin && (
+          <Button type="primary" onClick={() => setOpenTarget({ warehouseId })}>
+            Mở ca
+          </Button>
+        )}
+      </Space>
     </div>
   );
 
   const cartPanel = (
     <Space direction="vertical" style={{ width: '100%' }} size="middle">
       {cart.length === 0 ? (
-        <Empty description="Chọn số lượng rồi bấm “Thêm vào giỏ”" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        <Empty description="Chạm “+ Thêm” ở mặt hàng để đưa vào giỏ" image={Empty.PRESENTED_IMAGE_SIMPLE} />
       ) : (
         <div>
           {cart.map((l) => (
-            <div key={l.productId} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
+            <div
+              key={l.productId}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 0',
+                borderBottom: '1px solid var(--border-rule)',
+              }}
+            >
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 600 }}>{l.name}</div>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                <Typography.Text type="secondary" className="num" style={{ fontSize: 12.5 }}>
                   {money(l.price)} × {l.quantity} = <b>{money(l.price * l.quantity)}</b>
                 </Typography.Text>
               </div>
               <QtyStepper size="small" value={l.quantity} min={1} max={stockMap.get(l.productId)} onChange={(v) => setLineQty(l.productId, v)} />
-              <Button type="text" danger icon={<DeleteOutlined />} onClick={() => setLineQty(l.productId, 0)} aria-label="Xoá" />
+              <Button type="text" danger icon={<DeleteOutlined />} onClick={() => setLineQty(l.productId, 0)} aria-label={`Xoá ${l.name}`} />
             </div>
           ))}
         </div>
@@ -316,24 +416,29 @@ export default function SellPage() {
       <Input placeholder="Tên người mua *" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} size="large" maxLength={120} />
       <Input placeholder="SĐT (không bắt buộc)" value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} inputMode="tel" maxLength={20} />
       <Input.TextArea placeholder="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} autoSize={{ minRows: 1, maxRows: 3 }} maxLength={500} />
-      <Segmented
-        block
-        size="large"
-        value={method}
-        onChange={(v) => setMethod(v as PaymentMethod)}
-        options={[
-          { label: 'Chuyển khoản', value: 'TRANSFER' },
-          { label: 'Tiền mặt', value: 'CASH' },
-        ]}
-      />
+      <div className="pay-switch" role="radiogroup" aria-label="Phương thức thanh toán">
+        {(['TRANSFER', 'CASH'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={method === m}
+            data-method={m}
+            className={`pay-opt${method === m ? ' active' : ''}`}
+            onClick={() => setMethod(m)}
+          >
+            {m === 'TRANSFER' ? 'Chuyển khoản' : 'Tiền mặt'}
+          </button>
+        ))}
+      </div>
       <Divider style={{ margin: 0 }} />
       <Row justify="space-between" align="middle">
-        <Typography.Text>Tổng ({count} món)</Typography.Text>
-        <Typography.Title level={3} style={{ margin: 0, color: 'var(--brand)' }}>
+        <Typography.Text className="num">Tổng ({count} món)</Typography.Text>
+        <span className="num font-display" style={{ fontSize: 24, fontWeight: 700, color: 'var(--text)', lineHeight: 1.1 }}>
           {money(total)}
-        </Typography.Title>
+        </span>
       </Row>
-      <Button type="primary" size="large" block onClick={checkout} loading={submitting} disabled={!canSell || !cart.length}>
+      <Button type="primary" className="cta-accent" size="large" block onClick={checkout} loading={submitting} disabled={!canSell || !cart.length}>
         {method === 'CASH' ? 'Thu tiền mặt' : 'Thanh toán – hiện QR'}
       </Button>
     </Space>
@@ -341,48 +446,96 @@ export default function SellPage() {
 
   return (
     <>
-      <Row gutter={[12, 12]} align="middle" style={{ marginBottom: 12 }}>
-        <Col flex="auto">
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            Bán hàng
-          </Typography.Title>
-        </Col>
-        <Col xs={20} sm={12} md={8}>
-          <Select
-            style={{ width: '100%' }}
-            size="large"
-            value={warehouseId}
-            onChange={setWarehouseId}
-            placeholder="Chọn điểm bán"
-            options={salesPoints.map((w) => ({ value: w.id, label: w.name }))}
-          />
-        </Col>
-        {isMobile && (
-          <Col>
+      <div className="page-header" style={{ marginBottom: 12 }}>
+        <h1 className="page-title">Bán hàng</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {selectedWh && (
+            <span
+              className="num"
+              style={{
+                fontSize: 12.5,
+                fontWeight: 700,
+                padding: '4px 10px',
+                borderRadius: 'var(--radius-pill)',
+                background: selectedBadgeBg,
+                border: `1px solid ${selectedBadgeBorder}`,
+                color: selectedBadgeInk,
+              }}
+            >
+              Vị trí: {selectedWh.code}
+            </span>
+          )}
+          {isMobile && (
             <Badge count={count} color="var(--brand)">
               <Button size="large" icon={<ShoppingCartOutlined />} onClick={() => setCartOpen(true)} aria-label="Giỏ hàng" />
             </Badge>
-          </Col>
-        )}
-      </Row>
+          )}
+        </div>
+      </div>
+
+      {salesPoints.length > 0 && (
+        <div className="sell-loc-wrap" role="group" aria-label="Chọn điểm bán">
+          <div className="sell-loc-caption">
+            <span>Chọn đúng điểm bán trước khi lên đơn</span>
+            {selectedWh && (
+              <span className="num" style={{ color: 'var(--text)' }}>
+                Đang chọn: <b>{selectedWh.name}</b>
+              </span>
+            )}
+          </div>
+          <div className="sell-loc-bar">
+            {salesPoints.map((w, idx) => {
+              const active = w.id === warehouseId;
+              const whShift = shifts.find((s) => s.warehouseId === w.id);
+              const isMine = !!whShift && (whShift.leadId === user?.id || whShift.members.some((m) => m.userId === user?.id));
+              const tone = TONES[idx % TONES.length];
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  aria-pressed={active}
+                  data-tone={tone}
+                  className={`sell-loc-btn${active ? ' active' : ''}`}
+                  onClick={() => setWarehouseId(w.id)}
+                >
+                  <span className="sell-loc-top">
+                    <span className="sell-loc-code">{w.code}</span>
+                    {active && <span className="sell-loc-active-chip">Đang bán</span>}
+                  </span>
+                  <span className="sell-loc-name">{shortPlaceName(w)}</span>
+                  <span className={`sell-loc-meta num${isMine ? ' in-shift' : whShift ? ' open-shift' : ''}`}>
+                    {isMine ? `★ Ca của bạn (#${whShift.id})` : whShift ? `● Ca #${whShift.id} đang mở` : '○ Chưa mở ca'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {shiftBanner}
 
       <Row gutter={16}>
-        <Col xs={24} lg={15} xl={16}>
+        <Col xs={24} lg={14} xl={15}>
           <Input.Search placeholder="Tìm mặt hàng…" allowClear value={search} onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 10 }} />
           {categories.length > 0 && (
-            <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 10, WebkitOverflowScrolling: 'touch' }}>
-              {[ALL, ...categories].map((c) => (
-                <Tag.CheckableTag
-                  key={c}
-                  checked={category === c}
-                  onChange={() => setCategory(c)}
-                  style={{ padding: '4px 12px', fontSize: 14, borderRadius: 16, border: '1px solid #e5e5e5', whiteSpace: 'nowrap' }}
-                >
-                  {c === ALL ? 'Tất cả' : c}
-                </Tag.CheckableTag>
-              ))}
+            <div className="cat-pills" role="group" aria-label="Lọc danh mục">
+              {[ALL, ...categories].map((c, idx) => {
+                const active = category === c;
+                const tone = c === ALL ? 'all' : TONES[(idx - 1) % TONES.length];
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={active}
+                    data-tone={tone}
+                    className={`cat-pill${active ? ' active' : ''}`}
+                    onClick={() => setCategory(c)}
+                  >
+                    {c === ALL ? 'Tất cả' : c}
+                  </button>
+                );
+              })}
             </div>
           )}
           {isLoading ? (
@@ -392,13 +545,13 @@ export default function SellPage() {
           ) : (
             <div className="pos-list">
               {visible.map((s) => {
-                const left = s.quantity - inCart(s.productId);
-                const out = left <= 0;
                 const n = inCart(s.productId);
+                const left = s.quantity - n;
+                const out = s.quantity <= 0;
                 return (
-                  <div key={s.productId} className={`pos-item ${out ? 'out' : ''}`}>
-                    <div style={{ position: 'relative' }}>
-                      <ProductThumb s={s} size={isMobile ? 64 : 72} />
+                  <div key={s.productId} className={`pos-item${n > 0 ? ' active' : ''}${out ? ' out' : ''}`}>
+                    <div style={{ position: 'relative', flexShrink: 0 }}>
+                      <ProductThumb key={s.imageUrl ?? 'none'} s={s} size={isMobile ? 56 : 64} />
                       {n > 0 && (
                         <span className="pos-incart" aria-label={`${n} trong giỏ`}>
                           {n}
@@ -407,16 +560,34 @@ export default function SellPage() {
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="name">{s.name}</div>
-                      <div className="price">{money(s.price)}</div>
-                      <Typography.Text type={out ? 'secondary' : left <= s.lowStockThreshold ? 'warning' : 'secondary'} style={{ fontSize: 12 }}>
-                        {out ? 'Hết hàng' : `${left <= s.lowStockThreshold ? 'Sắp hết · ' : ''}Còn ${left} ${s.unit}`}
-                      </Typography.Text>
+                      <div className="price num">{money(s.price)}</div>
+                      <div
+                        className="num"
+                        style={{
+                          fontSize: 12.5,
+                          color: !out && left > 0 && left <= s.lowStockThreshold ? 'var(--warn)' : 'var(--text-muted)',
+                          fontWeight: !out && left > 0 && left <= s.lowStockThreshold ? 600 : 400,
+                        }}
+                      >
+                        {out ? 'Hết hàng' : left <= 0 ? 'Đã chọn tối đa' : `${left <= s.lowStockThreshold ? 'Sắp hết · ' : ''}Còn ${left} ${s.unit}`}
+                      </div>
                     </div>
                     <div className="pos-actions">
-                      <QtyStepper size="small" value={Math.min(picks[s.productId] ?? 1, Math.max(1, left))} max={Math.max(1, left)} onChange={(v) => setPicks((p) => ({ ...p, [s.productId]: v }))} />
-                      <Button type="primary" className="pos-add" disabled={!canSell || out} onClick={() => addToCart(s)}>
-                        Thêm vào giỏ
-                      </Button>
+                      {n === 0 ? (
+                        <button type="button" className="pos-add-btn" disabled={!canSell || out} onClick={() => setQty(s, 1)}>
+                          + Thêm
+                        </button>
+                      ) : (
+                        <div className="pos-inline-stepper">
+                          <button type="button" disabled={!canSell} onClick={() => setQty(s, n - 1)} aria-label={`Giảm ${s.name}`}>
+                            −
+                          </button>
+                          <span className="qty num">{n}</span>
+                          <button type="button" className="plus" disabled={!canSell || left <= 0} onClick={() => setQty(s, n + 1)} aria-label={`Tăng ${s.name}`}>
+                            +
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -425,14 +596,12 @@ export default function SellPage() {
           )}
         </Col>
         {!isMobile && (
-          <Col lg={9} xl={8}>
+          <Col lg={10} xl={9}>
             <Card
               title={
                 <Space>
-                  <Badge count={count} color="var(--brand)" size="small">
-                    <ShoppingCartOutlined style={{ fontSize: 18 }} />
-                  </Badge>
-                  Giỏ hàng
+                  <span>Giỏ hàng</span>
+                  {count > 0 && <Badge count={count} color="var(--brand)" />}
                 </Space>
               }
               className="pos-cart-sticky"
@@ -447,12 +616,16 @@ export default function SellPage() {
         <>
           <div className="pos-mobile-bar">
             <div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{count} món</div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--brand)' }}>{money(total)}</div>
+              <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                {count} món
+              </div>
+              <div className="num font-display" style={{ fontSize: 21, fontWeight: 700, color: 'var(--text)', lineHeight: 1.1 }}>
+                {money(total)}
+              </div>
             </div>
             <Badge count={count} color="var(--brand)" offset={[-6, 2]}>
-              <Button type="primary" size="large" icon={<ShoppingCartOutlined />} onClick={() => setCartOpen(true)} disabled={!cart.length}>
-                Xem giỏ hàng
+              <Button type="primary" className="cta-accent" size="large" onClick={() => setCartOpen(true)} disabled={!cart.length}>
+                Thanh toán
               </Button>
             </Badge>
           </div>
@@ -472,11 +645,13 @@ export default function SellPage() {
         destroyOnHidden
       >
         <Space direction="vertical" style={{ width: '100%' }}>
-          <Row justify="space-between">
+          <Row justify="space-between" align="middle">
             <span>
               Khách: <b>{buyerName}</b>
             </span>
-            <b style={{ color: 'var(--brand)', fontSize: 18 }}>{money(total)}</b>
+            <b className="num font-display" style={{ color: 'var(--brand-dark)', fontSize: 19 }}>
+              {money(total)}
+            </b>
           </Row>
           <InputNumber
             style={{ width: '100%' }}
@@ -493,20 +668,28 @@ export default function SellPage() {
             {[total, 50000, 100000, 200000, 500000]
               .filter((v, i, a) => v >= total && a.indexOf(v) === i)
               .map((v) => (
-                <Button key={v} size="small" onClick={() => setCashGiven(v)}>
+                <Button key={v} size="small" className="num" onClick={() => setCashGiven(v)}>
                   {money(v)}
                 </Button>
               ))}
           </Space>
           {cashGiven !== null && cashGiven > 0 && (
-            <Typography.Text type={cashGiven >= total ? 'success' : 'danger'} strong style={{ fontSize: 16 }}>
+            <div
+              className="num font-display"
+              style={{
+                fontSize: 16,
+                fontWeight: 700,
+                color: cashGiven >= total ? 'var(--ok)' : 'var(--danger)',
+              }}
+            >
               {cashGiven >= total ? `Tiền thừa trả khách: ${money(cashGiven - total)}` : `Còn thiếu: ${money(total - cashGiven)}`}
-            </Typography.Text>
+            </div>
           )}
         </Space>
       </Modal>
 
       <PaymentModal target={payment} onClose={() => setPayment(null)} />
+      <OpenShiftModal target={openTarget} onClose={() => setOpenTarget(null)} />
     </>
   );
 }

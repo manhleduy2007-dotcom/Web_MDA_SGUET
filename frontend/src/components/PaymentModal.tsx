@@ -1,13 +1,7 @@
-import {
-  CameraOutlined,
-  CheckCircleFilled,
-  CopyOutlined,
-  ExportOutlined,
-  LockOutlined,
-} from '@ant-design/icons';
+import { CameraOutlined, CopyOutlined, ExportOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, Input, Modal, Popconfirm, Result, Space, Spin, Typography } from 'antd';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Alert, App, Button, Checkbox, Input, Modal, Popconfirm, Result, Space, Spin, Tag, Typography } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import { errorMessage, get, post } from '../api/client';
 import type { Donation, Order } from '../api/types';
 import { fileUrl, uploadImage } from '../utils/files';
@@ -21,28 +15,6 @@ type Record_ = (Order | Donation) & { kind: 'order' | 'donation' };
 const isPaid = (r: Record_) => (r.kind === 'order' ? r.status === 'PAID' : r.status === 'CONFIRMED');
 const amountOf = (r: Record_) => (r.kind === 'order' ? (r as Order).totalAmount : (r as Donation).amount);
 const nameOf = (r: Record_) => (r.kind === 'order' ? (r as Order).buyerName : (r as Donation).donorName);
-
-function Step({ done, title, children }: { done: boolean; title: ReactNode; children?: ReactNode }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        gap: 10,
-        alignItems: 'flex-start',
-        padding: '10px 12px',
-        borderRadius: 10,
-        background: done ? '#f6ffed' : '#fff',
-        border: `1px ${done ? 'solid #b7eb8f' : 'dashed #d9d9d9'}`,
-      }}
-    >
-      <CheckCircleFilled style={{ fontSize: 20, marginTop: 2, color: done ? '#52c41a' : '#d9d9d9' }} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 500 }}>{title}</div>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 /**
  * Xác nhận chuyển khoản theo quy trình "khớp cả ba mới giao hàng":
@@ -128,6 +100,7 @@ export default function PaymentModal({ target, onClose }: { target: PaymentTarge
   const needBill = r?.requireBill !== false;
   const ready = fundChecked && (hasBill || !needBill);
   const missing = [!hasBill && needBill && 'ảnh bill', !fundChecked && 'kiểm tra quỹ'].filter(Boolean).join(' và ');
+  const transferContent = r?.payment?.content || r?.code || '';
 
   return (
     <Modal
@@ -149,9 +122,9 @@ export default function PaymentModal({ target, onClose }: { target: PaymentTarge
           title={r.kind === 'order' ? 'Đã nhận tiền – giao hàng cho khách' : 'Đã nhận tiền quyên góp'}
           subTitle={
             <>
-              {nameOf(r)} · <b>{money(amountOf(r))}</b>
+              {nameOf(r)} · <b className="num font-display">{money(amountOf(r))}</b>
               {r.kind === 'order' && (
-                <div style={{ marginTop: 8 }}>
+                <div style={{ marginTop: 8 }} className="num">
                   {(r as Order).items.map((i) => (
                     <div key={i.id}>
                       {i.product.name} × {i.quantity}
@@ -172,87 +145,187 @@ export default function PaymentModal({ target, onClose }: { target: PaymentTarge
       ) : r.paymentMethod === 'CASH' ? (
         <Result status="info" title="Khoản tiền mặt" />
       ) : (
-        <Space direction="vertical" style={{ width: '100%' }} size={12}>
-          {/* QR */}
-          {r.payment?.qrUrl ? (
-            <div className="qr-box">
-              <img src={fileUrl(r.payment.qrUrl)} alt={`QR ${r.payment.fundName}`} />
+        <div>
+          {/* Receipt Header */}
+          <div className="receipt-head">
+            <div style={{ minWidth: 0 }}>
+              <div className="sec-label" style={{ marginBottom: 4 }}>
+                {r.payment?.fundName ?? (r.kind === 'order' ? 'Quỹ bán hàng' : 'Quỹ quyên góp')}
+              </div>
+              <Space size={6} wrap>
+                <Typography.Text strong code className="num font-display" style={{ fontSize: 15 }}>
+                  {r.code}
+                </Typography.Text>
+                <Button size="small" icon={<CopyOutlined />} onClick={() => copy(transferContent)}>
+                  Sao chép
+                </Button>
+              </Space>
             </div>
-          ) : (
-            <Alert type="warning" showIcon message={`Chưa cấu hình QR cho ${r.payment?.fundName ?? 'quỹ'}. Admin vào Cài đặt để thêm.`} />
-          )}
-          <div style={{ textAlign: 'center' }}>
-            <Typography.Text type="secondary">{r.payment?.fundName}</Typography.Text>
-            <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--brand)', lineHeight: 1.2 }}>{money(amountOf(r))}</div>
-            <Space size={4}>
-              <Typography.Text type="secondary">Nội dung CK:</Typography.Text>
-              <Typography.Text strong code style={{ fontSize: 15 }}>
-                {r.code}
-              </Typography.Text>
-              <Button size="small" type="text" icon={<CopyOutlined />} onClick={() => copy(r.code)} aria-label="Sao chép mã" />
-            </Space>
+            <div style={{ textAlign: 'right', flexShrink: 0 }}>
+              <div className="sec-label" style={{ marginBottom: 2 }}>
+                Số tiền
+              </div>
+              <div className="receipt-amount num font-display">{money(amountOf(r))}</div>
+            </div>
           </div>
+
+          {/* QR + Thông tin tài khoản */}
+          <div className="qr-box">
+            {r.payment?.qrUrl ? (
+              <img src={fileUrl(r.payment.qrUrl)} alt={`QR ${r.payment.fundName}`} />
+            ) : (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 10, textAlign: 'left' }}
+                message={`Chưa cấu hình QR cho ${r.payment?.fundName ?? 'quỹ'}. Admin vào Cài đặt để thêm.`}
+              />
+            )}
+            <div
+              style={{
+                textAlign: 'left',
+                borderTop: r.payment?.qrUrl ? '1px solid var(--border-rule)' : undefined,
+                paddingTop: r.payment?.qrUrl ? 10 : 0,
+                fontSize: 13.5,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              {r.payment?.bankName && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Ngân hàng</span>
+                  <b>{r.payment.bankName}</b>
+                </div>
+              )}
+              {r.payment?.accountNo && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Số tài khoản</span>
+                  <Space size={4}>
+                    <b className="num font-display">{r.payment.accountNo}</b>
+                    <Button
+                      size="small"
+                      type="text"
+                      icon={<CopyOutlined />}
+                      onClick={() => copy(r.payment!.accountNo)}
+                      aria-label="Sao chép số tài khoản"
+                    />
+                  </Space>
+                </div>
+              )}
+              {r.payment?.accountName && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Chủ tài khoản</span>
+                  <b>{r.payment.accountName}</b>
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <span style={{ color: 'var(--text-muted)' }}>Nội dung CK</span>
+                <Space size={4}>
+                  <b className="num font-display" style={{ color: 'var(--brand-dark)' }}>
+                    {transferContent}
+                  </b>
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<CopyOutlined />}
+                    onClick={() => copy(transferContent)}
+                    aria-label="Sao chép nội dung chuyển khoản"
+                  />
+                </Space>
+              </div>
+            </div>
+          </div>
+
           {r.payment && !r.payment.qrHasAmount && r.payment.qrUrl && (
             <Alert
               type="info"
               showIcon
+              style={{ marginBottom: 12 }}
               message={
                 <>
-                  Nhắc khách nhập đúng <b>{money(amountOf(r))}</b> và nội dung <b>{r.code}</b>
+                  Nhắc khách nhập đúng <b className="num">{money(amountOf(r))}</b> và nội dung <b className="num">{transferContent}</b>
                 </>
               }
             />
           )}
 
-          {/* Checklist */}
-          <Step done title="1. Đã ghi vào hệ thống">
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Tạo lúc {time(r.createdAt)} bởi {r.createdBy.fullName}
-            </Typography.Text>
-          </Step>
-          <Step
-            done={hasBill}
-            title={
-              <>
-                2. Ảnh bill chuyển khoản {!needBill && <Typography.Text type="secondary">(không bắt buộc)</Typography.Text>}
-              </>
-            }
-          >
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              style={{ display: "none" }}
-              onChange={(e) => onPickBill(e.target.files?.[0])}
-            />
-            <Space style={{ marginTop: 6 }} align="center">
-              {r.bill && <BillImage billId={r.bill.id} size={56} />}
-              <Button icon={<CameraOutlined />} loading={uploading} onClick={() => fileInput.current?.click()} type={hasBill ? 'default' : 'primary'} ghost={!hasBill}>
-                {hasBill ? 'Chụp lại' : 'Chụp bill'}
-              </Button>
-              {r.bill && (
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {time(r.bill.createdAt)} · {r.bill.uploadedBy.fullName}
-                </Typography.Text>
-              )}
-            </Space>
-          </Step>
-          <Step done={fundChecked} title="3. Thấy tiền vào quỹ">
-            <Space direction="vertical" size={6} style={{ marginTop: 6 }}>
-              {r.payment?.fundLink && (
-                <Button size="small" icon={<ExportOutlined />} href={r.payment.fundLink} target="_blank" rel="noopener noreferrer">
-                  Mở {r.payment.fundName}
-                </Button>
-              )}
-              <Checkbox checked={fundChecked} onChange={(e) => setFundChecked(e.target.checked)}>
-                Đã thấy biến động số dư <b>{money(amountOf(r))}</b>
-              </Checkbox>
-            </Space>
-          </Step>
+          {/* 3 bước đối soát */}
+          <div className="receipt-steps" style={{ marginBottom: 14 }}>
+            <div className="receipt-step done">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <b className="font-display">1. Đã ghi nhận</b>
+                <Tag color="green" style={{ marginInlineEnd: 0 }}>
+                  Xong
+                </Tag>
+              </div>
+              <div className="num" style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                Tạo lúc {time(r.createdAt)} bởi {r.createdBy.fullName}
+              </div>
+            </div>
 
-          <Button type="primary" size="large" block loading={busy} disabled={!ready} icon={ready ? undefined : <LockOutlined />} onClick={confirm}>
-            {ready ? (r.kind === 'order' ? 'Xác nhận & giao hàng' : 'Xác nhận đã nhận tiền') : `Còn thiếu: ${missing}`}
+            <div className={`receipt-step${hasBill ? ' done' : ''}`}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <b className="font-display">
+                  2. Tải ảnh bill{' '}
+                  {!needBill && (
+                    <Typography.Text type="secondary" style={{ fontWeight: 400, fontSize: 12 }}>
+                      (không bắt buộc)
+                    </Typography.Text>
+                  )}
+                </b>
+                <Tag color={hasBill ? 'green' : 'gold'} style={{ marginInlineEnd: 0 }}>
+                  {hasBill ? 'Đã có bill' : needBill ? 'Cần tải' : 'Tuỳ chọn'}
+                </Tag>
+              </div>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                style={{ display: 'none' }}
+                onChange={(e) => onPickBill(e.target.files?.[0])}
+              />
+              <Space style={{ marginTop: 8 }} align="center" wrap>
+                {r.bill && <BillImage billId={r.bill.id} size={56} />}
+                <Button
+                  icon={<CameraOutlined />}
+                  loading={uploading}
+                  onClick={() => fileInput.current?.click()}
+                  type={hasBill ? 'default' : 'primary'}
+                >
+                  {hasBill ? 'Chụp lại' : 'Chụp / chọn bill'}
+                </Button>
+                {r.bill && (
+                  <span className="num" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+                    {time(r.bill.createdAt)} · {r.bill.uploadedBy.fullName}
+                  </span>
+                )}
+              </Space>
+            </div>
+
+            <div className={`receipt-step${fundChecked ? ' done' : ''}`}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <b className="font-display">3. Kiểm tra biến động số dư</b>
+                <Tag color={fundChecked ? 'green' : 'cyan'} style={{ marginInlineEnd: 0 }}>
+                  {fundChecked ? 'Đã khớp' : 'Chờ đối soát'}
+                </Tag>
+              </div>
+              <Space direction="vertical" size={8} style={{ marginTop: 8, width: '100%' }}>
+                {r.payment?.fundLink && (
+                  <Button size="small" icon={<ExportOutlined />} href={r.payment.fundLink} target="_blank" rel="noopener noreferrer">
+                    Mở {r.payment.fundName}
+                  </Button>
+                )}
+                <Checkbox checked={fundChecked} onChange={(e) => setFundChecked(e.target.checked)}>
+                  Đã thấy tiền vào quỹ <b className="num font-display">{money(amountOf(r))}</b>
+                </Checkbox>
+              </Space>
+            </div>
+          </div>
+
+          <Button type="primary" className={ready ? 'cta-accent' : undefined} size="large" block loading={busy} disabled={!ready} onClick={confirm}>
+            {ready ? 'Xác nhận đã thu' : `Còn thiếu: ${missing}`}
           </Button>
           <Popconfirm
             title={r.kind === 'order' ? 'Huỷ đơn này? Hàng sẽ hoàn về kho.' : 'Huỷ khoản quyên góp này?'}
@@ -262,11 +335,11 @@ export default function PaymentModal({ target, onClose }: { target: PaymentTarge
             okButtonProps={{ danger: true }}
             onConfirm={cancel}
           >
-            <Button danger type="text" block disabled={busy}>
+            <Button danger type="text" block disabled={busy} style={{ marginTop: 6 }}>
               Khách không chuyển – huỷ
             </Button>
           </Popconfirm>
-        </Space>
+        </div>
       )}
     </Modal>
   );

@@ -1,4 +1,4 @@
-import { EditOutlined, KeyOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Col, Form, Input, Modal, Row, Select, Space, Switch, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
@@ -48,7 +48,10 @@ export function parseBulk(text: string, defaultPassword: string) {
     .map((l) => l.trim())
     .filter(Boolean)
     .forEach((line, i) => {
-      const cols = line.split(/\t|,/).map((c) => c.trim()).filter((c, idx, arr) => c || idx < arr.length - 1);
+      const cols = line
+        .split(/\t|,/)
+        .map((c) => c.trim())
+        .filter((c, idx, arr) => c || idx < arr.length - 1);
       if (/^(username|tên đăng nhập|họ tên|họ và tên|stt)$/i.test(cols[0] ?? '') || /họ (và )?tên/i.test(cols[1] ?? '')) return;
       let username: string | undefined;
       let fullName: string | undefined;
@@ -180,23 +183,40 @@ export default function UsersPage() {
 
   return (
     <>
-      <Row justify="space-between" align="middle" style={{ marginBottom: 16 }} gutter={[8, 8]}>
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Nhân sự
-        </Typography.Title>
+      <div className="page-header">
+        <h1 className="page-title">Nhân sự</h1>
         <Space wrap>
-          <Button icon={<UploadOutlined />} onClick={() => setBulkOpen(true)}>
-            Thêm hàng loạt
-          </Button>
+          <Button onClick={() => setBulkOpen(true)}>Thêm hàng loạt</Button>
           <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm('new')}>
-            Thêm
+            Thêm nhân sự
           </Button>
         </Space>
-      </Row>
+      </div>
       <Card>
         <Space wrap style={{ marginBottom: 12 }}>
-          <Input.Search placeholder="Tên, username, SĐT" allowClear onSearch={(v) => { setSearch(v.trim()); setPage(1); }} style={{ width: 260 }} />
-          <Select allowClear placeholder="Vai trò" style={{ width: 140 }} value={role} onChange={(v) => { setRole(v); setPage(1); }} options={[{ value: 'ADMIN', label: 'Admin' }, { value: 'MEMBER', label: 'Member' }]} />
+          <Input.Search
+            placeholder="Tên, username, SĐT"
+            allowClear
+            onSearch={(v) => {
+              setSearch(v.trim());
+              setPage(1);
+            }}
+            style={{ width: 260 }}
+          />
+          <Select
+            allowClear
+            placeholder="Vai trò"
+            style={{ width: 140 }}
+            value={role}
+            onChange={(v) => {
+              setRole(v);
+              setPage(1);
+            }}
+            options={[
+              { value: 'ADMIN', label: 'Admin' },
+              { value: 'MEMBER', label: 'Member' },
+            ]}
+          />
         </Space>
         <Table<User>
           rowKey="id"
@@ -204,29 +224,64 @@ export default function UsersPage() {
           loading={isFetching}
           dataSource={data?.items}
           scroll={{ x: 'max-content' }}
-          pagination={{ current: page, pageSize: 20, total: data?.total, onChange: setPage, showTotal: (t) => `${t} người` }}
+          pagination={{
+            current: page,
+            pageSize: 20,
+            total: data?.total,
+            onChange: setPage,
+            showTotal: (t) => <span className="num">{t} người</span>,
+          }}
           columns={[
-            { title: 'Họ tên', dataIndex: 'fullName' },
-            { title: 'Username', dataIndex: 'username', render: (v) => <Typography.Text code>{v}</Typography.Text> },
+            { title: 'Họ tên', dataIndex: 'fullName', render: (v: string) => <b>{v}</b> },
+            { title: 'Username', dataIndex: 'username', render: (v: string) => <Typography.Text code>{v}</Typography.Text> },
             { title: 'Ban', dataIndex: 'department', render: (v: string | null) => v ?? '—' },
-            { title: 'Thế hệ', dataIndex: 'cohort', render: (v: string | null) => v ?? '—' },
+            {
+              title: 'Thế hệ',
+              dataIndex: 'cohort',
+              render: (v: string | null) => (v ? <span className="num">{v}</span> : '—'),
+            },
             { title: 'Email', dataIndex: 'email', render: (v: string | null) => v ?? '—' },
             {
               title: 'Khu vực trực',
               dataIndex: 'zone',
-              render: (v: string | null) => (v ? <Tag color={ZONE_TAG[v].color}>{ZONE_TAG[v].label}</Tag> : <Typography.Text type="secondary">Mọi nơi</Typography.Text>),
+              render: (v: string | null) =>
+                v && ZONE_TAG[v] ? (
+                  <Tag color={ZONE_TAG[v].color}>{ZONE_TAG[v].label}</Tag>
+                ) : (
+                  <span style={{ color: 'var(--text-muted)' }}>Mọi nơi</span>
+                ),
             },
-            { title: 'SĐT', dataIndex: 'phone' },
-            { title: 'Vai trò', dataIndex: 'role', render: (v: Role) => (v === 'ADMIN' ? <Tag color="red">Admin</Tag> : <Tag>Member</Tag>) },
-            { title: 'Trạng thái', dataIndex: 'isActive', render: (v) => (v ? <Tag color="green">Hoạt động</Tag> : <Tag>Đã khoá</Tag>) },
-            { title: 'Tạo lúc', dataIndex: 'createdAt', render: dateTime },
+            {
+              title: 'SĐT',
+              dataIndex: 'phone',
+              render: (v: string | null) => <span className="num">{v ?? '—'}</span>,
+            },
+            {
+              title: 'Vai trò',
+              dataIndex: 'role',
+              render: (v: Role) => (v === 'ADMIN' ? <Tag color="blue">Admin</Tag> : <Tag>Member</Tag>),
+            },
+            {
+              title: 'Trạng thái',
+              dataIndex: 'isActive',
+              render: (v: boolean) => (v ? <Tag color="green">Hoạt động</Tag> : <Tag>Đã khoá</Tag>),
+            },
+            {
+              title: 'Tạo lúc',
+              dataIndex: 'createdAt',
+              render: (v: string) => <span className="num">{dateTime(v)}</span>,
+            },
             {
               title: '',
               key: 'a',
               render: (_, u) => (
-                <Space>
-                  <Button size="small" icon={<EditOutlined />} onClick={() => openForm(u)} />
-                  <Button size="small" icon={<KeyOutlined />} onClick={() => setResetting(u)} />
+                <Space size={6}>
+                  <Button size="small" onClick={() => openForm(u)}>
+                    Sửa
+                  </Button>
+                  <Button size="small" onClick={() => setResetting(u)}>
+                    Mật khẩu
+                  </Button>
                 </Space>
               ),
             },
@@ -234,9 +289,21 @@ export default function UsersPage() {
         />
       </Card>
 
-      <Modal title={editing === 'new' ? 'Thêm nhân sự' : 'Sửa nhân sự'} open={!!editing} onCancel={() => setEditing(null)} onOk={save} okText="Lưu" confirmLoading={busy} forceRender>
+      <Modal
+        title={editing === 'new' ? 'Thêm nhân sự' : 'Sửa nhân sự'}
+        open={!!editing}
+        onCancel={() => setEditing(null)}
+        onOk={save}
+        okText="Lưu"
+        confirmLoading={busy}
+        forceRender
+      >
         <Form form={form} layout="vertical">
-          <Form.Item name="username" label="Tên đăng nhập" rules={[{ required: true, pattern: /^[a-zA-Z0-9._-]{3,50}$/, message: '3-50 ký tự: chữ, số, . _ -' }]}>
+          <Form.Item
+            name="username"
+            label="Tên đăng nhập"
+            rules={[{ required: true, pattern: /^[a-zA-Z0-9._-]{3,50}$/, message: '3-50 ký tự: chữ, số, . _ -' }]}
+          >
             <Input disabled={editing !== 'new'} autoCapitalize="none" />
           </Form.Item>
           <Form.Item name="fullName" label="Họ tên" rules={[{ required: true, min: 2 }]}>
@@ -268,7 +335,7 @@ export default function UsersPage() {
             <Input placeholder="ten@gmail.com" maxLength={120} />
           </Form.Item>
           <Form.Item name="phone" label="SĐT">
-            <Input maxLength={20} />
+            <Input className="num" maxLength={20} />
           </Form.Item>
           {editing === 'new' && (
             <Form.Item name="password" label="Mật khẩu" rules={[{ required: true, min: 6 }]}>
@@ -276,7 +343,13 @@ export default function UsersPage() {
             </Form.Item>
           )}
           <Form.Item name="role" label="Vai trò">
-            <Select disabled={editing !== 'new' && (editing as User)?.id === me?.id} options={[{ value: 'MEMBER', label: 'Member' }, { value: 'ADMIN', label: 'Admin' }]} />
+            <Select
+              disabled={editing !== 'new' && (editing as User)?.id === me?.id}
+              options={[
+                { value: 'MEMBER', label: 'Member' },
+                { value: 'ADMIN', label: 'Admin' },
+              ]}
+            />
           </Form.Item>
           {editing !== 'new' && (
             <Form.Item name="isActive" label="Hoạt động" valuePropName="checked">
@@ -286,7 +359,15 @@ export default function UsersPage() {
         </Form>
       </Modal>
 
-      <Modal title={`Đặt lại mật khẩu: ${resetting?.fullName ?? ''}`} open={!!resetting} onCancel={() => setResetting(null)} onOk={resetPwd} okText="Đặt lại" confirmLoading={busy} destroyOnHidden>
+      <Modal
+        title={`Đặt lại mật khẩu: ${resetting?.fullName ?? ''}`}
+        open={!!resetting}
+        onCancel={() => setResetting(null)}
+        onOk={resetPwd}
+        okText="Đặt lại"
+        confirmLoading={busy}
+        destroyOnHidden
+      >
         <Form form={pwdForm} layout="vertical" preserve={false}>
           <Form.Item name="password" label="Mật khẩu mới" rules={[{ required: true, min: 6 }]}>
             <Input.Password autoComplete="new-password" />
@@ -294,7 +375,16 @@ export default function UsersPage() {
         </Form>
       </Modal>
 
-      <Modal title="Thêm nhân sự hàng loạt" open={bulkOpen} onCancel={() => setBulkOpen(false)} onOk={submitBulk} okText={`Tạo ${bulk.users.length} tài khoản`} okButtonProps={{ disabled: !!bulk.errors.length || !bulk.users.length }} confirmLoading={busy} width={640}>
+      <Modal
+        title="Thêm nhân sự hàng loạt"
+        open={bulkOpen}
+        onCancel={() => setBulkOpen(false)}
+        onOk={submitBulk}
+        okText={`Tạo ${bulk.users.length} tài khoản`}
+        okButtonProps={{ disabled: !!bulk.errors.length || !bulk.users.length }}
+        confirmLoading={busy}
+        width={640}
+      >
         <Typography.Paragraph type="secondary" style={{ marginBottom: 8 }}>
           Copy các cột <b>Họ tên · Thế hệ · Ban · Email · SĐT</b> từ Google Sheet rồi dán vào (thứ tự cột nào cũng được). Username tự tạo từ họ tên (
           <code>Nguyễn Văn A → nguyenvana</code>), hoặc thêm cột username ở đầu nếu muốn tự đặt. Thế hệ S15 trở đi tự xếp trực Hoà Lạc.
@@ -316,10 +406,14 @@ export default function UsersPage() {
             columns={[
               { title: 'Username', dataIndex: 'username', render: (v) => <Typography.Text code>{v}</Typography.Text> },
               { title: 'Họ tên', dataIndex: 'fullName' },
-              { title: 'Thế hệ', dataIndex: 'cohort', render: (v) => v ?? <Typography.Text type="warning">trống</Typography.Text> },
+              {
+                title: 'Thế hệ',
+                dataIndex: 'cohort',
+                render: (v) => (v ? <span className="num">{v}</span> : <span style={{ color: 'var(--warn)' }}>trống</span>),
+              },
               { title: 'Ban', dataIndex: 'department', render: (v) => v ?? '—' },
               { title: 'Email', dataIndex: 'email', render: (v) => v ?? '—' },
-              { title: 'SĐT', dataIndex: 'phone', render: (v) => v ?? '—' },
+              { title: 'SĐT', dataIndex: 'phone', render: (v) => (v ? <span className="num">{v}</span> : '—') },
             ]}
           />
         )}

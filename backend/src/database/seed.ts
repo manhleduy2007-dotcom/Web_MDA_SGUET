@@ -16,11 +16,56 @@ const WAREHOUSES: Partial<Warehouse>[] = [
 ];
 
 const SAMPLE_PRODUCTS: Partial<Product>[] = [
-  { sku: 'TEA-PLUS', name: 'Trà Ô Long Tea+', unit: 'chai', category: 'Đồ uống', price: 15000, costPrice: 9000, sortOrder: 1 },
-  { sku: 'BONG-NGO', name: 'Bỏng ngô', unit: 'túi', category: 'Đồ ăn', price: 20000, costPrice: 10000, sortOrder: 2 },
-  { sku: 'SU-KEM', name: 'Su kem', unit: 'hộp', category: 'Đồ ăn', price: 25000, costPrice: 15000, sortOrder: 3 },
-  { sku: 'KHAN-LEN', name: 'Khăn len', unit: 'cái', category: 'Phụ kiện', price: 50000, costPrice: 30000, sortOrder: 4 },
-  { sku: 'MOC-KHOA', name: 'Móc khoá', unit: 'cái', category: 'Phụ kiện', price: 15000, costPrice: 7000, sortOrder: 5 },
+  {
+    sku: 'TEA-PLUS',
+    name: 'Trà Ô Long Tea+',
+    unit: 'chai',
+    category: 'Đồ uống',
+    price: 15000,
+    costPrice: 9000,
+    sortOrder: 1,
+    imageUrl: 'https://product.hstatic.net/1000301274/product/_10100997__tra_oolong_tea___plus__450ml_chai_928f8b032b5147cbb82cfa2354eaf2d4_grande.png',
+  },
+  {
+    sku: 'BONG-NGO',
+    name: 'Bỏng ngô',
+    unit: 'túi',
+    category: 'Đồ ăn',
+    price: 20000,
+    costPrice: 10000,
+    sortOrder: 2,
+    imageUrl: 'https://images.unsplash.com/photo-1574894078563-01e879b89809?auto=format&fit=crop&w=400&q=80',
+  },
+  {
+    sku: 'SU-KEM',
+    name: 'Su kem',
+    unit: 'hộp',
+    category: 'Đồ ăn',
+    price: 25000,
+    costPrice: 15000,
+    sortOrder: 3,
+    imageUrl: 'https://images.unsplash.com/photo-1667804957728-fefedd4de4c4?auto=format&fit=crop&w=400&q=80',
+  },
+  {
+    sku: 'KHAN-LEN',
+    name: 'Khăn len',
+    unit: 'cái',
+    category: 'Phụ kiện',
+    price: 50000,
+    costPrice: 30000,
+    sortOrder: 4,
+    imageUrl: 'https://images.unsplash.com/photo-1737043818804-5b2654929779?auto=format&fit=crop&w=400&q=80',
+  },
+  {
+    sku: 'MOC-KHOA',
+    name: 'Móc khoá',
+    unit: 'cái',
+    category: 'Phụ kiện',
+    price: 15000,
+    costPrice: 7000,
+    sortOrder: 5,
+    imageUrl: 'https://images.unsplash.com/photo-1696245460888-4c0dfba77954?auto=format&fit=crop&w=400&q=80',
+  },
 ];
 
 async function main() {

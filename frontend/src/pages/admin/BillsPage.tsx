@@ -1,13 +1,4 @@
-import {
-  CalendarOutlined,
-  DownloadOutlined,
-  DownOutlined,
-  FileImageOutlined,
-  RightOutlined,
-  StarFilled,
-  TeamOutlined,
-  WarningFilled,
-} from '@ant-design/icons';
+import { DownOutlined, RightOutlined, StarFilled } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, App, Button, Card, DatePicker, Empty, Row, Segmented, Space, Spin, Table, Tag, Typography } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -21,7 +12,7 @@ import { useOverview } from '../../hooks/queries';
 import { downloadFile } from '../../utils/files';
 import { money, time } from '../../utils/format';
 
-const BRAND = 'var(--brand)';
+const BRAND_TEXT = 'var(--brand-dark)';
 const STATUS: Record<string, { label: string; color: string }> = {
   PAID: { label: 'Đã thanh toán', color: 'green' },
   CONFIRMED: { label: 'Đã nhận', color: 'green' },
@@ -37,26 +28,40 @@ const dayTitle = (d: string) => {
 
 function BillCard({ b, showLocation }: { b: BillRow; showLocation: boolean }) {
   return (
-    <div style={{ display: 'flex', gap: 12, border: '1px solid #f0e6e6', borderRadius: 12, padding: 10, background: '#fff', height: '100%' }}>
+    <div
+      style={{
+        display: 'flex',
+        gap: 12,
+        border: '1px solid var(--border-subtle)',
+        borderRadius: 'var(--radius-lg)',
+        padding: 12,
+        background: 'var(--surface)',
+        height: '100%',
+      }}
+    >
       <BillImage billId={b.billId} size={84} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600 }}>
+        <div style={{ fontWeight: 700, color: 'var(--text)' }}>
           {b.sellerName}
-          <Typography.Text type="secondary" style={{ fontWeight: 400 }}>
+          <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>
             {' '}
             · {b.kind === 'ORDER' ? 'bán cho' : 'nhận từ'} {b.customerName}
-          </Typography.Text>
+          </span>
         </div>
-        <div style={{ fontSize: 13, color: '#444' }}>{b.itemsSummary}</div>
-        <div style={{ fontWeight: 700, color: BRAND }}>{money(b.amount)}</div>
+        <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>{b.itemsSummary}</div>
+        <div className="num font-display" style={{ fontWeight: 700, fontSize: 15.5, color: BRAND_TEXT, margin: '4px 0' }}>
+          {money(b.amount)}
+        </div>
         <Space size={4} wrap style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-          <span>Bill lúc {time(b.billAt)}</span>
-          <Typography.Text code style={{ fontSize: 11 }}>
+          <span className="num">Bill lúc {time(b.billAt)}</span>
+          <Typography.Text code className="num" style={{ fontSize: 11 }}>
             {b.code}
           </Typography.Text>
           {b.kind === 'DONATION' && <Tag color="purple">Quyên góp</Tag>}
           {showLocation && b.warehouseName && <Tag>{b.warehouseName}</Tag>}
-          {b.status !== 'PAID' && b.status !== 'CONFIRMED' && <Tag color={STATUS[b.status]?.color}>{STATUS[b.status]?.label}</Tag>}
+          {b.status !== 'PAID' && b.status !== 'CONFIRMED' && (
+            <Tag color={STATUS[b.status]?.color}>{STATUS[b.status]?.label}</Tag>
+          )}
         </Space>
       </div>
     </div>
@@ -67,74 +72,95 @@ function ShiftSection({ g, showLocation, defaultOpen }: { g: BillShiftGroup; sho
   const [open, setOpen] = useState(defaultOpen);
   const st = g.stats;
   return (
-    <div style={{ border: '1px solid #f0f0f0', borderRadius: 12, overflow: 'hidden', background: '#fcfbfb' }}>
-      <div
-        role="button"
-        tabIndex={0}
+    <div
+      style={{
+        border: '1px solid var(--border-subtle)',
+        borderRadius: 'var(--radius-lg)',
+        overflow: 'hidden',
+        background: 'var(--surface-tint)',
+      }}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setOpen((o) => !o)}
-        style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', padding: '12px 14px', cursor: 'pointer', background: '#fff' }}
+        style={{
+          width: '100%',
+          textAlign: 'left',
+          font: 'inherit',
+          color: 'var(--text)',
+          border: 0,
+          borderBottom: open ? '1px solid var(--border-rule)' : '0',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 12,
+          alignItems: 'center',
+          padding: '12px 14px',
+          cursor: 'pointer',
+          background: 'var(--surface)',
+        }}
       >
-        {open ? <DownOutlined style={{ color: 'var(--text-muted)' }} /> : <RightOutlined style={{ color: 'var(--text-muted)' }} />}
-        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
-          <div style={{ fontWeight: 700 }}>
+        {open ? (
+          <DownOutlined style={{ color: 'var(--text-muted)', fontSize: 12 }} />
+        ) : (
+          <RightOutlined style={{ color: 'var(--text-muted)', fontSize: 12 }} />
+        )}
+        <span style={{ flex: '1 1 240px', minWidth: 0, display: 'block' }}>
+          <span style={{ display: 'block', fontWeight: 700 }}>
             {g.label}
             {showLocation && g.warehouseName && <Tag style={{ marginLeft: 8 }}>{g.warehouseName}</Tag>}
             {g.status === 'OPEN' && <Tag color="green">Đang trực</Tag>}
-          </div>
-          <div style={{ fontSize: 13, color: '#666' }}>
+          </span>
+          <span style={{ display: 'block', fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
             {g.leadName && (
               <>
-                <StarFilled style={{ color: '#faad14' }} /> {g.leadName}
+                <StarFilled style={{ color: 'var(--warn)', fontSize: 12 }} /> {g.leadName}
               </>
             )}
-            {g.members.length > 1 && (
-              <>
-                {' '}
-                · <TeamOutlined /> {g.members.filter((m) => m !== g.leadName).join(', ')}
-              </>
-            )}
-            {g.shiftId && (
-              <>
-                {' '}
-                ·{' '}
-                <Link to={`/shifts/${g.shiftId}`} onClick={(e) => e.stopPropagation()}>
-                  Chi tiết ca
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
+            {g.members.length > 1 && <> · {g.members.filter((m) => m !== g.leadName).join(', ')}</>}
+          </span>
+        </span>
         <Space size={6} wrap>
-          <Tag icon={<FileImageOutlined />} color="blue">
+          <Tag color="blue" className="num">
             {st.bills} bill · {money(st.billAmount)}
           </Tag>
           {g.shiftId && (
-            <Tag>
+            <Tag className="num">
               {st.transferOrders} đơn CK · {money(st.transferAmount)}
             </Tag>
           )}
           {st.missingBills > 0 ? (
-            <Tag icon={<WarningFilled />} color="orange">
+            <Tag color="orange" className="num">
               {st.missingBills} đơn thiếu bill
             </Tag>
           ) : (
-            g.shiftId && st.transferOrders > 0 && <Tag color="green">Đủ bill ✓</Tag>
+            g.shiftId && st.transferOrders > 0 && <Tag color="green">Đủ bill</Tag>
           )}
         </Space>
-      </div>
+      </button>
       {open && (
         <div style={{ padding: 12 }}>
+          {g.shiftId && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+              <Link to={`/shifts/${g.shiftId}`} style={{ fontSize: 13, fontWeight: 700 }}>
+                Chi tiết ca →
+              </Link>
+            </div>
+          )}
           {g.bills.length ? (
-            <Row gutter={[10, 10]}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+                gap: 10,
+              }}
+            >
               {g.bills.map((b) => (
-                <div key={b.billId} style={{ width: '100%', maxWidth: 420, padding: 5, flex: '1 1 320px' }}>
-                  <BillCard b={b} showLocation={showLocation && !g.warehouseName} />
-                </div>
+                <BillCard key={b.billId} b={b} showLocation={showLocation && !g.warehouseName} />
               ))}
-            </Row>
+            </div>
           ) : (
-            <Typography.Text type="secondary">Ca này chưa có bill nào</Typography.Text>
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Ca này chưa có bill nào</div>
           )}
         </div>
       )}
@@ -188,12 +214,14 @@ export default function BillsPage() {
 
   return (
     <>
-      <Typography.Title level={4} style={{ margin: 0 }}>
-        Bill chuyển khoản
-      </Typography.Title>
-      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-        Chọn điểm bán → xem theo từng ngày → từng ca trực → từng bill. Số trên block là của hôm nay.
-      </Typography.Text>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Bill chuyển khoản</h1>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+            Chọn điểm bán → xem theo từng ngày → từng ca trực → từng bill. Số trên block là của hôm nay.
+          </div>
+        </div>
+      </div>
 
       <LocationBlocks
         selected={location}
@@ -250,11 +278,11 @@ export default function BillsPage() {
             />
           </Space>
           <Space wrap>
-            <Typography.Text>
-              <b>{totals.bills}</b> bill · <b style={{ color: BRAND }}>{money(totals.amount)}</b>
-              {missing > 0 && <Typography.Text type="warning"> · {missing} đơn CK thiếu bill</Typography.Text>}
-            </Typography.Text>
-            <Button icon={<DownloadOutlined />} loading={exporting} onClick={exportExcel}>
+            <span className="num">
+              <b>{totals.bills}</b> bill · <b className="font-display" style={{ color: BRAND_TEXT }}>{money(totals.amount)}</b>
+              {missing > 0 && <span style={{ color: 'var(--warn)', fontWeight: 600 }}> · {missing} đơn CK thiếu bill</span>}
+            </span>
+            <Button loading={exporting} onClick={exportExcel}>
               Xuất Excel
             </Button>
           </Space>
@@ -275,18 +303,37 @@ export default function BillsPage() {
               return (
                 <Card
                   key={d.date}
-                  styles={{ body: { padding: open ? 16 : 0 }, header: { cursor: 'pointer' } }}
+                  styles={{ body: { padding: open ? 16 : 0 } }}
                   title={
-                    <div onClick={() => setOpenDays((s) => ({ ...s, [d.date]: !open }))} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      {open ? <DownOutlined /> : <RightOutlined />}
-                      <CalendarOutlined style={{ color: BRAND }} />
-                      {dayTitle(d.date)}
-                    </div>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenDays((s) => ({ ...s, [d.date]: !open }))}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        background: 'none',
+                        border: 0,
+                        padding: 0,
+                        font: 'inherit',
+                        fontWeight: 700,
+                        color: 'var(--text)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {open ? (
+                        <DownOutlined style={{ fontSize: 12, color: 'var(--text-muted)' }} />
+                      ) : (
+                        <RightOutlined style={{ fontSize: 12, color: 'var(--text-muted)' }} />
+                      )}
+                      <span>{dayTitle(d.date)}</span>
+                    </button>
                   }
                   extra={
-                    <Typography.Text type="secondary">
-                      {d.shifts.filter((s) => s.shiftId).length} ca · {d.bills} bill · <b style={{ color: BRAND }}>{money(d.amount)}</b>
-                    </Typography.Text>
+                    <span className="num" style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                      {d.shifts.filter((s) => s.shiftId).length} ca · {d.bills} bill · <b className="font-display" style={{ color: BRAND_TEXT }}>{money(d.amount)}</b>
+                    </span>
                   }
                 >
                   {open && (
@@ -309,16 +356,22 @@ export default function BillsPage() {
               scroll={{ x: 1100 }}
               pagination={{ pageSize: 50, hideOnSinglePage: true }}
               columns={[
-                { title: 'Ngày', dataIndex: 'day', render: (v) => dayjs(v).format('DD/MM'), width: 70 },
+                { title: 'Ngày', dataIndex: 'day', render: (v) => <span className="num">{dayjs(v).format('DD/MM')}</span>, width: 70 },
                 { title: 'Ca', dataIndex: 'shiftLabel', width: 170 },
                 ...(location === 'ALL' ? [{ title: 'Điểm', dataIndex: 'warehouseName', width: 150 }] : []),
                 { title: 'Ảnh', dataIndex: 'billId', render: (id: number) => <BillImage billId={id} size={40} />, width: 60 },
-                { title: 'Giờ bill', dataIndex: 'billAt', render: time, width: 70 },
+                { title: 'Giờ bill', dataIndex: 'billAt', render: (v: string) => <span className="num">{time(v)}</span>, width: 75 },
                 { title: 'Người bán', dataIndex: 'sellerName', width: 150 },
                 { title: 'Khách', dataIndex: 'customerName', width: 140 },
                 { title: 'Nội dung', dataIndex: 'itemsSummary' },
-                { title: 'Số tiền', dataIndex: 'amount', align: 'right' as const, render: (v: number) => <b>{money(v)}</b>, width: 110 },
-                { title: 'Mã', dataIndex: 'code', render: (v: string) => <Typography.Text code>{v}</Typography.Text>, width: 110 },
+                {
+                  title: 'Số tiền',
+                  dataIndex: 'amount',
+                  align: 'right' as const,
+                  render: (v: number) => <b className="num">{money(v)}</b>,
+                  width: 115,
+                },
+                { title: 'Mã', dataIndex: 'code', render: (v: string) => <Typography.Text code className="num">{v}</Typography.Text>, width: 110 },
               ]}
             />
           </Card>

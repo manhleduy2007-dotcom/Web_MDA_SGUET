@@ -1,21 +1,20 @@
-import { CheckOutlined, CloseOutlined, StarFilled, SwapOutlined, TeamOutlined, UserSwitchOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Empty, Input, Modal, Radio, Select, Space, Spin, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { errorMessage, get, post } from '../api/client';
 import type { MyShift, SwapCandidate, SwapRow } from '../api/types';
+import OpenShiftModal, { type OpenShiftTarget } from '../components/OpenShiftModal';
 import { useAuth } from '../hooks/auth';
-import { useMyShifts, useRounds, useSwaps } from '../hooks/queries';
+import { useCurrentShifts, useMyShifts, useRounds, useSwaps } from '../hooks/queries';
+import { vnNowHm, vnToday } from '../utils/format';
 
-const BRAND = 'var(--brand)';
-
-const dayLabel = (date: string) => {
+const dayLabel = (date: string, today: string) => {
   const d = dayjs(date);
   const base = d.format('dddd DD/MM').replace(/^./, (c) => c.toUpperCase());
-  if (d.isSame(dayjs(), 'day')) return `Hôm nay · ${base}`;
-  if (d.isSame(dayjs().add(1, 'day'), 'day')) return `Ngày mai · ${base}`;
+  if (date === today) return `Hôm nay · ${base}`;
+  if (d.isSame(dayjs(today).add(1, 'day'), 'day')) return `Ngày mai · ${base}`;
   return base;
 };
 const shortDay = (date: string) => dayjs(date).format('DD/MM');
@@ -95,7 +94,11 @@ function SwapModal({ shift, onClose }: { shift: MyShift | null; onClose: () => v
                     {c.fullName}
                     {c.cohort && <Typography.Text type="secondary">{c.cohort}</Typography.Text>}
                     {c.free && <Tag color="green">đã tick rảnh</Tag>}
-                    {c.shifts > 0 && <Typography.Text type="secondary">· {c.shifts} ca</Typography.Text>}
+                    {c.shifts > 0 && (
+                      <Typography.Text type="secondary" className="num">
+                        · {c.shifts} ca
+                      </Typography.Text>
+                    )}
                   </Space>
                 ),
               }))}
@@ -120,7 +123,7 @@ function SwapModal({ shift, onClose }: { shift: MyShift | null; onClose: () => v
 
 // ---------------- Thẻ yêu cầu đổi ca ----------------
 
-function SwapCard({ r, kind }: { r: SwapRow; kind: 'incoming' | 'open' }) {
+function SwapCard({ r, kind, today }: { r: SwapRow; kind: 'incoming' | 'open'; today: string }) {
   const { message, modal } = App.useApp();
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
@@ -138,29 +141,36 @@ function SwapCard({ r, kind }: { r: SwapRow; kind: 'incoming' | 'open' }) {
     }
   };
   return (
-    <div className="m-card" style={{ borderColor: kind === 'incoming' ? '#ffd591' : undefined, background: kind === 'incoming' ? '#fffbf2' : undefined }}>
+    <div
+      className="m-card"
+      style={{
+        borderLeft: kind === 'incoming' ? '5px solid var(--warn)' : undefined,
+        background: kind === 'incoming' ? 'var(--warn-bg)' : undefined,
+      }}
+    >
       <div className="m-card-head">
         <div>
           <b>{r.fromName}</b> {kind === 'incoming' ? 'nhờ bạn nhận ca' : 'cần người nhận ca'}
-          <div style={{ marginTop: 4 }}>
-            <Tag color="blue">
+          <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            <Tag color="blue" className="num" style={{ marginInlineEnd: 0 }}>
               {r.label} · {r.startTime}–{r.endTime}
             </Tag>
-            <Tag>{dayLabel(r.date)}</Tag>
+            <Tag className="num" style={{ marginInlineEnd: 0 }}>
+              {dayLabel(r.date, today)}
+            </Tag>
             {r.isLead && (
-              <Tag color="gold" icon={<StarFilled />}>
+              <Tag color="gold" style={{ marginInlineEnd: 0 }}>
                 Trưởng ca
               </Tag>
             )}
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{r.warehouseName}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>{r.warehouseName}</div>
           {r.note && <div style={{ fontSize: 13, marginTop: 4 }}>“{r.note}”</div>}
         </div>
       </div>
       <div className="m-card-actions">
         <Button
           type="primary"
-          icon={<CheckOutlined />}
           loading={busy === 'accept'}
           onClick={() =>
             modal.confirm({
@@ -175,7 +185,7 @@ function SwapCard({ r, kind }: { r: SwapRow; kind: 'incoming' | 'open' }) {
           Nhận ca
         </Button>
         {kind === 'incoming' && (
-          <Button icon={<CloseOutlined />} loading={busy === 'decline'} onClick={() => act('decline')}>
+          <Button loading={busy === 'decline'} onClick={() => act('decline')}>
             Không nhận được
           </Button>
         )}
@@ -197,13 +207,26 @@ export default function MyShiftsPage() {
   const { user } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const { data: shifts = [], isLoading } = useMyShifts();
+  const { data: currentShifts = [] } = useCurrentShifts();
   const { data: swaps } = useSwaps();
   const { data: rounds = [] } = useRounds();
   const [swapping, setSwapping] = useState<MyShift | null>(null);
+  const [openTarget, setOpenTarget] = useState<OpenShiftTarget | null>(null);
+  const [joiningId, setJoiningId] = useState<number | null>(null);
+
+  const today = vnToday();
+  const nowHm = vnNowHm();
+
+  const currentShiftById = useMemo(() => new Map(currentShifts.map((cs) => [cs.id, cs])), [currentShifts]);
+  const openShiftAtWarehouse = (warehouseId: number) => currentShifts.find((cs) => cs.warehouseId === warehouseId);
 
   const pendingRound = rounds.find((r) => !r.locked && !r.mySubmittedAt);
-  const upcoming = useMemo(() => shifts.filter((s) => dayjs(`${s.date} ${s.endTime}`).isAfter(dayjs())), [shifts]);
+  const upcoming = useMemo(
+    () => shifts.filter((s) => s.shift?.status === 'OPEN' || s.date > today || (s.date === today && s.endTime > nowHm)),
+    [shifts, today, nowHm],
+  );
   const byDate = useMemo(() => {
     const m = new Map<string, MyShift[]>();
     for (const s of upcoming) m.set(s.date, [...(m.get(s.date) ?? []), s]);
@@ -220,16 +243,32 @@ export default function MyShiftsPage() {
     }
   };
 
+  const joinShift = async (shiftId: number) => {
+    setJoiningId(shiftId);
+    try {
+      await post(`/shifts/${shiftId}/join`);
+      message.success(`Đã vào ca #${shiftId}`);
+      qc.invalidateQueries({ queryKey: ['shifts'] });
+      qc.invalidateQueries({ queryKey: ['overview'] });
+      qc.invalidateQueries({ queryKey: ['schedules'] });
+      navigate(`/shifts/${shiftId}`);
+    } catch (e) {
+      message.error(errorMessage(e));
+    } finally {
+      setJoiningId(null);
+    }
+  };
+
   const incoming = swaps?.incoming ?? [];
   const open = swaps?.open ?? [];
   const history = (swaps?.outgoing ?? []).filter((r) => r.status !== 'PENDING').slice(0, 8);
 
   return (
     <div style={{ maxWidth: 760, margin: '0 auto' }}>
-      <Typography.Title level={4} style={{ margin: 0 }}>
+      <h1 className="page-title" style={{ marginBottom: 4 }}>
         Ca của tôi
-      </Typography.Title>
-      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
+      </h1>
+      <Typography.Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 14 }}>
         Không đi được? Nhắn nhóm trực, rồi bấm “Đổi ca” – người kia bấm Nhận là xong, không cần admin duyệt.
       </Typography.Text>
 
@@ -250,21 +289,13 @@ export default function MyShiftsPage() {
       )}
 
       {(incoming.length > 0 || open.length > 0) && (
-        <Card
-          size="small"
-          style={{ marginBottom: 12 }}
-          title={
-            <Space>
-              <UserSwitchOutlined style={{ color: BRAND }} /> Đang cần người nhận ca
-            </Space>
-          }
-        >
+        <Card size="small" style={{ marginBottom: 12 }} title="Đang cần người nhận ca">
           <Space direction="vertical" size={10} style={{ width: '100%' }}>
             {incoming.map((r) => (
-              <SwapCard key={r.id} r={r} kind="incoming" />
+              <SwapCard key={r.id} r={r} kind="incoming" today={today} />
             ))}
             {open.map((r) => (
-              <SwapCard key={r.id} r={r} kind="open" />
+              <SwapCard key={r.id} r={r} kind="open" today={today} />
             ))}
           </Space>
         </Card>
@@ -279,28 +310,58 @@ export default function MyShiftsPage() {
           <Space direction="vertical" size={14} style={{ width: '100%' }}>
             {byDate.map(([date, list]) => (
               <div key={date}>
-                <div style={{ fontWeight: 700, marginBottom: 6, color: dayjs(date).isSame(dayjs(), 'day') ? BRAND : undefined }}>{dayLabel(date)}</div>
+                <div
+                  className="sec-label num"
+                  style={{
+                    marginBottom: 8,
+                    color: date === today ? 'var(--brand)' : 'var(--text-muted)',
+                  }}
+                >
+                  {dayLabel(date, today)}
+                </div>
                 <Space direction="vertical" size={8} style={{ width: '100%' }}>
                   {list.map((s) => {
                     const mates = [s.lead, ...s.members].filter((m) => m && m.id !== user?.id);
+                    const liveShift = s.shift?.status === 'OPEN' ? currentShiftById.get(s.shift.id) : undefined;
+                    const inLiveShift = liveShift
+                      ? liveShift.leadId === user?.id || liveShift.members.some((m) => m.userId === user?.id)
+                      : false;
+                    const canReceiveShift = s.date === today && s.kind === 'SHIFT' && !s.shift && !openShiftAtWarehouse(s.warehouseId);
+                    const canJoinOpenShift = s.shift?.status === 'OPEN' && !!liveShift && !inLiveShift;
+                    const hasShiftActions = canReceiveShift || canJoinOpenShift || !!s.shift;
+                    const showActions = hasShiftActions || !!s.pendingSwap || s.canSwap;
+
                     return (
-                      <div key={s.id} className="m-card" style={{ borderColor: s.isLead ? '#ffe58f' : undefined }}>
+                      <div
+                        key={s.id}
+                        className="m-card"
+                        style={{
+                          borderLeft:
+                            s.shift?.status === 'OPEN'
+                              ? '4px solid var(--ok)'
+                              : s.isLead
+                                ? '4px solid var(--brand)'
+                                : '4px solid var(--cyan)',
+                        }}
+                      >
                         <div className="m-card-head">
                           <div>
-                            <span style={{ fontWeight: 700, fontSize: 16 }}>{s.label}</span>{' '}
-                            <span style={{ color: '#666' }}>
+                            <span className="font-display" style={{ fontWeight: 700, fontSize: 16 }}>
+                              {s.label}
+                            </span>{' '}
+                            <span className="num" style={{ color: 'var(--text-muted)' }}>
                               {s.startTime}–{s.endTime}
                             </span>
-                            <div style={{ fontSize: 13, color: '#555' }}>{s.warehouseName}</div>
+                            <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>{s.warehouseName}</div>
                           </div>
                           <Space size={4} direction="vertical" align="end">
                             {s.isLead && (
-                              <Tag color="gold" icon={<StarFilled />} style={{ marginInlineEnd: 0 }}>
+                              <Tag color="gold" style={{ marginInlineEnd: 0 }}>
                                 Trưởng ca
                               </Tag>
                             )}
                             {s.kind === 'SUPPORT' && (
-                              <Tag color="green" style={{ marginInlineEnd: 0 }}>
+                              <Tag color="cyan" style={{ marginInlineEnd: 0 }}>
                                 Hỗ trợ
                               </Tag>
                             )}
@@ -309,28 +370,42 @@ export default function MyShiftsPage() {
                                 Đang trực
                               </Tag>
                             )}
+                            {s.shift?.status === 'CLOSED' && (
+                              <Tag style={{ marginInlineEnd: 0 }}>Đã kết ca</Tag>
+                            )}
                           </Space>
                         </div>
                         {mates.length > 0 && (
-                          <div style={{ fontSize: 13, color: '#666' }}>
-                            <TeamOutlined /> Cùng ca: {mates.map((m) => `${m!.fullName}${m!.id === s.lead?.id ? ' ★' : ''}`).join(', ')}
+                          <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                            Cùng ca: {mates.map((m) => `${m!.fullName}${m!.id === s.lead?.id ? ' (Trưởng ca)' : ''}`).join(', ')}
                           </div>
                         )}
-                        {s.pendingSwap ? (
-                          <div className="m-card-actions" style={{ alignItems: 'center' }}>
-                            <Tag color="gold" style={{ flex: 1, textAlign: 'center', padding: '5px 8px', margin: 0 }}>
-                              Đang nhờ {s.pendingSwap.toName ?? 'mọi người'} nhận
-                            </Tag>
-                            <Button onClick={() => cancelSwap(s.pendingSwap!.id)}>Huỷ yêu cầu</Button>
-                          </div>
-                        ) : (
-                          s.canSwap && (
-                            <div className="m-card-actions">
-                              <Button icon={<SwapOutlined />} onClick={() => setSwapping(s)}>
-                                Đổi ca
+                        {showActions && (
+                          <div className="m-card-actions" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                            {canJoinOpenShift && s.shift && (
+                              <Button type="primary" className="cta-accent" loading={joiningId === s.shift.id} onClick={() => joinShift(s.shift!.id)}>
+                                Vào ca
                               </Button>
-                            </div>
-                          )
+                            )}
+                            {canReceiveShift && (
+                              <Button type="primary" className="cta-accent" onClick={() => setOpenTarget({ schedule: s })}>
+                                Nhận ca
+                              </Button>
+                            )}
+                            {s.shift && (
+                              <Button onClick={() => navigate(`/shifts/${s.shift!.id}`)}>Xem ca</Button>
+                            )}
+                            {s.pendingSwap ? (
+                              <>
+                                <Tag color="gold" style={{ textAlign: 'center', padding: '5px 8px', margin: 0 }}>
+                                  Đang nhờ {s.pendingSwap.toName ?? 'mọi người'} nhận
+                                </Tag>
+                                <Button onClick={() => cancelSwap(s.pendingSwap!.id)}>Huỷ yêu cầu</Button>
+                              </>
+                            ) : (
+                              s.canSwap && <Button onClick={() => setSwapping(s)}>Đổi ca</Button>
+                            )}
+                          </div>
                         )}
                       </div>
                     );
@@ -347,7 +422,7 @@ export default function MyShiftsPage() {
           <Space direction="vertical" size={6} style={{ width: '100%' }}>
             {history.map((r) => (
               <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
-                <span>
+                <span className="num">
                   {r.label} {shortDay(r.date)} · {r.warehouseName.split(' – ')[0]}
                   {r.acceptedByName && <Typography.Text type="secondary"> → {r.acceptedByName}</Typography.Text>}
                 </span>
@@ -361,6 +436,7 @@ export default function MyShiftsPage() {
       )}
 
       <SwapModal shift={swapping} onClose={() => setSwapping(null)} />
+      <OpenShiftModal target={openTarget} onClose={() => setOpenTarget(null)} />
     </div>
   );
 }

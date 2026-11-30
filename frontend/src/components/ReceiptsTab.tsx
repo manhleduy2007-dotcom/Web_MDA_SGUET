@@ -1,4 +1,4 @@
-import { AppstoreOutlined, CheckCircleFilled, HomeOutlined, InboxOutlined, SearchOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, HomeOutlined, SearchOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, AutoComplete, Button, Card, Col, Empty, Input, InputNumber, Row, Space, Table, Tag, Typography } from 'antd';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -10,9 +10,6 @@ import { fileUrl } from '../utils/files';
 import { dateTime, money, moneyInput } from '../utils/format';
 import QtyStepper from './QtyStepper';
 import ResponsiveTable from './ResponsiveTable';
-
-const BRAND = 'var(--brand)';
-const TINTS = ['#fde2e4', '#fff1b8', '#d9f7be', '#bae7ff', '#efdbff', '#ffd8bf'];
 
 interface WarehouseStat {
   warehouseId: number;
@@ -35,16 +32,43 @@ interface ReceiptSummary {
 type Selected = 'ALL' | number;
 
 function Thumb({ p }: { p: Product }) {
-  return p.imageUrl ? (
-    <img src={fileUrl(p.imageUrl)} alt="" style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
+  const [broken, setBroken] = useState(false);
+  return p.imageUrl && !broken ? (
+    <img
+      src={fileUrl(p.imageUrl)}
+      alt=""
+      onError={() => setBroken(true)}
+      style={{
+        width: 42,
+        height: 42,
+        borderRadius: 'var(--radius)',
+        border: '1px solid var(--border-subtle)',
+        objectFit: 'cover',
+        flexShrink: 0,
+      }}
+    />
   ) : (
-    <div style={{ width: 40, height: 40, borderRadius: 8, flexShrink: 0, background: TINTS[p.id % TINTS.length], display: 'grid', placeItems: 'center', fontWeight: 700, color: '#5c2230' }}>
+    <div
+      style={{
+        width: 42,
+        height: 42,
+        borderRadius: 'var(--radius)',
+        border: '1px solid var(--cyan-border)',
+        flexShrink: 0,
+        background: 'var(--cyan-bg)',
+        display: 'grid',
+        placeItems: 'center',
+        fontFamily: 'var(--font-display)',
+        fontWeight: 700,
+        color: 'var(--info)',
+      }}
+    >
       {p.name.charAt(0).toUpperCase()}
     </div>
   );
 }
 
-/** Ô chọn kho: tên + số liệu nhập hàng tóm tắt */
+/** Ô chọn kho: giữ icon trong khung vuông sắc nét */
 function WarehouseBlock({
   active,
   onClick,
@@ -61,42 +85,42 @@ function WarehouseBlock({
   lines: ReactNode[];
 }) {
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={onClick}
-      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()}
-      style={{
-        cursor: 'pointer',
-        height: '100%',
-        borderRadius: 12,
-        padding: 16,
-        background: active ? '#fff5f6' : '#fff',
-        border: `${active ? 2 : 1}px solid ${active ? BRAND : '#f0e6e6'}`,
-        transition: 'border-color .15s, background .15s',
-      }}
-    >
-      <Space align="start" size={12} style={{ width: '100%' }}>
-        <div style={{ width: 40, height: 40, borderRadius: 10, display: 'grid', placeItems: 'center', fontSize: 18, background: active ? BRAND : '#f6f0f0', color: active ? '#fff' : BRAND }}>
-          {icon}
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>
-            {title} {active && <CheckCircleFilled style={{ color: BRAND, fontSize: 14 }} />}
-          </div>
-          {subtitle && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>{subtitle}</div>}
-          <div style={{ marginTop: 6, fontSize: 13, color: '#444', lineHeight: 1.6 }}>
-            {lines.map((l, i) => (
-              <div key={i}>{l}</div>
-            ))}
-          </div>
-        </div>
-      </Space>
-    </div>
+    <button type="button" aria-pressed={active} onClick={onClick} className={`loc-card${active ? ' active' : ''}`}>
+      <span className="loc-icon-box" aria-hidden="true">
+        {icon}
+      </span>
+      <span style={{ minWidth: 0, flex: 1, display: 'block' }}>
+        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15.5, color: 'var(--text)' }}>{title}</span>
+          {active && (
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                padding: '1px 7px',
+                background: 'var(--brand)',
+                color: '#171717',
+                borderRadius: 'var(--radius-sm)',
+              }}
+            >
+              Đang chọn
+            </span>
+          )}
+        </span>
+        {subtitle && <span style={{ display: 'block', color: 'var(--text-muted)', fontSize: 12 }}>{subtitle}</span>}
+        <span style={{ display: 'block', marginTop: 6, fontSize: 13, color: 'var(--text)', lineHeight: 1.55 }} className="num">
+          {lines.map((l, i) => (
+            <span key={i} style={{ display: 'block' }}>
+              {l}
+            </span>
+          ))}
+        </span>
+      </span>
+    </button>
   );
 }
 
-/** Form nhập nhanh: chỉ cần chỉnh số lượng từng món + nguồn hàng */
+/** Form nhập nhanh: chỉnh số lượng từng món + nguồn hàng */
 function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; suppliers: string[] }) {
   const { message, modal } = App.useApp();
   const qc = useQueryClient();
@@ -110,7 +134,6 @@ function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; supp
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Đổi kho → xoá số đang nhập dở
   useEffect(() => {
     setQty({});
     setCost({});
@@ -127,23 +150,22 @@ function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; supp
     if (!lines.length) return message.warning('Chưa nhập số lượng món nào');
     modal.confirm({
       title: `Nhập hàng vào ${warehouse.name}?`,
-      icon: <InboxOutlined style={{ color: BRAND }} />,
       okText: 'Nhập hàng',
       cancelText: 'Xem lại',
       content: (
         <div style={{ marginTop: 8 }}>
           {lines.map((p) => (
-            <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between' }} className="num">
               <span>{p.name}</span>
               <b>
                 +{qty[p.id]} {p.unit}
               </b>
             </div>
           ))}
-          <div style={{ borderTop: '1px solid #eee', marginTop: 8, paddingTop: 8, color: '#666' }}>
+          <div style={{ borderTop: '1px solid var(--border-rule)', marginTop: 8, paddingTop: 8, color: 'var(--text-muted)' }}>
             Nguồn hàng: <b>{supplier.trim() || '(không ghi)'}</b>
             <br />
-            Tiền vốn: <b>{money(totalCost)}</b>
+            Tiền vốn: <b className="num">{money(totalCost)}</b>
           </div>
         </div>
       ),
@@ -171,19 +193,10 @@ function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; supp
   };
 
   return (
-    <Card
-      title={
-        <Space>
-          <InboxOutlined style={{ color: BRAND }} />
-          Nhập hàng vào {warehouse.name}
-        </Space>
-      }
-      style={{ marginTop: 16 }}
-      styles={{ body: { paddingTop: 12 } }}
-    >
+    <Card title={`Nhập hàng vào ${warehouse.name}`} style={{ marginTop: 16 }} styles={{ body: { paddingTop: 12 } }}>
       <Row gutter={[12, 12]} style={{ marginBottom: 12 }}>
         <Col xs={24} md={10}>
-          <div style={{ fontSize: 13, color: '#666', marginBottom: 4 }}>Nguồn hàng (mua ở đâu / ai gửi)</div>
+          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 4 }}>Nguồn hàng (mua ở đâu / ai gửi)</div>
           <AutoComplete
             style={{ width: '100%' }}
             value={supplier}
@@ -194,11 +207,11 @@ function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; supp
           />
         </Col>
         <Col xs={24} md={8}>
-          <div style={{ fontSize: 13, color: '#666', marginBottom: 4 }}>Ghi chú</div>
+          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 4 }}>Ghi chú</div>
           <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Không bắt buộc" />
         </Col>
         <Col xs={24} md={6}>
-          <div style={{ fontSize: 13, color: '#666', marginBottom: 4 }}>Tìm món</div>
+          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 4 }}>Tìm món</div>
           <Input prefix={<SearchOutlined />} allowClear value={search} onChange={(e) => setSearch(e.target.value)} />
         </Col>
       </Row>
@@ -206,7 +219,7 @@ function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; supp
       {!products.length ? (
         <Empty description="Chưa có mặt hàng – admin thêm ở trang Mặt hàng" />
       ) : (
-        <div style={{ border: '1px solid #f3f0f0', borderRadius: 10 }}>
+        <div style={{ border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius)', overflow: 'hidden' }}>
           {visible.map((p, i) => {
             const n = qty[p.id] ?? 0;
             return (
@@ -218,14 +231,14 @@ function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; supp
                   flexWrap: 'wrap',
                   gap: 12,
                   padding: '10px 12px',
-                  borderTop: i ? '1px solid #f3f0f0' : undefined,
-                  background: n > 0 ? '#fff9f9' : undefined,
+                  borderTop: i ? '1px solid var(--border-rule)' : undefined,
+                  background: n > 0 ? 'var(--brand-soft)' : undefined,
                 }}
               >
                 <Thumb p={p} />
                 <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-                  <div style={{ fontWeight: 600 }}>{p.name}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  <div style={{ fontWeight: 700 }}>{p.name}</div>
+                  <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     Đang có {stockMap.get(p.id) ?? 0} {p.unit}
                     {n > 0 && (
                       <b style={{ color: 'var(--ok)' }}>
@@ -236,7 +249,8 @@ function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; supp
                   </div>
                 </div>
                 <Space size={8} wrap>
-                  <InputNumber inputMode="numeric"
+                  <InputNumber
+                    inputMode="numeric"
                     size="small"
                     min={0}
                     value={cost[p.id] ?? p.costPrice}
@@ -263,11 +277,12 @@ function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; supp
           gap: 12,
           marginTop: 14,
           padding: '12px 14px',
-          borderRadius: 10,
-          background: '#faf7f7',
+          borderRadius: 'var(--radius)',
+          border: '1px solid var(--border-rule)',
+          background: 'var(--surface-subtle)',
         }}
       >
-        <span>
+        <span className="num">
           {lines.length ? (
             <>
               <b>{lines.length}</b> loại · <b>{totalQty}</b> món · vốn <b>{money(totalCost)}</b>
@@ -278,7 +293,7 @@ function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; supp
         </span>
         <Space>
           {lines.length > 0 && <Button onClick={() => setQty({})}>Xoá hết</Button>}
-          <Button type="primary" icon={<InboxOutlined />} loading={busy} disabled={!lines.length} onClick={submit}>
+          <Button type="primary" loading={busy} disabled={!lines.length} onClick={submit}>
             Nhập hàng
           </Button>
         </Space>
@@ -314,7 +329,6 @@ export default function ReceiptsTab() {
     { receipts: 0, quantity: 0, cost: 0, stock: 0 },
   );
 
-  // Bảng tổng hợp: mặt hàng × kho
   const matrix = useMemo(() => {
     const rows = new Map<number, { productId: number; name: string; unit: string; byWh: Record<number, number>; total: number; cost: number }>();
     for (const r of summary?.byProduct ?? []) {
@@ -335,7 +349,7 @@ export default function ReceiptsTab() {
   return (
     <>
       <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
-        Chọn một kho để xem lịch sử nhập của kho đó{isAdmin && ' và nhập hàng mới'}. “Tất cả kho” là bảng tổng hợp cả các kho.
+        Chọn một kho để xem lịch sử nhập của kho đó{isAdmin && ' và nhập hàng mới'}. “Tất cả kho” hiển thị bảng tổng hợp các kho.
       </Typography.Paragraph>
 
       <Row gutter={[12, 12]}>
@@ -394,7 +408,7 @@ export default function ReceiptsTab() {
                 align: 'right' as const,
                 render: (_: unknown, r: (typeof matrix)[number]) => r.byWh[w.warehouseId] ?? <Typography.Text type="secondary">–</Typography.Text>,
               })),
-              { title: 'Tổng', dataIndex: 'total', align: 'right', render: (v, r) => <b>{v} {r.unit}</b> },
+              { title: 'Tổng', dataIndex: 'total', align: 'right', render: (v, r) => <b className="num">{v} {r.unit}</b> },
               { title: 'Tiền vốn', dataIndex: 'cost', align: 'right', render: money },
             ]}
           />
@@ -408,7 +422,7 @@ export default function ReceiptsTab() {
               <div className="m-card-head">
                 <div>
                   <b>{r.supplier ?? 'Không rõ nguồn'}</b>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     {dateTime(r.createdAt)} · {r.createdBy?.fullName}
                   </div>
                 </div>
@@ -421,7 +435,7 @@ export default function ReceiptsTab() {
                   </Tag>
                 ))}
               </Space>
-              {!!r.totalCost && <div style={{ marginTop: 6, fontSize: 13 }}>Tiền vốn: <b>{money(r.totalCost)}</b></div>}
+              {!!r.totalCost && <div className="num" style={{ marginTop: 6, fontSize: 13 }}>Tiền vốn: <b>{money(r.totalCost)}</b></div>}
             </>
           )}
           rowKey="id"

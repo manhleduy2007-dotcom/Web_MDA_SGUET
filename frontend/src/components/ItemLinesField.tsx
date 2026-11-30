@@ -1,4 +1,4 @@
-import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Form, InputNumber, Select, Space } from 'antd';
 import type { Product } from '../api/types';
 import { moneyInput } from '../utils/format';
@@ -51,7 +51,15 @@ export default function ItemLinesField({ name, products, available, withCost, si
                   <InputNumber inputMode="numeric" placeholder="Giá nhập" min={0} style={{ width: 130 }} {...moneyInput} />
                 </Form.Item>
               )}
-              {fields.length > 1 && <MinusCircleOutlined onClick={() => remove(idx)} />}
+              {fields.length > 1 && (
+                <Button
+                  type="text"
+                  danger
+                  icon={<DeleteOutlined />}
+                  onClick={() => remove(idx)}
+                  aria-label="Xoá dòng mặt hàng"
+                />
+              )}
             </Space>
           ))}
           <Button type="dashed" onClick={() => add({})} icon={<PlusOutlined />} block>

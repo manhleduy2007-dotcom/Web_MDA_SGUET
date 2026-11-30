@@ -1,7 +1,7 @@
 import { MinusOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, InputNumber, Space } from 'antd';
 
-/** Bộ chọn số lượng − n + (nút to, dễ bấm trên điện thoại) */
+/** Bộ chọn số lượng − n + (gọn, sắc nét, dễ bấm) */
 export default function QtyStepper({
   value,
   onChange,
@@ -18,17 +18,30 @@ export default function QtyStepper({
   const clamp = (v: number) => Math.max(min, max === undefined ? v : Math.min(max, v));
   return (
     <Space.Compact size={size}>
-      <Button icon={<MinusOutlined />} onClick={() => onChange(clamp(value - 1))} disabled={value <= min} aria-label="Giảm" />
+      <Button
+        icon={<MinusOutlined />}
+        onClick={() => onChange(clamp(value - 1))}
+        disabled={value <= min}
+        aria-label="Giảm"
+        style={{ minWidth: 38 }}
+      />
       <InputNumber
         value={value}
         min={min}
         max={max}
         controls={false}
         inputMode="numeric"
-        style={{ width: 48, textAlign: 'center' }}
+        className="num"
+        style={{ width: 52, textAlign: 'center', fontWeight: 700 }}
         onChange={(v) => onChange(clamp(Number(v ?? min)))}
       />
-      <Button icon={<PlusOutlined />} onClick={() => onChange(clamp(value + 1))} disabled={max !== undefined && value >= max} aria-label="Tăng" />
+      <Button
+        icon={<PlusOutlined />}
+        onClick={() => onChange(clamp(value + 1))}
+        disabled={max !== undefined && value >= max}
+        aria-label="Tăng"
+        style={{ minWidth: 38 }}
+      />
     </Space.Compact>
   );
 }

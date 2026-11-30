@@ -1,1 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#b5203a"/><g stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M32 12v40M14.7 22l34.6 20M14.7 42l34.6-20"/><path d="M26 15l6 5 6-5M26 49l6-5 6 5" fill="none"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Đỉnh sao vàng -->
+  <path d="M32 3.5L34.2 8.2L39 10.2L34.2 12.2L32 17L29.8 12.2L25 10.2L29.8 8.2Z" fill="#FAA533" />
+  <!-- Tán cây thông 3 tầng tách lớp thoáng, không khung nền -->
+  <path d="M32 16.5L41.5 27.5H22.5L32 16.5Z" fill="#EF7722" stroke="#EF7722" stroke-width="2" stroke-linejoin="round" />
+  <path d="M24 30.5H40L47.5 39.5H16.5L24 30.5Z" fill="#EF7722" stroke="#EF7722" stroke-width="2" stroke-linejoin="round" />
+  <path d="M18.5 42.5H45.5L52.5 51.5H11.5L18.5 42.5Z" fill="#EF7722" stroke="#EF7722" stroke-width="2" stroke-linejoin="round" />
+  <!-- Thân cây -->
+  <rect x="29" y="54" width="6" height="6.5" rx="1.5" fill="#FAA533" />
+  <!-- Bông tuyết băng nhỏ xung quanh -->
+  <g stroke="#0BA6DF" stroke-width="2.3" stroke-linecap="round">
+    <path d="M12.5 13V22M8.6 15.25L16.4 19.75M8.6 19.75L16.4 15.25" />
+    <path d="M52.5 20V29M48.6 22.25L56.4 26.75M48.6 26.75L56.4 22.25" />
+    <path d="M54.5 36.5V41.5M52 39H57" />
+  </g>
+  <circle cx="9.5" cy="34.5" r="2.2" fill="#0BA6DF" />
+  <circle cx="48.5" cy="11.5" r="1.9" fill="#0BA6DF" />
+</svg>

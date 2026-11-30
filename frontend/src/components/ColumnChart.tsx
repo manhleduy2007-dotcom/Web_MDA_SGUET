@@ -11,18 +11,13 @@ export interface ColumnPoint {
   sub?: string;
 }
 
-const BRAND = 'var(--brand)';
-const GRID = '#eeeeee';
-const TEXT_2 = '#666666';
-
-/** 1.234.000 → "1,2tr" · 85.000 → "85k" (gọn cho trục số) */
+/** 1.234.000 → "1,2tr" · 85.000 → "85k" */
 export const compactVnd = (v: number) => {
   if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(v % 1_000_000 === 0 ? 0 : 1).replace('.', ',')}tr`;
   if (v >= 1_000) return `${Math.round(v / 1_000)}k`;
   return String(v);
 };
 
-/** Mốc trục Y tròn số: 0, 25k, 50k... */
 function niceTicks(max: number, count = 4) {
   if (max <= 0) return [0, 1];
   const raw = max / count;
@@ -35,8 +30,7 @@ function niceTicks(max: number, count = 4) {
 }
 
 /**
- * Biểu đồ cột 1 chuỗi số liệu: cột mảnh (≤ 24px), bo 4px ở đầu, lưới mờ,
- * chỉ ghi số trên cột cao nhất và cột cuối; chạm / rê chuột để xem chi tiết từng cột.
+ * Biểu đồ cột Swiss Neo-Brutalist: cột hình chữ nhật sắc cạnh, đường lưới 1px, số tabular-nums.
  */
 export default function ColumnChart({
   data,
@@ -58,13 +52,22 @@ export default function ColumnChart({
 
   if (!data.length || total === 0) {
     return (
-      <div style={{ height, display: 'grid', placeItems: 'center', color: TEXT_2, border: `1px dashed ${GRID}`, borderRadius: 12 }}>
+      <div
+        style={{
+          height,
+          display: 'grid',
+          placeItems: 'center',
+          color: 'var(--text-muted)',
+          border: '1px dashed var(--border-rule)',
+          borderRadius: 'var(--radius)',
+        }}
+      >
         {emptyText}
       </div>
     );
   }
 
-  const axisW = 44;
+  const axisW = 46;
   const plotH = height - 28;
   return (
     <div style={{ position: 'relative', height, userSelect: 'none' }} role="img" aria-label="Biểu đồ cột">
@@ -73,15 +76,25 @@ export default function ColumnChart({
         const y = plotH - (t / top) * plotH;
         return (
           <div key={t} style={{ position: 'absolute', left: 0, right: 0, top: y, display: 'flex', alignItems: 'center' }}>
-            <span style={{ width: axisW - 8, textAlign: 'right', fontSize: 11, color: TEXT_2, transform: 'translateY(-50%)' }}>
+            <span
+              className="num"
+              style={{ width: axisW - 8, textAlign: 'right', fontSize: 11, color: 'var(--text-muted)', transform: 'translateY(-50%)' }}
+            >
               {compactVnd(t)}
             </span>
-            <div style={{ flex: 1, height: 1, background: t === 0 ? '#d9d9d9' : GRID, marginLeft: 8 }} />
+            <div
+              style={{
+                flex: 1,
+                height: 1,
+                background: t === 0 ? 'var(--border-control)' : 'var(--border-rule)',
+                marginLeft: 8,
+              }}
+            />
           </div>
         );
       })}
 
-      {/* Cột */}
+      {/* Cột cam ấm bo nhẹ đầu 4px */}
       <div style={{ position: 'absolute', left: axisW, right: 0, top: 0, height: plotH, display: 'flex' }}>
         {data.map((d, i) => {
           const h = Math.max(d.value > 0 ? 3 : 0, (d.value / top) * plotH);
@@ -93,10 +106,28 @@ export default function ColumnChart({
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
               onClick={() => setHover(active ? null : i)}
-              style={{ flex: 1, position: 'relative', cursor: 'pointer', background: active ? 'rgba(181,32,58,0.05)' : undefined, borderRadius: 6 }}
+              style={{
+                flex: 1,
+                position: 'relative',
+                cursor: 'pointer',
+                background: active ? 'var(--brand-soft)' : undefined,
+                borderRadius: 6,
+              }}
             >
               {showValue && (
-                <div style={{ position: 'absolute', bottom: h + 4, left: 0, right: 0, textAlign: 'center', fontSize: 11, fontWeight: 600, color: '#191919' }}>
+                <div
+                  className="num"
+                  style={{
+                    position: 'absolute',
+                    bottom: h + 4,
+                    left: 0,
+                    right: 0,
+                    textAlign: 'center',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: 'var(--text)',
+                  }}
+                >
                   {compactVnd(d.value)}
                 </div>
               )}
@@ -106,12 +137,12 @@ export default function ColumnChart({
                   bottom: 0,
                   left: '50%',
                   transform: 'translateX(-50%)',
-                  width: `min(24px, 60%)`,
+                  width: 'min(22px, 64%)',
                   height: h,
-                  background: BRAND,
+                  background: active ? 'var(--amber)' : 'var(--brand)',
                   opacity: hover === null || active ? 1 : 0.45,
                   borderRadius: '4px 4px 0 0',
-                  transition: 'opacity .15s, height .3s',
+                  transition: 'opacity .14s, height .25s, background .14s',
                 }}
               />
             </div>
@@ -122,13 +153,17 @@ export default function ColumnChart({
       {/* Trục X */}
       <div style={{ position: 'absolute', left: axisW, right: 0, bottom: 0, height: 22, display: 'flex' }}>
         {data.map((d, i) => (
-          <div key={d.key} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: TEXT_2, whiteSpace: 'nowrap' }}>
+          <div
+            key={d.key}
+            className="num"
+            style={{ flex: 1, textAlign: 'center', fontSize: 11, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}
+          >
             {i % labelEvery === 0 || i === data.length - 1 ? d.label : ''}
           </div>
         ))}
       </div>
 
-      {/* Tooltip */}
+      {/* Tooltip gọn nhẹ */}
       {hover !== null && (
         <div
           style={{
@@ -136,19 +171,21 @@ export default function ColumnChart({
             top: 0,
             left: `calc(${axisW}px + (100% - ${axisW}px) * ${(hover + 0.5) / data.length})`,
             transform: `translateX(${hover / data.length > 0.7 ? '-100%' : hover / data.length < 0.3 ? '0' : '-50%'})`,
-            background: '#fff',
-            border: '1px solid #ececec',
-            boxShadow: '0 6px 20px rgba(0,0,0,.10)',
-            borderRadius: 10,
+            background: 'var(--surface)',
+            border: '1px solid var(--border-subtle)',
+            boxShadow: 'var(--shadow-pop)',
+            borderRadius: 'var(--radius)',
             padding: '8px 12px',
             pointerEvents: 'none',
             whiteSpace: 'nowrap',
             zIndex: 2,
           }}
         >
-          <div style={{ fontSize: 12, color: TEXT_2 }}>{data[hover].title}</div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#191919' }}>{format(data[hover].value)}</div>
-          {data[hover].sub && <div style={{ fontSize: 12, color: TEXT_2 }}>{data[hover].sub}</div>}
+          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>{data[hover].title}</div>
+          <div className="num font-display" style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
+            {format(data[hover].value)}
+          </div>
+          {data[hover].sub && <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>{data[hover].sub}</div>}
         </div>
       )}
     </div>

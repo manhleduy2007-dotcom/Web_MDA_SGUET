@@ -8,12 +8,12 @@ export default function BillImage({ billId, size = 64 }: { billId: number; size?
   const box = {
     width: size,
     height: size,
-    borderRadius: 8,
-    border: '1px solid #eee',
+    borderRadius: 'var(--radius)',
+    border: '1px solid var(--border-subtle)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    background: '#fafafa',
+    background: 'var(--surface-subtle)',
     overflow: 'hidden',
   } as const;
   if (loading) return <div style={box}><Spin size="small" /></div>;
@@ -23,7 +23,11 @@ export default function BillImage({ billId, size = 64 }: { billId: number; size?
       src={src}
       width={size}
       height={size}
-      style={{ objectFit: 'cover', borderRadius: 8, border: '1px solid #eee' }}
+      style={{
+        objectFit: 'cover',
+        borderRadius: 'var(--radius)',
+        border: '1px solid var(--border-subtle)',
+      }}
       preview={{ mask: 'Xem' }}
       alt="Bill chuyển khoản"
     />

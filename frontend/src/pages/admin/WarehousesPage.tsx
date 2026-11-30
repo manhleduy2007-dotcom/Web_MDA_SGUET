@@ -1,6 +1,6 @@
-import { EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Form, Input, Modal, Row, Select, Switch, Table, Tag, Typography } from 'antd';
+import { App, Button, Card, Form, Input, Modal, Select, Switch, Table, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { errorMessage, patch, post } from '../../api/client';
 import type { Warehouse } from '../../api/types';
@@ -38,14 +38,12 @@ export default function WarehousesPage() {
 
   return (
     <>
-      <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Kho / điểm bán
-        </Typography.Title>
+      <div className="page-header">
+        <h1 className="page-title">Kho / điểm bán</h1>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm('new')}>
-          Thêm
+          Thêm kho
         </Button>
-      </Row>
+      </div>
       <Card>
         <Table<Warehouse>
           rowKey="id"
@@ -54,19 +52,55 @@ export default function WarehousesPage() {
           pagination={false}
           scroll={{ x: 600 }}
           columns={[
-            { title: 'Mã', dataIndex: 'code', render: (v) => <Typography.Text code>{v}</Typography.Text> },
-            { title: 'Tên', dataIndex: 'name' },
-            { title: 'Địa chỉ', dataIndex: 'address' },
-            { title: 'Loại', dataIndex: 'isSalesPoint', render: (v) => (v ? <Tag color="red">Điểm bán</Tag> : <Tag>Kho chứa</Tag>) },
-            { title: 'Khu vực', dataIndex: 'zone', render: (v) => (v === 'HOA_LAC' ? <Tag color="purple">Hoà Lạc</Tag> : <Tag color="blue">Nội thành</Tag>) },
-            { title: 'Trạng thái', dataIndex: 'isActive', render: (v) => (v ? <Tag color="green">Hoạt động</Tag> : <Tag>Ngừng</Tag>) },
-            { title: '', key: 'e', render: (_, w) => <Button size="small" icon={<EditOutlined />} onClick={() => openForm(w)} /> },
+            { title: 'Mã', dataIndex: 'code', render: (v) => <Typography.Text code className="num">{v}</Typography.Text> },
+            { title: 'Tên', dataIndex: 'name', render: (v: string) => <b>{v}</b> },
+            {
+              title: 'Địa chỉ',
+              dataIndex: 'address',
+              render: (v: string | null) => v || <span style={{ color: 'var(--text-faint)' }}>—</span>,
+            },
+            {
+              title: 'Loại',
+              dataIndex: 'isSalesPoint',
+              render: (v) => (v ? <Tag color="blue">Điểm bán</Tag> : <Tag>Kho chứa</Tag>),
+            },
+            {
+              title: 'Khu vực',
+              dataIndex: 'zone',
+              render: (v) => (v === 'HOA_LAC' ? <Tag color="gold">Hoà Lạc</Tag> : <Tag color="cyan">Nội thành</Tag>),
+            },
+            {
+              title: 'Trạng thái',
+              dataIndex: 'isActive',
+              render: (v) => (v ? <Tag color="green">Hoạt động</Tag> : <Tag>Ngừng</Tag>),
+            },
+            {
+              title: '',
+              key: 'e',
+              render: (_, w) => (
+                <Button size="small" onClick={() => openForm(w)}>
+                  Sửa
+                </Button>
+              ),
+            },
           ]}
         />
       </Card>
-      <Modal title={editing === 'new' ? 'Thêm kho' : 'Sửa kho'} open={!!editing} onCancel={() => setEditing(null)} onOk={save} okText="Lưu" confirmLoading={busy} forceRender>
+      <Modal
+        title={editing === 'new' ? 'Thêm kho' : 'Sửa kho'}
+        open={!!editing}
+        onCancel={() => setEditing(null)}
+        onOk={save}
+        okText="Lưu"
+        confirmLoading={busy}
+        forceRender
+      >
         <Form form={form} layout="vertical">
-          <Form.Item name="code" label="Mã" rules={[{ required: true, pattern: /^[A-Za-z0-9_-]{2,30}$/, message: '2-30 ký tự: chữ, số, _ -' }]}>
+          <Form.Item
+            name="code"
+            label="Mã"
+            rules={[{ required: true, pattern: /^[A-Za-z0-9_-]{2,30}$/, message: '2-30 ký tự: chữ, số, _ -' }]}
+          >
             <Input style={{ textTransform: 'uppercase' }} />
           </Form.Item>
           <Form.Item name="name" label="Tên" rules={[{ required: true, min: 2 }]}>
@@ -76,7 +110,12 @@ export default function WarehousesPage() {
             <Input maxLength={255} />
           </Form.Item>
           <Form.Item name="zone" label="Khu vực" extra="Quyết định nhân sự khoá nào được xếp trực ở đây">
-            <Select options={[{ value: 'CITY', label: 'Nội thành (G3 · GD4 · Xuân Thuỷ)' }, { value: 'HOA_LAC', label: 'Hoà Lạc' }]} />
+            <Select
+              options={[
+                { value: 'CITY', label: 'Nội thành (G3 · GD4 · Xuân Thuỷ)' },
+                { value: 'HOA_LAC', label: 'Hoà Lạc' },
+              ]}
+            />
           </Form.Item>
           <Form.Item name="isSalesPoint" label="Là điểm bán (mở ca trực được)" valuePropName="checked">
             <Switch />

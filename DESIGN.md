@@ -1,60 +1,36 @@
-# Hệ thống thiết kế – Mùa Đông Ấm
+# Hệ thống thiết kế – Mùa Đông Ấm (Framed Concrete Sheet)
 
-Tài liệu gốc cho mọi thay đổi giao diện. Được đối chiếu bằng skill **UI UX Pro Max**
-(`.claude/skills/ui-ux-pro-max`, MIT). Khi dùng Claude Code trong repo này, skill tự được nạp khi làm việc với UI.
+Tài liệu chuẩn cho giao diện **Mùa Đông Ấm**, áp dụng hướng dẫn chống mẫu template từ `design-taste-frontend` (`framed-sheet` + `app-screens.md`) cùng bảng màu cam – xám bê tông – xanh băng.
 
-## Định hướng
+## 1. Kiến trúc & Phong cách (`Framed Sheet`)
 
-- **Sản phẩm:** công cụ nội bộ bán hàng + quản lý kho cho sự kiện gây quỹ. Người dùng là sinh viên tình nguyện,
-  chủ yếu trên **điện thoại**, đứng bàn ngoài trời, thao tác nhanh khi đông khách.
-- **Phong cách:** *Flat Design* + *Accessible & Ethical* (kết quả `--design-system` của skill, chỉ giữ phần phù hợp):
-  phẳng, ít bóng đổ, chữ rõ, tương phản cao, vùng bấm lớn.
-- **Không lấy từ skill** (đã kiểm tra và loại): bố cục landing page, bảng màu xanh/cam và nền tối, font Playfair Display –
-  không hợp công cụ làm việc và làm mất nhận diện màu đỏ của chương trình.
+- **Khung L xám `#EBEBEB` · Tờ giấy trắng `#ffffff`:** Sidebar và thanh trên dùng chung nền `#EBEBEB` phẳng, không đường kẻ ngăn cách; các nhóm điều hướng (`Trực bàn` cam `#EF7722`, `Lịch & Ca` xanh băng `#0BA6DF`, `Quản trị` vàng `#FAA533`) dùng dấu nhận diện và vạch chọn riêng để dễ định hướng; vùng thao tác nằm trên tấm giấy trắng `#ffffff` bo góc `14px`, viền mảnh `1px solid #d8d8d8` và **không đổ bóng trên thẻ tĩnh**.
+- **Nhận diện thương hiệu:** Biểu tượng **cây thông Noel cách điệu (`#EF7722` / `#FAA533`) kèm các bông tuyết nhỏ (`#0BA6DF`) xung quanh**, nền trong suốt dùng chung cho tab trình duyệt ([favicon.svg](file:///d:/SGUET/Web_MDA_SGUET/frontend/public/favicon.svg)) và logo trong ứng dụng ([Snowflake.tsx](file:///d:/SGUET/Web_MDA_SGUET/frontend/src/components/Snowflake.tsx)).
+- **Tiêu đề, lựa chọn & tránh dấu hiệu web AI (`app-screens.md` §14):**
+  - Không hộp icon trang trí trên KPI, không dải gradient trang trí, không đổ bóng mờ cho card.
+  - Đầu bảng và nhãn mục viết **chữ thường chuẩn câu (sentence-case)** dịu mắt, không tô nền đầu bảng và không kẻ sọc ngựa vằn; tiêu đề `<h1>` trong sheet dùng vạch đôi cam/xanh ở mép trái.
+  - Bộ chọn điểm bán (`/sell`), danh mục sản phẩm, phương thức thanh toán (`Chuyển khoản` xanh `#0BA6DF` · `Tiền mặt` cam `#EF7722`) và thẻ chỉ số dùng vạch/viền phân sắc để nhận diện nhanh và tránh thao tác nhầm.
+  - Thao tác thường dùng nút than đậm `#171717`; cam `#EF7722` (chữ đậm `#171717`, tương phản `6.26:1`) dành cho **nút chốt đơn / nhận ca trọng tâm** và biểu đồ chính.
+  - Thẻ trạng thái dùng nền nhạt + chữ đậm cùng tông (`#fff1e8`/`#8f3800`, `#e6f7fc`/`#065e82`, `#fff5e0`/`#7d4800`), tránh tag đặc chữ trắng.
 
-## Màu (biến CSS trong `frontend/src/styles.css`)
+## 2. Hệ màu (`frontend/src/styles.css`)
 
-| Biến | Giá trị | Dùng cho | Tương phản trên trắng |
+| Biến | Giá trị | Vai trò | Tương phản |
 | --- | --- | --- | --- |
-| `--brand` | `#b5203a` | Nút chính, mục đang chọn, số tiền | chữ trắng trên nền: 6.7:1 |
-| `--brand-dark` | `#7a1427` | Menu trái, đầu trang cá nhân | — |
-| `--brand-soft` | `#fff1f3` | Nền nhấn nhẹ | — |
-| `--text-muted` | `#5f5f66` | Chữ phụ | 6.4:1 |
-| `--text-faint` | `#767676` | Chữ phụ nhỏ nhất được phép | 4.5:1 |
-| `--ok` / `--warn` / `--danger` | `#237804` / `#8a5300` / `#c41d1d` | Trạng thái (luôn kèm chữ hoặc icon) | ≥ 4.5:1 |
+| `--ground` | `#EBEBEB` | Khung nền ngoài, sidebar, header desktop | — |
+| `--surface` | `#ffffff` | Tờ giấy làm việc, thẻ phẳng, bảng | — |
+| `--surface-subtle` | `#f5f5f5` | Hover nhẹ, ô trung tính, nền fallback phụ | — |
+| `--text` | `#171717` | Chữ chính, nút thao tác chuẩn, chữ trên `#EF7722` / `#FAA533` / `#0BA6DF` | ≥ 6.2:1 trên màu nhấn, 18:1 trên trắng |
+| `--text-muted` | `#525252` | Nhãn cột bảng, mô tả phụ | 7.7:1 trên `#fff` |
+| `--text-faint` | `#6b6b6b` | Ghi chú nhỏ nhất | 4.5:1 trên `#EBEBEB` |
+| `--border-subtle` | `#e4e4e4` | Viền mảnh 1px cho khung & card | — |
+| `--border-control` | `#d0d0d0` | Viền ô nhập liệu và nút mặc định | — |
+| `--border-rule` | `#eeeeee` | Đường chia dòng 1px trong bảng, ledger, giỏ hàng | — |
+| `--brand` | `#EF7722` | CTA trọng tâm (chữ `#171717`), biểu đồ chính, vạch chọn | 6.26:1 với `#171717` |
+| `--amber` | `#FAA533` | Nhấn ấm, phụ kiện biểu đồ, cảnh báo ấm | 8.6:1 với `#171717` |
+| `--cyan` | `#0BA6DF` | Xanh băng phụ trợ: tiền mặt, trực tuyến, ca hỗ trợ | 6.7:1 với `#171717` |
 
-Quy tắc: **không gõ mã màu trực tiếp trong component** – dùng `var(--…)` hoặc token của Ant Design
-(`frontend/src/main.tsx`). Không dùng xám nhạt hơn `--text-faint` cho chữ.
+## 3. Chữ (Typography)
 
-## Chữ
-
-- Font **Be Vietnam Pro** (Google Fonts, thiết kế cho tiếng Việt), dự phòng `system-ui`.
-- Cỡ chữ 14px trên laptop; **16px trong ô nhập trên điện thoại** (để iOS không tự phóng to – thay cho việc chặn zoom).
-- Tên/số quan trọng 600–700; số tiền luôn có dấu chấm ngăn cách hàng nghìn (`money()`).
-
-## Chạm & bố cục
-
-- Nút cao ≥ 38px, nút lớn 46px; vùng chạm chính trên điện thoại ≥ 44px; khoảng cách giữa các nút ≥ 8px.
-- Điện thoại: **thanh điều hướng dưới** tối đa 5 mục; bảng chuyển thành **thẻ** (`ResponsiveTable`).
-- Thanh cố định (giỏ hàng, nút gửi) không che nội dung: trang có đệm đáy bằng chiều cao thanh.
-- Không chặn phóng to trang (`maximum-scale`).
-
-## Trợ năng
-
-- Không dùng emoji/ký tự làm icon – dùng `@ant-design/icons` hoặc SVG (`Snowflake`).
-- Trạng thái không chỉ bằng màu: luôn kèm chữ (Khớp / Lệch / Hết hàng) hoặc icon.
-- Mọi ô nhập có **nhãn hiện rõ**, placeholder chỉ là ví dụ; ô số có `inputMode="numeric"`.
-- Phần tử tự làm có thể bấm (`role="button"`) phải có `tabIndex`, xử lý Enter và viền focus (`--focus-ring`).
-- Tôn trọng `prefers-reduced-motion`.
-
-## Dùng skill khi sửa giao diện
-
-```bash
-cd .claude/skills/ui-ux-pro-max
-python3 scripts/search.py "touch target spacing" --domain ux        # một vấn đề cụ thể
-python3 scripts/search.py "form error inline" --domain ux
-python3 scripts/search.py "table mobile cards" --stack react         # cách làm trên React
-```
-
-Trước khi bàn giao giao diện mới: chạy qua *Pre-Delivery Checklist* trong
-`.claude/skills/ui-ux-pro-max/references/pro-rules.md`, thử ở khung 375px và trên laptop.
+- **Font chính (nội dung, bảng, form, nút — `--font-sans`):** `'Segoe UI', 'Lucida Grande', 'Archivo', system-ui, sans-serif` (`14px`, line-height `1.55`, input mobile `16px`).
+- **Font phụ (tiêu đề trang, tên thương hiệu, chỉ số KPI & tiền — `--font-display`):** `'Archivo', 'Segoe UI', 'Lucida Grande', sans-serif` (`<h1>` `24px`, KPI `24–28px` `tabular-nums`, tiêu đề thẻ `15–16px`).

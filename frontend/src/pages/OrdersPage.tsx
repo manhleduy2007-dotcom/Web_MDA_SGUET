@@ -1,14 +1,14 @@
 import { QrcodeOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Card, Checkbox, Col, Input, Modal, Row, Select, Space, Tag, Tooltip, Typography } from 'antd';
-import ResponsiveTable from '../components/ResponsiveTable';
 import { useState } from 'react';
 import { errorMessage, get, post } from '../api/client';
 import type { Order, OrderStatus, Paginated, PaymentMethod } from '../api/types';
 import BillImage from '../components/BillImage';
-import PaymentModal from '../components/PaymentModal';
-import { useAuth } from '../hooks/auth';
 import LocationBlocks, { type LocationKey } from '../components/LocationBlocks';
+import PaymentModal from '../components/PaymentModal';
+import ResponsiveTable from '../components/ResponsiveTable';
+import { useAuth } from '../hooks/auth';
 import { useOverview } from '../hooks/queries';
 import { dateTime, money, ORDER_STATUS, PAYMENT_METHOD } from '../utils/format';
 
@@ -61,33 +61,54 @@ export default function OrdersPage() {
       <>
         <div className="m-card-head">
           <div style={{ minWidth: 0 }}>
-            <Typography.Text code>{o.code}</Typography.Text>
-            <div style={{ fontWeight: 600, marginTop: 2 }}>
+            <Typography.Text code className="num">
+              {o.code}
+            </Typography.Text>
+            <div style={{ fontWeight: 700, marginTop: 2 }}>
               {o.buyerName || 'Khách lẻ'}
-              {o.buyerPhone && <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> · {o.buyerPhone}</span>}
+              {o.buyerPhone && (
+                <span className="num" style={{ fontWeight: 400, color: 'var(--text-muted)' }}>
+                  {' '}
+                  · {o.buyerPhone}
+                </span>
+              )}
             </div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{dateTime(o.createdAt)}</div>
+            <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              {dateTime(o.createdAt)}
+            </div>
           </div>
           <Tag color={st.color} style={{ marginInlineEnd: 0 }}>
             {st.label}
           </Tag>
         </div>
-        <div style={{ fontSize: 13, color: '#555', lineHeight: 1.5 }}>
+        <div className="num" style={{ fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.5 }}>
           {o.items.map((i) => `${i.product.name} ×${i.quantity}`).join(' · ')}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, gap: 8 }}>
           <div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: '#c41d7f' }}>{money(o.totalAmount)}</div>
+            <div className="num" style={{ fontSize: 18, fontWeight: 800, color: 'var(--brand-dark)' }}>
+              {money(o.totalAmount)}
+            </div>
             <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{PAYMENT_METHOD[o.paymentMethod]}</div>
           </div>
           {o.paymentMethod === 'TRANSFER' &&
-            (o.billId ? <BillImage billId={o.billId} size={48} /> : <Typography.Text type="warning" style={{ fontSize: 12 }}>Chưa có bill</Typography.Text>)}
+            (o.billId ? (
+              <BillImage billId={o.billId} size={48} />
+            ) : (
+              <Typography.Text type="warning" style={{ fontSize: 12 }}>
+                Chưa có bill
+              </Typography.Text>
+            ))}
         </div>
         <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
           {location === 'ALL' && o.warehouse?.name ? `${o.warehouse.name} · ` : ''}Người bán: {o.createdBy?.fullName ?? '—'}
         </div>
         {o.note && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Ghi chú: {o.note}</div>}
-        {o.cancelReason && <Typography.Text type="danger" style={{ fontSize: 12 }}>Lý do huỷ: {o.cancelReason}</Typography.Text>}
+        {o.cancelReason && (
+          <Typography.Text type="danger" style={{ fontSize: 12 }}>
+            Lý do huỷ: {o.cancelReason}
+          </Typography.Text>
+        )}
         {(o.status === 'PENDING_PAYMENT' || canCancel(o)) && (
           <div className="m-card-actions">
             {o.status === 'PENDING_PAYMENT' && (
@@ -108,11 +129,11 @@ export default function OrdersPage() {
 
   return (
     <>
-      <Typography.Title level={4} style={{ margin: 0 }}>
+      <h1 className="page-title" style={{ marginBottom: 4 }}>
         Đơn hàng
-      </Typography.Title>
-      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-        Chọn một điểm bán để xem riêng đơn của điểm đó · số liệu trên block là của hôm nay
+      </h1>
+      <Typography.Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 14 }}>
+        Chọn một điểm bán để xem riêng đơn của điểm đó · số liệu trên ô là của hôm nay
       </Typography.Text>
       <LocationBlocks
         selected={location}
@@ -127,7 +148,8 @@ export default function OrdersPage() {
             subtitle: 'Hôm nay',
             lines: [
               <>
-                <b>{overview.reduce((s, o) => s + o.stats.orders, 0)}</b> đơn · <b>{money(overview.reduce((s, o) => s + o.stats.revenue, 0))}</b>
+                <b>{overview.reduce((s, o) => s + o.stats.orders, 0)}</b> đơn ·{' '}
+                <b>{money(overview.reduce((s, o) => s + o.stats.revenue, 0))}</b>
               </>,
               <>
                 Chờ chuyển khoản: <b>{overview.reduce((s, o) => s + o.stats.pendingOrders, 0)}</b>
@@ -147,7 +169,7 @@ export default function OrdersPage() {
                 Tiền mặt {money(o.stats.cash)} · CK {money(o.stats.transfer)}
               </>,
               o.stats.transferMissingBills ? (
-                <span style={{ color: '#d46b08' }}>{o.stats.transferMissingBills} đơn CK chưa có bill</span>
+                <span style={{ color: 'var(--warn)', fontWeight: 600 }}>{o.stats.transferMissingBills} đơn CK chưa có bill</span>
               ) : (
                 <span style={{ color: 'var(--text-muted)' }}>{o.stats.bills} bill chuyển khoản</span>
               ),
@@ -155,7 +177,10 @@ export default function OrdersPage() {
           })),
         ]}
       />
-      <Card style={{ marginTop: 16 }} title={location === 'ALL' ? 'Tất cả đơn hàng' : `Đơn hàng · ${overview.find((o) => o.warehouseId === location)?.name ?? ''}`}>
+      <Card
+        style={{ marginTop: 16 }}
+        title={location === 'ALL' ? 'Tất cả đơn hàng' : `Đơn hàng · ${overview.find((o) => o.warehouseId === location)?.name ?? ''}`}
+      >
         <Row gutter={[8, 8]} style={{ marginBottom: 12 }}>
           <Col xs={24} md={8}>
             <Input.Search
@@ -198,7 +223,7 @@ export default function OrdersPage() {
               <Checkbox checked={mine} onChange={(e) => setMine(e.target.checked)}>
                 Của tôi
               </Checkbox>
-              <Button icon={<ReloadOutlined />} onClick={() => refetch()} />
+              <Button icon={<ReloadOutlined />} onClick={() => refetch()} aria-label="Tải lại" />
             </Space>
           </Col>
         </Row>
@@ -225,31 +250,64 @@ export default function OrdersPage() {
             expandedRowRender: (o) => (
               <Space direction="vertical" size={4}>
                 {o.items.map((i) => (
-                  <span key={i.id}>
+                  <span key={i.id} className="num">
                     {i.product.name} × {i.quantity} = <b>{money(i.lineTotal)}</b>
                   </span>
                 ))}
                 {o.note && <Typography.Text type="secondary">Ghi chú: {o.note}</Typography.Text>}
                 {o.confirmedBy && <Typography.Text type="secondary">Xác nhận tiền: {o.confirmedBy.fullName}</Typography.Text>}
-                {o.paymentRef && <Typography.Text type="secondary">Mã GD: {o.paymentRef}</Typography.Text>}
+                {o.paymentRef && (
+                  <Typography.Text type="secondary" className="num">
+                    Mã GD: {o.paymentRef}
+                  </Typography.Text>
+                )}
                 {o.cancelReason && <Typography.Text type="danger">Lý do huỷ: {o.cancelReason}</Typography.Text>}
               </Space>
             ),
           }}
           columns={[
-            { title: 'Mã', dataIndex: 'code', render: (v) => <Typography.Text code style={{ whiteSpace: 'nowrap' }}>{v}</Typography.Text> },
-            { title: 'Thời gian', dataIndex: 'createdAt', render: (v: string) => <span style={{ whiteSpace: 'nowrap' }}>{dateTime(v)}</span> },
+            {
+              title: 'Mã',
+              dataIndex: 'code',
+              render: (v) => (
+                <Typography.Text code className="num" style={{ whiteSpace: 'nowrap' }}>
+                  {v}
+                </Typography.Text>
+              ),
+            },
+            {
+              title: 'Thời gian',
+              dataIndex: 'createdAt',
+              render: (v: string) => (
+                <span className="num" style={{ whiteSpace: 'nowrap' }}>
+                  {dateTime(v)}
+                </span>
+              ),
+            },
             {
               title: 'Người mua',
               dataIndex: 'buyerName',
               render: (v, o) => (
                 <div style={{ whiteSpace: 'nowrap' }}>
                   {v || 'Khách lẻ'}
-                  {o.buyerPhone && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{o.buyerPhone}</div>}
+                  {o.buyerPhone && (
+                    <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      {o.buyerPhone}
+                    </div>
+                  )}
                 </div>
               ),
             },
-            { title: 'Tổng tiền', dataIndex: 'totalAmount', align: 'right', render: (v) => <b style={{ whiteSpace: 'nowrap' }}>{money(v)}</b> },
+            {
+              title: 'Tổng tiền',
+              dataIndex: 'totalAmount',
+              align: 'right',
+              render: (v) => (
+                <b className="num" style={{ whiteSpace: 'nowrap' }}>
+                  {money(v)}
+                </b>
+              ),
+            },
             {
               title: 'Thanh toán',
               dataIndex: 'paymentMethod',
@@ -257,7 +315,13 @@ export default function OrdersPage() {
                 <Space size={8} style={{ whiteSpace: 'nowrap' }}>
                   <span>{PAYMENT_METHOD[v]}</span>
                   {v === 'TRANSFER' &&
-                    (o.billId ? <BillImage billId={o.billId} size={36} /> : <Typography.Text type="warning" style={{ fontSize: 12 }}>chưa có bill</Typography.Text>)}
+                    (o.billId ? (
+                      <BillImage billId={o.billId} size={36} />
+                    ) : (
+                      <Typography.Text type="warning" style={{ fontSize: 12 }}>
+                        chưa có bill
+                      </Typography.Text>
+                    ))}
                 </Space>
               ),
             },
@@ -309,7 +373,7 @@ export default function OrdersPage() {
         okButtonProps={{ danger: true }}
       >
         {cancelling?.status === 'PAID' && (
-          <Typography.Paragraph type="warning">
+          <Typography.Paragraph type="warning" className="num">
             Đơn đã thanh toán {money(cancelling.totalAmount)} – nhớ hoàn tiền cho khách.
           </Typography.Paragraph>
         )}

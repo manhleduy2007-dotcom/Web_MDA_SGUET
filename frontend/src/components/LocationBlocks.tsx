@@ -1,8 +1,6 @@
-import { AppstoreOutlined, CheckCircleFilled, HomeOutlined } from '@ant-design/icons';
-import { Col, Grid, Row, Space } from 'antd';
+import { AppstoreOutlined, HomeOutlined } from '@ant-design/icons';
+import { Col, Grid, Row } from 'antd';
 import type { ReactNode } from 'react';
-
-const BRAND = 'var(--brand)';
 
 export type LocationKey = 'ALL' | number;
 
@@ -11,72 +9,75 @@ export interface LocationBlockItem {
   title: string;
   subtitle?: string | null;
   lines: ReactNode[];
-  /** Chấm trạng thái góc phải (VD: đang có ca mở) */
+  /** Nhãn trạng thái góc phải (VD: đang có ca mở) */
   badge?: ReactNode;
 }
 
-/** 1 ô địa điểm có thể bấm chọn */
+const TONES = ['brand', 'cyan', 'amber'] as const;
+
+/** 1 ô địa điểm có thể bấm chọn (mỗi điểm có tông màu nhận diện riêng) */
 export function LocationBlock({
   active,
   onClick,
   icon,
   item,
   compact,
+  tone = 'brand',
 }: {
   compact?: boolean;
   active: boolean;
   onClick: () => void;
   icon: ReactNode;
   item: LocationBlockItem;
+  tone?: 'all' | 'brand' | 'cyan' | 'amber';
 }) {
+  const pillBg =
+    tone === 'cyan' ? 'var(--cyan)' : tone === 'amber' ? 'var(--amber)' : tone === 'all' ? 'var(--primary)' : 'var(--brand)';
+  const pillInk = tone === 'all' ? '#ffffff' : '#171717';
   return (
-    <div
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
       aria-pressed={active}
+      data-tone={tone}
       onClick={onClick}
-      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()}
-      style={{
-        cursor: 'pointer',
-        height: '100%',
-        borderRadius: 12,
-        padding: compact ? 12 : 16,
-        background: active ? '#fff5f6' : '#fff',
-        border: `${active ? 2 : 1}px solid ${active ? BRAND : '#f0e6e6'}`,
-        transition: 'border-color .15s, background .15s',
-        position: 'relative',
-      }}
+      className={`loc-card${compact ? ' compact' : ''}${active ? ' active' : ''}`}
     >
-      <Space align="start" size={12} style={{ width: '100%' }}>
-        <div
-          style={{
-            width: compact ? 32 : 40,
-            height: compact ? 32 : 40,
-            borderRadius: 10,
-            display: 'grid',
-            placeItems: 'center',
-            fontSize: 18,
-            flexShrink: 0,
-            background: active ? BRAND : '#f6f0f0',
-            color: active ? '#fff' : BRAND,
-          }}
-        >
-          {icon}
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>
-            {item.title} {active && <CheckCircleFilled style={{ color: BRAND, fontSize: 14 }} />}
-          </div>
-          {item.badge && <div style={{ margin: '4px 0 2px' }}>{item.badge}</div>}
-          {item.subtitle && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>{item.subtitle}</div>}
-          <div style={{ marginTop: 6, fontSize: 13, color: '#444', lineHeight: 1.6 }}>
-            {item.lines.map((l, i) => (
-              <div key={i}>{l}</div>
-            ))}
-          </div>
-        </div>
-      </Space>
-    </div>
+      <span className="loc-icon-box" aria-hidden="true">
+        {icon}
+      </span>
+      <span style={{ minWidth: 0, flex: 1, display: 'block' }}>
+        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15.5, color: 'var(--text)' }}>
+            {item.title}
+          </span>
+          {active && (
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                padding: '1px 7px',
+                background: pillBg,
+                color: pillInk,
+                borderRadius: 'var(--radius-sm)',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              Đang chọn
+            </span>
+          )}
+        </span>
+        {item.badge && <span style={{ display: 'block', margin: '4px 0 2px' }}>{item.badge}</span>}
+        {item.subtitle && <span style={{ display: 'block', color: 'var(--text-muted)', fontSize: 12 }}>{item.subtitle}</span>}
+        <span style={{ display: 'block', marginTop: 6, fontSize: 13, color: 'var(--text)', lineHeight: 1.55 }} className="num">
+          {item.lines.map((l, i) => (
+            <span key={i} style={{ display: 'block' }}>
+              {l}
+            </span>
+          ))}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -91,11 +92,12 @@ export default function LocationBlocks({
   onSelect: (k: LocationKey) => void;
 }) {
   const screens = Grid.useBreakpoint();
-  // Điện thoại: dải trượt ngang (block sau ló ra một chút để biết còn nữa), không chiếm cả màn hình
+  const toneFor = (it: LocationBlockItem, idx: number) =>
+    it.key === 'ALL' ? ('all' as const) : TONES[(idx - (items[0]?.key === 'ALL' ? 1 : 0)) % TONES.length];
   if (!screens.sm) {
     return (
       <div className="loc-strip">
-        {items.map((it) => (
+        {items.map((it, idx) => (
           <div key={String(it.key)} className="loc-strip-item">
             <LocationBlock
               compact
@@ -103,6 +105,7 @@ export default function LocationBlocks({
               onClick={() => onSelect(it.key)}
               icon={it.key === 'ALL' ? <AppstoreOutlined /> : <HomeOutlined />}
               item={it}
+              tone={toneFor(it, idx)}
             />
           </div>
         ))}
@@ -112,13 +115,14 @@ export default function LocationBlocks({
   const span = items.length <= 4 ? { xs: 24, sm: 12, xl: 24 / items.length } : { xs: 24, sm: 12, xl: 6 };
   return (
     <Row gutter={[12, 12]}>
-      {items.map((it) => (
+      {items.map((it, idx) => (
         <Col key={String(it.key)} {...span}>
           <LocationBlock
             active={selected === it.key}
             onClick={() => onSelect(it.key)}
             icon={it.key === 'ALL' ? <AppstoreOutlined /> : <HomeOutlined />}
             item={it}
+            tone={toneFor(it, idx)}
           />
         </Col>
       ))}

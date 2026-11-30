@@ -189,6 +189,66 @@ export class CatalogService {
     return saved;
   }
 
+  /** Tra cứu ảnh sản phẩm từ Openverse & Wikimedia Commons để gắn link cho mặt hàng */
+  async searchOnlineImages(rawQuery?: string) {
+    const q = rawQuery?.trim() ?? '';
+    if (q.length < 2) return [];
+
+    type Item = { title: string; thumbUrl: string; url: string; source: 'Openverse' | 'Wikimedia' };
+    const out: Item[] = [];
+    const seen = new Set<string>();
+    const push = (it: Item) => {
+      if (!it.url.startsWith('https://') || it.url.length > 500 || seen.has(it.url)) return;
+      seen.add(it.url);
+      out.push(it);
+    };
+
+    const [ov, wm] = await Promise.allSettled([
+      fetch(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=8&mature=false`, {
+        headers: { 'User-Agent': 'MDA-SGUET/1.0' },
+        signal: AbortSignal.timeout(5000),
+      }).then((r) => (r.ok ? r.json() : null)),
+      fetch(
+        `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q)}&gsrlimit=6&prop=imageinfo&iiprop=url|mime&iiurlwidth=400&format=json`,
+        {
+          headers: { 'User-Agent': 'MDA-SGUET/1.0' },
+          signal: AbortSignal.timeout(5000),
+        },
+      ).then((r) => (r.ok ? r.json() : null)),
+    ]);
+
+    if (ov.status === 'fulfilled' && Array.isArray(ov.value?.results)) {
+      for (const r of ov.value.results as { title?: string; url?: string; thumbnail?: string }[]) {
+        const picked = r.thumbnail && r.thumbnail.length <= 500 ? r.thumbnail : r.url;
+        if (picked && r.thumbnail) {
+          push({ title: r.title?.slice(0, 80) || q, thumbUrl: r.thumbnail, url: picked, source: 'Openverse' });
+        }
+      }
+    }
+
+    if (wm.status === 'fulfilled' && wm.value?.query?.pages) {
+      const pages = Object.values(wm.value.query.pages) as {
+        title?: string;
+        imageinfo?: { url?: string; thumburl?: string; mime?: string }[];
+      }[];
+      for (const p of pages) {
+        const info = p.imageinfo?.[0];
+        if (!info?.mime || !/^image\/(jpeg|png|webp)/.test(info.mime)) continue;
+        const picked = info.thumburl && info.thumburl.length <= 500 ? info.thumburl : info.url;
+        if (picked && info.thumburl) {
+          push({
+            title: (p.title ?? q).replace(/^File:/, '').slice(0, 80),
+            thumbUrl: info.thumburl,
+            url: picked,
+            source: 'Wikimedia',
+          });
+        }
+      }
+    }
+
+    return out.slice(0, 12);
+  }
+
   /** Tải ảnh sản phẩm lên server (ảnh public, hiển thị ở màn bán hàng) */
   async uploadProductImage(id: number, file: Express.Multer.File | undefined) {
     const p = await this.products.findOneBy({ id });
@@ -232,6 +292,12 @@ export class CatalogController {
   @Get('products/categories')
   categories() {
     return this.service.categories();
+  }
+
+  @AdminOnly()
+  @Get('products/image-search')
+  searchImages(@Query('q') q?: string) {
+    return this.service.searchOnlineImages(q);
   }
 
   @AdminOnly()

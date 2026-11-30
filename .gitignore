@@ -3,3 +3,6 @@ dist
 .env
 *.tsbuildinfo
 .DS_Store
+.pgdata
+uploads
+

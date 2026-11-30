@@ -1,19 +1,5 @@
-import {
-  CalendarOutlined,
-  CarryOutOutlined,
-  EnvironmentOutlined,
-  GiftOutlined,
-  IdcardOutlined,
-  KeyOutlined,
-  LogoutOutlined,
-  MailOutlined,
-  PhoneOutlined,
-  ShoppingOutlined,
-  TeamOutlined,
-  UserOutlined,
-} from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, Col, Row, Skeleton, Typography } from 'antd';
+import { Button, Card, Skeleton, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -25,26 +11,11 @@ import { initials, money } from '../utils/format';
 
 const ZONE: Record<string, string> = { CITY: 'Nội thành (G3 · GD4)', HOA_LAC: 'Hoà Lạc' };
 
-
-function InfoRow({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+function InfoRow({ label, numeric, children }: { label: string; numeric?: boolean; children: ReactNode }) {
   return (
     <div className="profile-row">
-      <span className="profile-row-icon">{icon}</span>
       <span className="profile-row-label">{label}</span>
-      <span className="profile-row-value">{children}</span>
-    </div>
-  );
-}
-
-function Stat({ icon, value, label, sub, onClick }: { icon: ReactNode; value: ReactNode; label: string; sub?: string; onClick?: () => void }) {
-  return (
-    <div className={`profile-stat${onClick ? ' clickable' : ''}`} onClick={onClick} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined}>
-      <span className="profile-stat-icon">{icon}</span>
-      <div>
-        <div className="profile-stat-value">{value}</div>
-        <div className="profile-stat-label">{label}</div>
-        {sub && <div className="profile-stat-sub">{sub}</div>}
-      </div>
+      <span className={`profile-row-value${numeric ? ' num' : ''}`}>{children}</span>
     </div>
   );
 }
@@ -59,6 +30,8 @@ export default function ProfilePage() {
 
   return (
     <div style={{ maxWidth: 720, margin: '0 auto' }}>
+      <h1 className="page-title">Trang cá nhân</h1>
+
       <div className="profile-hero">
         {isLoading || !p ? (
           <Skeleton active avatar paragraph={{ rows: 1 }} />
@@ -69,7 +42,7 @@ export default function ProfilePage() {
               <div className="profile-name">{p.fullName}</div>
               <div className="profile-chips">
                 {p.department && <span className="profile-chip">{p.department}</span>}
-                {p.cohort && <span className="profile-chip">Thế hệ {p.cohort}</span>}
+                {p.cohort && <span className="profile-chip num">Thế hệ {p.cohort}</span>}
                 <span className="profile-chip strong">{p.role === 'ADMIN' ? 'Admin' : 'Nhân sự'}</span>
               </div>
             </div>
@@ -78,20 +51,28 @@ export default function ProfilePage() {
       </div>
 
       {p && (
-        <Row gutter={[10, 10]} style={{ marginBottom: 12 }}>
-          <Col xs={12} md={6}>
-            <Stat icon={<CalendarOutlined />} value={p.stats.upcomingShifts} label="Ca sắp tới" onClick={() => navigate('/my-shifts')} />
-          </Col>
-          <Col xs={12} md={6}>
-            <Stat icon={<CarryOutOutlined />} value={p.stats.shiftsWorked} label="Ca đã trực" />
-          </Col>
-          <Col xs={12} md={6}>
-            <Stat icon={<ShoppingOutlined />} value={p.stats.ordersSold} label="Đơn đã bán" sub={p.stats.salesAmount ? money(p.stats.salesAmount) : undefined} />
-          </Col>
-          <Col xs={12} md={6}>
-            <Stat icon={<GiftOutlined />} value={p.stats.donationsReceived} label="Lượt quyên góp đã nhận" />
-          </Col>
-        </Row>
+        <div className="ledger-strip" style={{ marginBottom: 12 }}>
+          <button type="button" className="ledger-cell primary" onClick={() => navigate('/my-shifts')}>
+            <span className="ledger-label">Ca sắp tới</span>
+            <span className="ledger-value num font-display">{p.stats.upcomingShifts}</span>
+            <span className="ledger-sub" style={{ color: 'var(--brand-dark)', fontWeight: 600 }}>
+              Xem ca của tôi →
+            </span>
+          </button>
+          <div className="ledger-cell">
+            <span className="ledger-label">Ca đã trực</span>
+            <span className="ledger-value num font-display">{p.stats.shiftsWorked}</span>
+          </div>
+          <div className="ledger-cell">
+            <span className="ledger-label">Đơn đã bán</span>
+            <span className="ledger-value num font-display">{p.stats.ordersSold}</span>
+            {p.stats.salesAmount > 0 && <span className="ledger-sub num">{money(p.stats.salesAmount)}</span>}
+          </div>
+          <div className="ledger-cell">
+            <span className="ledger-label">Lượt quyên góp</span>
+            <span className="ledger-value num font-display">{p.stats.donationsReceived}</span>
+          </div>
+        </div>
       )}
 
       <Card size="small" title="Thông tin của bạn" style={{ marginBottom: 12 }}>
@@ -99,28 +80,22 @@ export default function ProfilePage() {
           <Skeleton active />
         ) : (
           <>
-            <InfoRow icon={<UserOutlined />} label="Họ tên">
-              {p.fullName}
-            </InfoRow>
-            <InfoRow icon={<TeamOutlined />} label="Ban">
-              {p.department ?? empty}
-            </InfoRow>
-            <InfoRow icon={<IdcardOutlined />} label="Thế hệ">
+            <InfoRow label="Họ tên">{p.fullName}</InfoRow>
+            <InfoRow label="Ban">{p.department ?? empty}</InfoRow>
+            <InfoRow label="Thế hệ" numeric>
               {p.cohort ?? empty}
             </InfoRow>
-            <InfoRow icon={<MailOutlined />} label="Email">
-              {p.email ? <a href={`mailto:${p.email}`}>{p.email}</a> : empty}
-            </InfoRow>
-            <InfoRow icon={<PhoneOutlined />} label="Số điện thoại">
+            <InfoRow label="Email">{p.email ? <a href={`mailto:${p.email}`}>{p.email}</a> : empty}</InfoRow>
+            <InfoRow label="Số điện thoại" numeric>
               {p.phone ? <a href={`tel:${p.phone}`}>{p.phone}</a> : empty}
             </InfoRow>
-            <InfoRow icon={<EnvironmentOutlined />} label="Khu vực trực">
-              {p.zone ? ZONE[p.zone] : 'Mọi điểm bán'}
+            <InfoRow label="Khu vực trực">{p.zone ? ZONE[p.zone] : 'Mọi điểm bán'}</InfoRow>
+            <InfoRow label="Tên đăng nhập">
+              <Typography.Text code className="num">
+                {p.username}
+              </Typography.Text>
             </InfoRow>
-            <InfoRow icon={<KeyOutlined />} label="Tên đăng nhập">
-              <Typography.Text code>{p.username}</Typography.Text>
-            </InfoRow>
-            <Typography.Paragraph type="secondary" style={{ fontSize: 12, margin: '10px 0 0' }}>
+            <Typography.Paragraph type="secondary" style={{ fontSize: 12.5, margin: '10px 0 0' }}>
               Thông tin do admin nhập. Nếu sai, nhắn admin để sửa giúp bạn.
             </Typography.Paragraph>
           </>
@@ -128,10 +103,10 @@ export default function ProfilePage() {
       </Card>
 
       <div className="profile-actions">
-        <Button size="large" icon={<KeyOutlined />} onClick={() => setPwdOpen(true)}>
+        <Button size="large" onClick={() => setPwdOpen(true)}>
           Đổi mật khẩu
         </Button>
-        <Button size="large" danger icon={<LogoutOutlined />} onClick={logout}>
+        <Button size="large" danger onClick={logout}>
           Đăng xuất
         </Button>
       </div>

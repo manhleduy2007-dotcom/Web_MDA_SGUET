@@ -11,7 +11,6 @@ type Props<T> = TableProps<T> & {
 
 /**
  * Bảng trên máy tính, danh sách thẻ trên điện thoại.
- * Dùng chung props của antd Table (dataSource, loading, pagination...) để 2 chế độ luôn giống dữ liệu.
  */
 export default function ResponsiveTable<T extends object>({ renderCard, cardBelow = 'md', ...table }: Props<T>) {
   const screens = Grid.useBreakpoint();
@@ -25,7 +24,6 @@ export default function ResponsiveTable<T extends object>({ renderCard, cardBelo
   const keyOf = (r: T, i: number) =>
     typeof rowKey === 'function' ? rowKey(r, i) : rowKey ? String((r as Record<string, unknown>)[rowKey as string]) : String(i);
 
-  // Phân trang phía client khi Table không có total (dữ liệu đã có đủ)
   const serverSide = !!p && p.total !== undefined && !!p.onChange;
   const pageSize = (p && p.pageSize) || 10;
   const current = (p && p.current) || 1;
@@ -61,9 +59,11 @@ export default function ResponsiveTable<T extends object>({ renderCard, cardBelo
 /** Dòng "nhãn – giá trị" trong thẻ */
 export function CardRow({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14, padding: '2px 0' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13.5, padding: '3px 0' }}>
       <span style={{ color: 'var(--text-muted)', flexShrink: 0 }}>{label}</span>
-      <span style={{ textAlign: 'right', minWidth: 0 }}>{children}</span>
+      <span className="num" style={{ textAlign: 'right', minWidth: 0, fontWeight: 500 }}>
+        {children}
+      </span>
     </div>
   );
 }

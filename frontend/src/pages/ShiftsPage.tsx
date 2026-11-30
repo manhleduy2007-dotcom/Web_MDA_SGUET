@@ -1,27 +1,13 @@
-import {
-  CalendarOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  LeftOutlined,
-  LoginOutlined,
-  PlusOutlined,
-  RightOutlined,
-  StarFilled,
-  TeamOutlined,
-  ThunderboltOutlined,
-} from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, LeftOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Alert,
   App,
   Button,
   Card,
   DatePicker,
-  Divider,
   Empty,
   Form,
   Input,
-  InputNumber,
   Modal,
   Popconfirm,
   Row,
@@ -33,189 +19,17 @@ import {
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { del, errorMessage, get, patch, post } from '../api/client';
-import type { Discrepancy, LocationOverview, Paginated, ScheduleView, Shift, ShiftStatus } from '../api/types';
+import type { LocationOverview, Paginated, ScheduleView, Shift, ShiftStatus } from '../api/types';
 import LocationBlocks, { type LocationKey } from '../components/LocationBlocks';
-import StockCheckTable, { checksPayload, type CheckValues } from '../components/StockCheckTable';
-import { useAuth } from '../hooks/auth';
-import { useOverview, useStocks, useUserOptions, useWarehouses } from '../hooks/queries';
-import { dateTime, money, moneyInput } from '../utils/format';
+import OpenShiftModal, { DiscrepancyAlert, type OpenShiftTarget } from '../components/OpenShiftModal';
 import ResponsiveTable from '../components/ResponsiveTable';
+import { useAuth } from '../hooks/auth';
+import { useOverview, useUserOptions } from '../hooks/queries';
+import { dateTime, money, SHIFT_STATUS, vnNowHm, vnToday } from '../utils/format';
 
-const BRAND = 'var(--brand)';
-
-export function DiscrepancyAlert({ items, title }: { items: Discrepancy[]; title: string }) {
-  if (!items.length) return null;
-  return (
-    <Alert
-      type="error"
-      showIcon
-      message={title}
-      description={
-        <ul style={{ margin: 0, paddingLeft: 18 }}>
-          {items.map((d) => (
-            <li key={d.productId}>
-              {d.productName}: hệ thống {d.expectedQty}, thực tế {d.actualQty} ({d.diff > 0 ? '+' : ''}
-              {d.diff})
-            </li>
-          ))}
-        </ul>
-      }
-    />
-  );
-}
-
-// ---------------- Mở ca / nhận ca ----------------
-
-interface OpenTarget {
-  warehouseId?: number;
-  schedule?: ScheduleView;
-}
-
-function OpenShiftModal({ target, onClose }: { target: OpenTarget | null; onClose: () => void }) {
-  const { message, modal } = App.useApp();
-  const qc = useQueryClient();
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const [form] = Form.useForm();
-  const [submitting, setSubmitting] = useState(false);
-  const open = !!target;
-  const schedule = target?.schedule;
-  const watchedWh: number | undefined = Form.useWatch('warehouseId', form);
-  const warehouseId = schedule?.warehouseId ?? target?.warehouseId ?? watchedWh;
-  const { data: warehouses = [] } = useWarehouses();
-  const { data: users = [] } = useUserOptions();
-  const { data: stocks = [] } = useStocks(open ? warehouseId : undefined);
-  const [checks, setChecks] = useState<CheckValues>({});
-
-  const { data: handover } = useQuery({
-    queryKey: ['shift-handover', warehouseId],
-    queryFn: () => get<{ openShiftId: number | null; previousShift: Shift | null; suggestedOpeningCash: number }>('/shifts/handover', { warehouseId }),
-    enabled: !!warehouseId && open,
-  });
-
-  useEffect(() => {
-    if (open) form.setFieldsValue({ warehouseId: target?.schedule?.warehouseId ?? target?.warehouseId, memberIds: [] });
-  }, [open, target, form]);
-  useEffect(() => {
-    if (handover) form.setFieldValue('openingCash', handover.suggestedOpeningCash);
-  }, [handover, form]);
-  // Mặc định "thực tế = hệ thống", người trực chỉ sửa dòng bị lệch
-  useEffect(() => {
-    setChecks(Object.fromEntries(stocks.map((s) => [s.productId, s.quantity])));
-  }, [stocks]);
-
-  const submit = async () => {
-    const v = await form.validateFields();
-    setSubmitting(true);
-    try {
-      const res = await post<{ id: number; discrepancies: Discrepancy[] }>('/shifts', {
-        warehouseId,
-        scheduleId: schedule?.id,
-        openingCash: v.openingCash ?? 0,
-        openingNote: v.openingNote?.trim() || undefined,
-        memberIds: v.memberIds ?? [],
-        stockChecks: checksPayload(checks),
-      });
-      qc.invalidateQueries({ queryKey: ['shifts'] });
-      qc.invalidateQueries({ queryKey: ['overview'] });
-      qc.invalidateQueries({ queryKey: ['schedules'] });
-      onClose();
-      form.resetFields();
-      if (res.discrepancies.length) {
-        modal.warning({
-          title: 'Có chênh lệch hàng tồn đầu ca',
-          content: (
-            <>
-              <DiscrepancyAlert items={res.discrepancies} title="Đã ghi nhận chênh lệch" />
-              <p style={{ marginTop: 12 }}>
-                <b>Hãy báo ngay lên group nhân sự</b> để xử lý.
-              </p>
-            </>
-          ),
-        });
-      } else {
-        message.success(schedule ? `Đã nhận ${schedule.label}` : 'Đã mở ca');
-      }
-      navigate(`/shifts/${res.id}`);
-    } catch (e) {
-      message.error(errorMessage(e));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <Modal
-      title={schedule ? `Nhận ${schedule.label} (${schedule.startTime}–${schedule.endTime}) · ${schedule.warehouseName}` : 'Mở ca ngoài lịch'}
-      open={open}
-      onCancel={onClose}
-      onOk={submit}
-      okText={schedule ? 'Nhận ca' : 'Mở ca'}
-      confirmLoading={submitting}
-      width={640}
-      destroyOnHidden
-    >
-      <Form form={form} layout="vertical">
-        {schedule ? (
-          <div style={{ background: '#faf7f7', borderRadius: 10, padding: 12, marginBottom: 16 }}>
-            <div>
-              <StarFilled style={{ color: '#faad14' }} /> Trưởng ca: <b>{schedule.lead?.fullName ?? '(chưa xếp – bạn sẽ là trưởng ca)'}</b>
-            </div>
-            <div style={{ marginTop: 4 }}>
-              <TeamOutlined /> Thành viên: {schedule.members.length ? schedule.members.map((m) => m.fullName).join(', ') : '(chưa xếp)'}
-            </div>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Mọi người trong lịch được tự động vào ca. Ai đến thay thì vào ca bằng nút “Vào ca”.
-            </Typography.Text>
-          </div>
-        ) : (
-          <Form.Item name="warehouseId" label="Điểm bán" rules={[{ required: true, message: 'Chọn điểm bán' }]}>
-            <Select options={warehouses.filter((w) => w.isSalesPoint).map((w) => ({ value: w.id, label: w.name }))} />
-          </Form.Item>
-        )}
-        {handover?.openShiftId && (
-          <Alert type="error" showIcon style={{ marginBottom: 16 }} message={`Điểm này đang có ca #${handover.openShiftId} chưa kết thúc – ca trước phải kết ca trước.`} />
-        )}
-        {handover?.previousShift && (
-          <Typography.Paragraph type="secondary">
-            Ca trước: #{handover.previousShift.id} – trưởng ca {handover.previousShift.lead.fullName}, kết lúc{' '}
-            {dateTime(handover.previousShift.closedAt)}, tiền mặt bàn giao <b>{money(handover.previousShift.closingCashCounted)}</b>
-            {handover.previousShift.closingNote && <> – “{handover.previousShift.closingNote}”</>}
-          </Typography.Paragraph>
-        )}
-        <Form.Item name="openingCash" label="Tiền mặt nhận bàn giao (đếm thực tế)" rules={[{ required: true }]}>
-          <InputNumber style={{ width: '100%' }} min={0} step={10000} inputMode="numeric" {...moneyInput} addonAfter="đ" />
-        </Form.Item>
-        {!schedule && (
-          <Form.Item name="memberIds" label={<><TeamOutlined />&nbsp;Thành viên trong ca (ngoài bạn)</>}>
-            <Select
-              mode="multiple"
-              showSearch
-              optionFilterProp="label"
-              options={users.filter((u) => u.id !== user?.id).map((u) => ({ value: u.id, label: `${u.fullName} (${u.username})` }))}
-            />
-          </Form.Item>
-        )}
-        <Form.Item name="openingNote" label="Ghi chú bàn giao">
-          <Input.TextArea autoSize={{ minRows: 1, maxRows: 4 }} maxLength={1000} />
-        </Form.Item>
-      </Form>
-      {warehouseId && (
-        <>
-          <Divider orientation="left" plain>
-            Kiểm đếm hàng đầu ca
-          </Divider>
-          <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
-            Đếm thực tế và sửa số nếu khác hệ thống. Chênh lệch sẽ được ghi nhận để admin xử lý.
-          </Typography.Paragraph>
-          <StockCheckTable rows={stocks} values={checks} onChange={setChecks} />
-        </>
-      )}
-    </Modal>
-  );
-}
+export { DiscrepancyAlert };
 
 // ---------------- Xếp ca (admin) ----------------
 
@@ -295,10 +109,10 @@ function ScheduleModal({
             <TimePicker.RangePicker format="HH:mm" minuteStep={15} order style={{ width: '100%' }} />
           </Form.Item>
         </Row>
-        <Form.Item name="leadId" label={<><StarFilled style={{ color: '#faad14' }} />&nbsp;Trưởng ca (kiểm đầu ca, chốt cuối ca)</>}>
+        <Form.Item name="leadId" label="Trưởng ca (kiểm đầu ca, chốt cuối ca)">
           <Select allowClear showSearch optionFilterProp="label" options={userOptions} placeholder="Chọn trưởng ca" />
         </Form.Item>
-        <Form.Item name="memberIds" label={<><TeamOutlined />&nbsp;Thành viên</>}>
+        <Form.Item name="memberIds" label="Thành viên">
           <Select mode="multiple" showSearch optionFilterProp="label" options={userOptions.filter((u) => u.value !== leadId)} placeholder="Chọn người trực" />
         </Form.Item>
         <Form.Item name="note" label="Ghi chú">
@@ -313,15 +127,16 @@ function ScheduleModal({
 
 type SlotState = 'running' | 'done' | 'upcoming' | 'missed' | 'now';
 
-function slotState(s: ScheduleView, now: Dayjs): SlotState {
+function slotState(s: ScheduleView, today: string, nowHm: string): SlotState {
   if (s.shift?.status === 'OPEN') return 'running';
   if (s.shift?.status === 'CLOSED') return 'done';
-  const start = dayjs(`${s.date} ${s.startTime}`);
-  const end = dayjs(`${s.date} ${s.endTime}`);
-  // Ca hỗ trợ (setup / thu dọn) không mở ca bán → chỉ theo giờ
-  if (s.kind === 'SUPPORT') return now.isAfter(end) ? 'done' : now.isAfter(start) ? 'running' : 'upcoming';
-  if (now.isAfter(end)) return 'missed';
-  if (now.isAfter(start.subtract(15, 'minute'))) return 'now';
+  if (s.date > today) return 'upcoming';
+  if (s.date < today) return s.kind === 'SUPPORT' ? 'done' : 'missed';
+  // Cùng ngày (Hôm nay)
+  if (s.kind === 'SUPPORT') return nowHm > s.endTime ? 'done' : nowHm >= s.startTime ? 'running' : 'upcoming';
+  if (nowHm > s.endTime) return 'missed';
+  const openFrom = dayjs(`${s.date} ${s.startTime}`).subtract(15, 'minute').format('HH:mm');
+  if (nowHm >= openFrom) return 'now';
   return 'upcoming';
 }
 
@@ -335,6 +150,8 @@ const STATE_TAG: Record<SlotState, { color: string; text: string }> = {
 
 function ScheduleRow({
   s,
+  today,
+  nowHm,
   canOpen,
   isMine,
   isAdmin,
@@ -344,6 +161,8 @@ function ScheduleRow({
   onDelete,
 }: {
   s: ScheduleView;
+  today: string;
+  nowHm: string;
   canOpen: boolean;
   isMine: boolean;
   isAdmin: boolean;
@@ -352,7 +171,7 @@ function ScheduleRow({
   onEdit: () => void;
   onDelete: () => void;
 }) {
-  const state = slotState(s, dayjs());
+  const state = slotState(s, today, nowHm);
   const tag = STATE_TAG[state];
   return (
     <div
@@ -362,59 +181,75 @@ function ScheduleRow({
         gap: 14,
         alignItems: 'center',
         padding: '12px 14px',
-        borderRadius: 12,
-        border: `1px solid ${isMine ? '#ffccc7' : '#f0f0f0'}`,
-        background: state === 'running' ? '#f6ffed' : isMine ? '#fff7f7' : '#fff',
+        borderRadius: 'var(--radius)',
+        border: '1px solid var(--border-subtle)',
+        borderLeft:
+          state === 'running' ? '4px solid var(--ok)' : isMine ? '4px solid var(--brand)' : '4px solid var(--cyan)',
+        background: state === 'running' ? 'var(--ok-bg)' : isMine ? 'var(--brand-soft)' : 'var(--surface)',
       }}
     >
-      <div style={{ width: 92, flexShrink: 0 }}>
-        <div style={{ fontWeight: 700, fontSize: 15 }}>{s.label}</div>
-        <div style={{ color: '#666', fontSize: 13 }}>
+      <div style={{ width: 96, flexShrink: 0 }}>
+        <div className="font-display" style={{ fontWeight: 700, fontSize: 15 }}>
+          {s.label}
+        </div>
+        <div className="num" style={{ color: 'var(--text-muted)', fontSize: 13 }}>
           {s.startTime}–{s.endTime}
         </div>
       </div>
       <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-        <Space size={6} wrap style={{ marginBottom: 4 }}>
+        <Space size={6} wrap style={{ marginBottom: 6 }}>
           <Tag color={tag.color} style={{ marginInlineEnd: 0 }}>
             {tag.text}
           </Tag>
           {s.kind === 'SUPPORT' && (
-            <Tag color="green" style={{ marginInlineEnd: 0 }}>
+            <Tag color="cyan" style={{ marginInlineEnd: 0 }}>
               Hỗ trợ
             </Tag>
           )}
           {showLocation && <Tag style={{ marginInlineEnd: 0 }}>{s.warehouseName}</Tag>}
           {isMine && (
-            <Tag color="red" style={{ marginInlineEnd: 0 }}>
+            <Tag color="blue" style={{ marginInlineEnd: 0 }}>
               Ca của bạn
             </Tag>
           )}
         </Space>
-        <div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
           {s.lead ? (
-            <Tag icon={<StarFilled style={{ color: '#faad14' }} />} color="gold" style={{ fontWeight: 600 }}>
-              {s.lead.fullName}
+            <Tag color="gold" style={{ fontWeight: 700, marginInlineEnd: 0 }}>
+              Trưởng ca: {s.lead.fullName}
             </Tag>
           ) : (
-            <Typography.Text type="secondary" style={{ marginRight: 8 }}>
+            <Typography.Text type="secondary" style={{ marginRight: 6, fontSize: 13 }}>
               Chưa có trưởng ca
             </Typography.Text>
           )}
           {s.members.map((m) => (
-            <Tag key={m.id}>{m.fullName}</Tag>
+            <Tag key={m.id} style={{ marginInlineEnd: 0 }}>
+              {m.fullName}
+            </Tag>
           ))}
-          {!s.lead && !s.members.length && <Typography.Text type="secondary">· chưa xếp người</Typography.Text>}
+          {!s.lead && !s.members.length && (
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+              · chưa xếp người
+            </Typography.Text>
+          )}
         </div>
-        {s.note && <Typography.Text type="secondary" style={{ fontSize: 12 }}>📝 {s.note}</Typography.Text>}
+        {s.note && (
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>
+            Ghi chú: {s.note}
+          </div>
+        )}
       </div>
       <Space wrap>
         {s.shift ? (
           <Link to={`/shifts/${s.shift.id}`}>
-            <Button>Xem ca #{s.shift.id}</Button>
+            <Button>
+              Xem ca <span className="num">#{s.shift.id}</span>
+            </Button>
           </Link>
         ) : (
           canOpen && (
-            <Button type="primary" icon={<LoginOutlined />} onClick={onOpen}>
+            <Button type="primary" className="cta-accent" onClick={onOpen}>
               Nhận ca
             </Button>
           )
@@ -440,11 +275,13 @@ export default function ShiftsPage() {
   const { user, isAdmin } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
-  const [date, setDate] = useState<Dayjs>(dayjs());
+  const todayStr = vnToday();
+  const nowHm = vnNowHm();
+  const [date, setDate] = useState<Dayjs>(() => dayjs(vnToday()));
   const dateStr = date.format('YYYY-MM-DD');
-  const isToday = date.isSame(dayjs(), 'day');
+  const isToday = dateStr === todayStr;
   const [selected, setSelected] = useState<LocationKey>('ALL');
-  const [openTarget, setOpenTarget] = useState<OpenTarget | null>(null);
+  const [openTarget, setOpenTarget] = useState<OpenShiftTarget | null>(null);
   const [editing, setEditing] = useState<ScheduleView | 'new' | null>(null);
   const [joining, setJoining] = useState<number | null>(null);
   const [page, setPage] = useState(1);
@@ -520,19 +357,23 @@ export default function ShiftsPage() {
       ],
     },
     ...overview.map((o: LocationOverview) => {
-      const next = o.schedules.find((s) => !s.shift && dayjs(`${s.date} ${s.endTime}`).isAfter(dayjs()));
+      const next = o.schedules.find(
+        (s) => !s.shift && (s.date > todayStr || (s.date === todayStr && s.endTime > nowHm)),
+      );
       return {
         key: o.warehouseId,
         title: o.name,
         subtitle: o.address,
-        badge: o.openShift ? <Tag color="green">● Đang trực</Tag> : undefined,
+        badge: o.openShift ? <Tag color="green">Đang trực</Tag> : undefined,
         lines: [
           o.openShift ? (
             <>
               {o.openShift.scheduleLabel ?? 'Ca'} · trưởng ca <b>{o.openShift.leadName}</b> · {o.openShift.members.length} người
             </>
           ) : next ? (
-            <>Ca tiếp theo: <b>{next.label}</b> lúc {next.startTime}</>
+            <>
+              Ca tiếp theo: <b>{next.label}</b> lúc {next.startTime}
+            </>
           ) : (
             <span style={{ color: 'var(--text-muted)' }}>Không có ca mở</span>
           ),
@@ -546,34 +387,32 @@ export default function ShiftsPage() {
 
   return (
     <>
-      <Row justify="space-between" align="middle" style={{ marginBottom: 16, gap: 12 }}>
+      <div className="page-header">
         <div>
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            Ca trực
-          </Typography.Title>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <h1 className="page-title">Ca trực</h1>
+          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
             Chọn một điểm để xem lịch trực trong ngày: ai trực, ca nào đang mở
           </Typography.Text>
         </div>
         <Space wrap>
           <Space.Compact>
             <Button icon={<LeftOutlined />} onClick={() => setDate((d) => d.subtract(1, 'day'))} aria-label="Ngày trước" />
-            <DatePicker value={date} onChange={(d) => d && setDate(d)} format="dddd DD/MM" allowClear={false} suffixIcon={<CalendarOutlined />} />
+            <DatePicker value={date} onChange={(d) => d && setDate(d)} format="dddd DD/MM" allowClear={false} />
             <Button icon={<RightOutlined />} onClick={() => setDate((d) => d.add(1, 'day'))} aria-label="Ngày sau" />
           </Space.Compact>
-          {!isToday && <Button onClick={() => setDate(dayjs())}>Hôm nay</Button>}
+          {!isToday && <Button onClick={() => setDate(dayjs(todayStr))}>Hôm nay</Button>}
           {isAdmin && (
-            <Button icon={<PlusOutlined />} onClick={() => setOpenTarget({ warehouseId: warehouseId })}>
+            <Button icon={<PlusOutlined />} onClick={() => setOpenTarget({ warehouseId })}>
               Mở ca ngoài lịch
             </Button>
           )}
           {!isAdmin && (
             <Link to="/my-shifts">
-              <Button icon={<CalendarOutlined />}>Ca của tôi / đổi ca</Button>
+              <Button>Ca của tôi / đổi ca</Button>
             </Link>
           )}
         </Space>
-      </Row>
+      </div>
 
       <LocationBlocks
         items={blockItems}
@@ -586,55 +425,46 @@ export default function ShiftsPage() {
 
       {/* Ca đang mở tại điểm đã chọn */}
       {current?.openShift && (
-        <Card style={{ marginTop: 16, borderColor: '#b7eb8f', background: '#f6ffed' }} styles={{ body: { padding: 16 } }}>
-          <Row justify="space-between" align="middle" style={{ gap: 12 }}>
-            <div>
-              <div style={{ fontWeight: 700 }}>
-                <ThunderboltOutlined style={{ color: '#389e0d' }} /> Đang trực tại {current.name}
-                {current.openShift.scheduleLabel && ` · ${current.openShift.scheduleLabel}`}
-              </div>
-              <div style={{ marginTop: 6 }}>
-                <Tag icon={<StarFilled style={{ color: '#faad14' }} />} color="gold">
-                  {current.openShift.leadName}
-                </Tag>
-                {current.openShift.members
-                  .filter((m) => m.fullName !== current.openShift!.leadName)
-                  .map((m) => (
-                    <Tag key={m.id} color={m.id === user?.id ? 'red' : undefined}>
-                      {m.fullName}
-                    </Tag>
-                  ))}
-              </div>
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                Mở lúc {dateTime(current.openShift.openedAt)} · hôm nay {current.stats.orders} đơn · {money(current.stats.revenue)}
-              </Typography.Text>
+        <div className="shift-strip tone-ok" style={{ marginTop: 16, marginBottom: 0 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 800, fontSize: 15 }}>
+              Đang trực tại {current.name}
+              {current.openShift.scheduleLabel && ` · ${current.openShift.scheduleLabel}`}
             </div>
-            <Space>
-              {!current.openShift.members.some((m) => m.id === user?.id) &&
-                // Chỉ người có tên trong lịch của ca này (hoặc admin) mới vào được
-                (isAdmin || current.schedules.some((sc) => sc.shift?.id === current.openShift!.id && inSchedule(sc))) && (
-                <Button type="primary" icon={<LoginOutlined />} loading={joining === current.openShift.id} onClick={() => join(current.openShift!.id)}>
+            <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              <Tag color="gold" style={{ marginInlineEnd: 0 }}>
+                Trưởng ca: {current.openShift.leadName}
+              </Tag>
+              {current.openShift.members
+                .filter((m) => m.fullName !== current.openShift!.leadName)
+                .map((m) => (
+                  <Tag key={m.id} color={m.id === user?.id ? 'blue' : undefined} style={{ marginInlineEnd: 0 }}>
+                    {m.fullName}
+                  </Tag>
+                ))}
+            </div>
+            <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
+              Mở lúc {dateTime(current.openShift.openedAt)} · hôm nay {current.stats.orders} đơn · {money(current.stats.revenue)}
+            </div>
+          </div>
+          <Space>
+            {!current.openShift.members.some((m) => m.id === user?.id) &&
+              (isAdmin || current.schedules.some((sc) => sc.shift?.id === current.openShift!.id && inSchedule(sc))) && (
+                <Button type="primary" className="cta-accent" loading={joining === current.openShift.id} onClick={() => join(current.openShift!.id)}>
                   Vào ca
                 </Button>
               )}
-              <Link to={`/shifts/${current.openShift.id}`}>
-                <Button>Chi tiết ca</Button>
-              </Link>
-            </Space>
-          </Row>
-        </Card>
+            <Link to={`/shifts/${current.openShift.id}`}>
+              <Button>Chi tiết ca</Button>
+            </Link>
+          </Space>
+        </div>
       )}
 
       {/* Lịch trực */}
       <Card
         style={{ marginTop: 16 }}
-        title={
-          <Space>
-            <CalendarOutlined style={{ color: BRAND }} />
-            Lịch trực {isToday ? 'hôm nay' : date.format('dddd DD/MM')}
-            {current && ` · ${current.name}`}
-          </Space>
-        }
+        title={`Lịch trực ${isToday ? 'hôm nay' : date.format('dddd DD/MM')}${current ? ` · ${current.name}` : ''}`}
         extra={
           isAdmin &&
           current && (
@@ -666,11 +496,17 @@ export default function ShiftsPage() {
               <ScheduleRow
                 key={s.id}
                 s={s}
+                today={todayStr}
+                nowHm={nowHm}
                 showLocation={selected === 'ALL'}
                 isMine={inSchedule(s)}
                 isAdmin={isAdmin}
                 canOpen={
-                  s.kind !== 'SUPPORT' && isToday && !openShiftAt(s.warehouseId) && (isAdmin || inSchedule(s)) && slotState(s, dayjs()) !== 'missed'
+                  s.kind !== 'SUPPORT' &&
+                  isToday &&
+                  !openShiftAt(s.warehouseId) &&
+                  (isAdmin || inSchedule(s)) &&
+                  slotState(s, todayStr, nowHm) !== 'missed'
                 }
                 onOpen={() => setOpenTarget({ schedule: s })}
                 onEdit={() => {
@@ -691,19 +527,22 @@ export default function ShiftsPage() {
             <Link to={`/shifts/${s.id}`} style={{ color: 'inherit', display: 'block' }}>
               <div className="m-card-head">
                 <div>
-                  <b>#{s.id}</b> · {s.schedule ? `${s.schedule.label} (${s.schedule.startTime}–${s.schedule.endTime})` : 'Ngoài lịch'}
+                  <b className="num">#{s.id}</b> ·{' '}
+                  <span className="num">{s.schedule ? `${s.schedule.label} (${s.schedule.startTime}–${s.schedule.endTime})` : 'Ngoài lịch'}</span>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     {selected === 'ALL' ? `${s.warehouse?.name} · ` : ''}Trưởng ca: {s.lead?.fullName ?? '—'}
                   </div>
                 </div>
-                {s.status === 'OPEN' ? <Tag color="green" style={{ marginInlineEnd: 0 }}>Đang mở</Tag> : <Tag style={{ marginInlineEnd: 0 }}>Đã kết</Tag>}
+                <Tag color={SHIFT_STATUS[s.status].color} style={{ marginInlineEnd: 0 }}>
+                  {SHIFT_STATUS[s.status].label}
+                </Tag>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                 {dateTime(s.openedAt)}
                 {s.closedAt ? ` → ${dateTime(s.closedAt)}` : ''}
               </div>
               {s.closingCashCounted !== null && (
-                <div style={{ marginTop: 4, fontSize: 13 }}>
+                <div className="num" style={{ marginTop: 4, fontSize: 13 }}>
                   Tiền mặt bàn giao: <b>{money(s.closingCashCounted)}</b>
                 </div>
               )}
@@ -716,18 +555,37 @@ export default function ShiftsPage() {
           scroll={{ x: 760 }}
           pagination={{ current: page, pageSize: 10, total: history?.total, onChange: setPage, hideOnSinglePage: true }}
           columns={[
-            { title: '#', dataIndex: 'id', render: (id) => <Link to={`/shifts/${id}`}>#{id}</Link> },
-            { title: 'Ca', key: 'sc', render: (_, s) => (s.schedule ? `${s.schedule.label} (${s.schedule.startTime}–${s.schedule.endTime})` : 'Ngoài lịch') },
+            {
+              title: '#',
+              dataIndex: 'id',
+              render: (id) => (
+                <Link to={`/shifts/${id}`} className="num">
+                  #{id}
+                </Link>
+              ),
+            },
+            {
+              title: 'Ca',
+              key: 'sc',
+              render: (_, s) => (
+                <span className="num">{s.schedule ? `${s.schedule.label} (${s.schedule.startTime}–${s.schedule.endTime})` : 'Ngoài lịch'}</span>
+              ),
+            },
             ...(selected === 'ALL' ? [{ title: 'Điểm bán', dataIndex: ['warehouse', 'name'] }] : []),
             { title: 'Trưởng ca', dataIndex: ['lead', 'fullName'] },
-            { title: 'Mở', dataIndex: 'openedAt', render: dateTime },
-            { title: 'Kết', dataIndex: 'closedAt', render: dateTime },
+            { title: 'Mở', dataIndex: 'openedAt', render: (v) => <span className="num">{dateTime(v)}</span> },
+            { title: 'Kết', dataIndex: 'closedAt', render: (v) => <span className="num">{dateTime(v)}</span> },
             {
               title: 'Trạng thái',
               dataIndex: 'status',
-              render: (v: ShiftStatus) => (v === 'OPEN' ? <Tag color="green">Đang mở</Tag> : <Tag>Đã kết</Tag>),
+              render: (v: ShiftStatus) => <Tag color={SHIFT_STATUS[v].color}>{SHIFT_STATUS[v].label}</Tag>,
             },
-            { title: 'Tiền mặt bàn giao', dataIndex: 'closingCashCounted', align: 'right', render: (v) => (v === null ? '—' : money(v)) },
+            {
+              title: 'Tiền mặt bàn giao',
+              dataIndex: 'closingCashCounted',
+              align: 'right',
+              render: (v) => <span className="num">{v === null ? '—' : money(v)}</span>,
+            },
           ]}
         />
       </Card>

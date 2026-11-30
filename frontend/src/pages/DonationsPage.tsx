@@ -1,29 +1,23 @@
 import { PlusOutlined, QrcodeOutlined, StopOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Form, Input, InputNumber, Modal, Row, Segmented, Select, Space, Tag, Typography } from 'antd';
+import { App, Button, Card, Form, Input, InputNumber, Modal, Segmented, Select, Space, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { errorMessage, get, post } from '../api/client';
 import type { Donation, DonationStatus, Paginated, PaymentMethod } from '../api/types';
 import BillImage from '../components/BillImage';
 import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
+import ResponsiveTable from '../components/ResponsiveTable';
 import { useAuth } from '../hooks/auth';
 import { useCurrentShifts } from '../hooks/queries';
-import ResponsiveTable from '../components/ResponsiveTable';
-import { dateTime, money, moneyInput, PAYMENT_METHOD } from '../utils/format';
 import { newRequestId } from '../utils/files';
-
-const STATUS: Record<DonationStatus, { label: string; color: string }> = {
-  PENDING_PAYMENT: { label: 'Chờ xác nhận', color: 'gold' },
-  CONFIRMED: { label: 'Đã nhận', color: 'green' },
-  CANCELLED: { label: 'Đã huỷ', color: 'default' },
-};
+import { dateTime, DONATION_STATUS, money, moneyInput, PAYMENT_METHOD } from '../utils/format';
 
 export default function DonationsPage() {
   const { user, isAdmin } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
   const { data: shifts = [] } = useCurrentShifts();
-  const myShifts = isAdmin ? shifts : shifts.filter((s) => s.members.some((m) => m.userId === user?.id));
+  const myShifts = isAdmin ? shifts : shifts.filter((s) => s.leadId === user?.id || s.members.some((m) => m.userId === user?.id));
 
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<DonationStatus>();
@@ -81,14 +75,12 @@ export default function DonationsPage() {
 
   return (
     <>
-      <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          Quyên góp
-        </Typography.Title>
+      <div className="page-header">
+        <h1 className="page-title">Quyên góp</h1>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>
           Nhận quyên góp
         </Button>
-      </Row>
+      </div>
       <Card>
         <Space wrap className="m-filters" style={{ marginBottom: 12 }}>
           <Input.Search
@@ -109,7 +101,7 @@ export default function DonationsPage() {
               setStatus(v);
               setPage(1);
             }}
-            options={Object.entries(STATUS).map(([value, { label }]) => ({ value, label }))}
+            options={Object.entries(DONATION_STATUS).map(([value, { label }]) => ({ value, label }))}
           />
         </Space>
         <ResponsiveTable<Donation>
@@ -117,28 +109,48 @@ export default function DonationsPage() {
             <>
               <div className="m-card-head">
                 <div style={{ minWidth: 0 }}>
-                  <Typography.Text code>{d.code}</Typography.Text>
-                  <div style={{ fontWeight: 600, marginTop: 2 }}>
+                  <Typography.Text code className="num">
+                    {d.code}
+                  </Typography.Text>
+                  <div style={{ fontWeight: 700, marginTop: 2 }}>
                     {d.donorName || 'Ẩn danh'}
-                    {d.donorPhone && <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> · {d.donorPhone}</span>}
+                    {d.donorPhone && (
+                      <span className="num" style={{ fontWeight: 400, color: 'var(--text-muted)' }}>
+                        {' '}
+                        · {d.donorPhone}
+                      </span>
+                    )}
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{dateTime(d.createdAt)}</div>
+                  <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    {dateTime(d.createdAt)}
+                  </div>
                 </div>
-                <Tag color={STATUS[d.status].color} style={{ marginInlineEnd: 0 }}>
-                  {STATUS[d.status].label}
+                <Tag color={DONATION_STATUS[d.status].color} style={{ marginInlineEnd: 0 }}>
+                  {DONATION_STATUS[d.status].label}
                 </Tag>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: '#c41d7f' }}>{money(d.amount)}</div>
+                  <div className="num" style={{ fontSize: 18, fontWeight: 800, color: 'var(--brand)' }}>
+                    {money(d.amount)}
+                  </div>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{PAYMENT_METHOD[d.paymentMethod]}</div>
                 </div>
                 {d.paymentMethod === 'TRANSFER' && d.billId && <BillImage billId={d.billId} size={48} />}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-                {d.shift ? `Ca #${d.shift.id} · ${d.shift.warehouse.name} · ` : ''}Người nhận: {d.createdBy?.fullName ?? '—'}
+                {d.shift ? (
+                  <span className="num">
+                    Ca #{d.shift.id} · {d.shift.warehouse.name} ·{' '}
+                  </span>
+                ) : null}
+                Người nhận: {d.createdBy?.fullName ?? '—'}
               </div>
-              {d.cancelReason && <Typography.Text type="danger" style={{ fontSize: 12 }}>Lý do huỷ: {d.cancelReason}</Typography.Text>}
+              {d.cancelReason && (
+                <Typography.Text type="danger" style={{ fontSize: 12 }}>
+                  Lý do huỷ: {d.cancelReason}
+                </Typography.Text>
+              )}
               {(d.status === 'PENDING_PAYMENT' || (d.status !== 'CANCELLED' && isAdmin)) && (
                 <div className="m-card-actions">
                   {d.status === 'PENDING_PAYMENT' && (
@@ -162,26 +174,43 @@ export default function DonationsPage() {
           scroll={{ x: 900 }}
           pagination={{ current: page, pageSize: 20, total: data?.total, onChange: setPage }}
           columns={[
-            { title: 'Thời gian', dataIndex: 'createdAt', render: dateTime },
-            { title: 'Mã', dataIndex: 'code', render: (v) => <Typography.Text code>{v}</Typography.Text> },
+            { title: 'Thời gian', dataIndex: 'createdAt', render: (v) => <span className="num">{dateTime(v)}</span> },
+            {
+              title: 'Mã',
+              dataIndex: 'code',
+              render: (v) => (
+                <Typography.Text code className="num">
+                  {v}
+                </Typography.Text>
+              ),
+            },
             {
               title: 'Người góp',
               dataIndex: 'donorName',
               render: (v, d) => (
                 <>
                   {v}
-                  {d.donorPhone && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{d.donorPhone}</div>}
+                  {d.donorPhone && (
+                    <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                      {d.donorPhone}
+                    </div>
+                  )}
                 </>
               ),
             },
-            { title: 'Số tiền', dataIndex: 'amount', align: 'right', render: (v) => <b>{money(v)}</b> },
+            {
+              title: 'Số tiền',
+              dataIndex: 'amount',
+              align: 'right',
+              render: (v) => <b className="num">{money(v)}</b>,
+            },
             { title: 'Hình thức', dataIndex: 'paymentMethod', render: (v: PaymentMethod) => PAYMENT_METHOD[v] },
             {
               title: 'Trạng thái',
               dataIndex: 'status',
               render: (v: DonationStatus, d) => (
                 <>
-                  <Tag color={STATUS[v].color}>{STATUS[v].label}</Tag>
+                  <Tag color={DONATION_STATUS[v].color}>{DONATION_STATUS[v].label}</Tag>
                   {d.cancelReason && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{d.cancelReason}</div>}
                 </>
               ),
@@ -191,7 +220,11 @@ export default function DonationsPage() {
               dataIndex: 'billId',
               render: (v: number | null, d) => (d.paymentMethod !== 'TRANSFER' ? '' : v ? <BillImage billId={v} size={40} /> : '—'),
             },
-            { title: 'Ca', key: 'shift', render: (_, d) => (d.shift ? `#${d.shift.id} · ${d.shift.warehouse.name}` : '—') },
+            {
+              title: 'Ca',
+              key: 'shift',
+              render: (_, d) => <span className="num">{d.shift ? `#${d.shift.id} · ${d.shift.warehouse.name}` : '—'}</span>,
+            },
             { title: 'Người nhận', dataIndex: ['createdBy', 'fullName'] },
             {
               title: '',
@@ -214,10 +247,22 @@ export default function DonationsPage() {
         />
       </Card>
 
-      <Modal title="Nhận quyên góp" open={open} onCancel={() => setOpen(false)} onOk={submit} okText={method === 'TRANSFER' ? 'Hiện QR quỹ quyên góp' : 'Đã nhận tiền mặt'} confirmLoading={busy} destroyOnHidden>
+      <Modal
+        title="Nhận quyên góp"
+        open={open}
+        onCancel={() => setOpen(false)}
+        onOk={submit}
+        okText={method === 'TRANSFER' ? 'Hiện QR quỹ quyên góp' : 'Đã nhận tiền mặt'}
+        confirmLoading={busy}
+        destroyOnHidden
+      >
         <Form form={form} layout="vertical" preserve={false} initialValues={{ paymentMethod: 'TRANSFER', shiftId: myShifts[0]?.id }}>
           <Form.Item name="shiftId" label="Ca trực" rules={[{ required: !isAdmin, message: 'Chọn ca trực' }]}>
-            <Select allowClear={isAdmin} placeholder={isAdmin ? 'Không gắn ca' : 'Chọn ca'} options={myShifts.map((s) => ({ value: s.id, label: `#${s.id} · ${s.warehouse.name}` }))} />
+            <Select
+              allowClear={isAdmin}
+              placeholder={isAdmin ? 'Không gắn ca' : 'Chọn ca'}
+              options={myShifts.map((s) => ({ value: s.id, label: `#${s.id} · ${s.warehouse.name}` }))}
+            />
           </Form.Item>
           <Form.Item name="donorName" label="Người quyên góp" rules={[{ required: true, message: 'Nhập tên' }]}>
             <Input maxLength={120} />
@@ -243,7 +288,14 @@ export default function DonationsPage() {
         </Form>
       </Modal>
 
-      <Modal title={`Huỷ ${cancelling?.code ?? ''}`} open={!!cancelling} onCancel={() => setCancelling(null)} onOk={doCancel} okText="Huỷ" okButtonProps={{ danger: true }}>
+      <Modal
+        title={`Huỷ ${cancelling?.code ?? ''}`}
+        open={!!cancelling}
+        onCancel={() => setCancelling(null)}
+        onOk={doCancel}
+        okText="Huỷ"
+        okButtonProps={{ danger: true }}
+      >
         <Input.TextArea placeholder="Lý do huỷ *" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={400} />
       </Modal>
 

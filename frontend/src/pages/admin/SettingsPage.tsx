@@ -1,6 +1,5 @@
-import { UploadOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Card, Col, Form, Input, Radio, Row, Select, Space, Switch, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Form, Input, Radio, Row, Select, Switch } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage, get, put } from '../../api/client';
 import type { AppSettings, FundSettings, FundType, QrMode } from '../../api/types';
@@ -107,8 +106,12 @@ function FundCard({ fund, value }: { fund: FundType; value: FundSettings }) {
                 <Form.Item name="bankName" hidden>
                   <Input />
                 </Form.Item>
-                <Form.Item name="accountNo" label="Số tài khoản" rules={[{ required: true, pattern: /^[0-9A-Za-z]{4,30}$/, message: 'Số tài khoản không hợp lệ' }]}>
-                  <Input />
+                <Form.Item
+                  name="accountNo"
+                  label="Số tài khoản"
+                  rules={[{ required: true, pattern: /^[0-9A-Za-z]{4,30}$/, message: 'Số tài khoản không hợp lệ' }]}
+                >
+                  <Input className="num" />
                 </Form.Item>
                 <Form.Item name="accountName" label="Tên chủ tài khoản (không dấu)">
                   <Input style={{ textTransform: 'uppercase' }} />
@@ -117,28 +120,43 @@ function FundCard({ fund, value }: { fund: FundType; value: FundSettings }) {
             )}
             {mode === 'STATIC_QR' && (
               <Form.Item label="Ảnh QR (VD: “QR góp quỹ” trong MoMo)">
-                <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => upload(e.target.files?.[0])} />
-                <Button icon={<UploadOutlined />} loading={uploading} onClick={() => fileRef.current?.click()}>
+                <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => upload(e.target.files?.[0])} />
+                <Button loading={uploading} onClick={() => fileRef.current?.click()}>
                   {value.qrImageUrl ? 'Đổi ảnh QR' : 'Tải ảnh QR lên'}
                 </Button>
               </Form.Item>
             )}
-            <Form.Item name="fundLink" label="Link xem quỹ (để nhân sự mở kiểm tra số dư)" rules={[{ type: 'url', message: 'Link phải bắt đầu bằng https://' }]}>
+            <Form.Item
+              name="fundLink"
+              label="Link xem quỹ (để nhân sự mở kiểm tra số dư)"
+              rules={[{ type: 'url', message: 'Link phải bắt đầu bằng https://' }]}
+            >
               <Input placeholder="https://…" />
             </Form.Item>
             <Button type="primary" onClick={save} loading={busy}>
-              Lưu
+              Lưu cấu hình quỹ
             </Button>
           </Form>
         </Col>
         <Col xs={24} md={10}>
-          <Typography.Text type="secondary">Xem trước</Typography.Text>
+          <div className="sec-label">Xem trước QR</div>
           {preview ? (
-            <div className="qr-box" style={{ marginTop: 8 }}>
-              <img src={preview} alt="QR xem trước" />
+            <div className="qr-box" style={{ marginTop: 8, marginBottom: 0 }}>
+              <img src={preview} alt="QR xem trước" style={{ marginBottom: 0 }} />
             </div>
           ) : (
-            <div style={{ marginTop: 8, padding: 24, border: '1px dashed #ddd', borderRadius: 12, textAlign: 'center', color: 'var(--text-muted)' }}>
+            <div
+              style={{
+                marginTop: 8,
+                padding: 24,
+                border: '1px dashed var(--border-control)',
+                borderRadius: 'var(--radius-lg)',
+                background: 'var(--surface-subtle)',
+                textAlign: 'center',
+                color: 'var(--text-muted)',
+                fontSize: 13,
+              }}
+            >
               Chưa có QR
             </div>
           )}
@@ -165,9 +183,9 @@ export default function SettingsPage() {
 
   return (
     <>
-      <Typography.Title level={4} className="page-title">
-        Cài đặt
-      </Typography.Title>
+      <div className="page-header">
+        <h1 className="page-title">Cài đặt hệ thống</h1>
+      </div>
       <Alert
         type="info"
         showIcon
@@ -183,20 +201,21 @@ export default function SettingsPage() {
         }
       />
       <Row gutter={[16, 16]}>
-        {data && (['SALES', 'DONATION'] as FundType[]).map((f) => (
-          <Col xs={24} xl={12} key={f}>
-            <FundCard fund={f} value={data.funds[f]} />
-          </Col>
-        ))}
+        {data &&
+          (['SALES', 'DONATION'] as FundType[]).map((f) => (
+            <Col xs={24} xl={12} key={f}>
+              <FundCard fund={f} value={data.funds[f]} />
+            </Col>
+          ))}
         <Col xs={24}>
           <Card title="Quy trình xác nhận chuyển khoản">
-            <Space align="center">
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
               <Switch checked={data?.general.requireBillForTransfer ?? true} onChange={toggleBill} />
-              <span>Bắt buộc chụp ảnh bill trước khi xác nhận đơn chuyển khoản</span>
-            </Space>
-            <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+              <span style={{ fontWeight: 600 }}>Bắt buộc chụp ảnh bill trước khi xác nhận đơn chuyển khoản</span>
+            </label>
+            <div style={{ marginTop: 8, color: 'var(--text-muted)', fontSize: 13 }}>
               Luôn bắt buộc tích “Đã thấy tiền vào quỹ”. Tắt mục này nếu quầy quá đông và cần xác nhận nhanh hơn.
-            </Typography.Paragraph>
+            </div>
           </Card>
         </Col>
       </Row>
