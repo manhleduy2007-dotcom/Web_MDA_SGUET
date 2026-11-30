@@ -164,7 +164,7 @@ export default function AppLayout() {
           gap: 8,
         }}
       >
-        <Snowflake size={18} /> Mùa Đông Ấm
+        <Snowflake size={18} color="var(--glow)" /> Mùa Đông Ấm
       </div>
       <div style={{ opacity: 0.65, fontSize: 12 }}>Quản lý bán hàng & kho</div>
     </div>
@@ -198,6 +198,7 @@ export default function AppLayout() {
     >
       {!isMobile && (
         <Sider
+          className="app-sider"
           width={230}
           style={{
             position: "sticky",
@@ -215,8 +216,9 @@ export default function AppLayout() {
         open={isMobile && drawerOpen}
         onClose={() => setDrawerOpen(false)}
         width={260}
+        rootClassName="app-drawer"
         styles={{
-          body: { padding: 0, background: "#3d0a14" },
+          body: { padding: 0 },
           header: { display: "none" },
         }}
       >

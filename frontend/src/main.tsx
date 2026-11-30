@@ -40,7 +40,10 @@ createRoot(document.getElementById('root')!).render(
           controlHeightLG: 46,
           motionDurationMid: '0.18s',
         },
-        components: { Layout: { siderBg: '#3d0a14', headerBg: '#ffffff' }, Menu: { darkItemBg: '#3d0a14' } },
+        components: {
+          Layout: { siderBg: '#1a0806', headerBg: '#ffffff' },
+          Menu: { darkItemBg: 'transparent', darkSubMenuItemBg: 'transparent', darkItemSelectedBg: '#b5203a' },
+        },
       }}
     >
       <AntApp>

@@ -202,7 +202,7 @@ export default function DashboardPage() {
       {/* Hàng 1: con số chính */}
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={9}>
-          <div style={{ background: BRAND, color: '#fff', borderRadius: 12, padding: 22, height: '100%' }}>
+          <div className="hero-ember" style={{ borderRadius: 12, padding: 22, height: '100%' }}>
             <div style={{ opacity: 0.85, fontSize: 14 }}>Đã gây quỹ được cho các em</div>
             <div style={{ fontSize: 36, fontWeight: 800, lineHeight: 1.2, margin: '4px 0 12px' }}>{money(raised)}</div>
             <Space size={8} wrap>

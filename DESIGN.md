@@ -19,12 +19,28 @@ Tài liệu gốc cho mọi thay đổi giao diện. Được đối chiếu b�
 | `--brand` | `#b5203a` | Nút chính, mục đang chọn, số tiền | chữ trắng trên nền: 6.7:1 |
 | `--brand-dark` | `#7a1427` | Menu trái, đầu trang cá nhân | — |
 | `--brand-soft` | `#fff1f3` | Nền nhấn nhẹ | — |
+| `--ember` | `#1a0806` | Nền tối lấy từ poster (menu, đầu trang) | chữ trắng 19:1 |
+| `--glow` | `#f0b44c` | Ánh nến – điểm nhấn trên nền tối | trên `--ember`: 9.9:1 |
 | `--text-muted` | `#5f5f66` | Chữ phụ | 6.4:1 |
 | `--text-faint` | `#767676` | Chữ phụ nhỏ nhất được phép | 4.5:1 |
 | `--ok` / `--warn` / `--danger` | `#237804` / `#8a5300` / `#c41d1d` | Trạng thái (luôn kèm chữ hoặc icon) | ≥ 4.5:1 |
 
 Quy tắc: **không gõ mã màu trực tiếp trong component** – dùng `var(--…)` hoặc token của Ant Design
 (`frontend/src/main.tsx`). Không dùng xám nhạt hơn `--text-faint` cho chữ.
+
+## Ảnh poster "Thắp – Mùa Đông Ấm"
+
+Ảnh gốc của chương trình, đặt ở `frontend/public/img/` (WebP nhiều cỡ + JPEG dự phòng):
+
+| File | Dùng ở | Ghi chú |
+| --- | --- | --- |
+| `poster-640.webp`, `poster-1200.webp`, `poster-1200.jpg` | Màn đăng nhập | Poster trọn vẹn, có `alt`, kích thước khai báo sẵn để trang không nhảy |
+| `poster-blur.webp` (3 KB) | Nền đăng nhập, menu trái, ngăn kéo menu | Ảnh nhỏ làm mờ, phủ nâu than 78–95% |
+| `candle-720.webp`, `candle-1200.webp` | Khối đầu trang Tổng quan, Trang cá nhân (`.hero-ember`) | Vùng ngọn nến bên phải; chữ bên trái trên lớp phủ ≥ 80% |
+
+Quy tắc: ảnh chỉ làm nền ở nơi ít chữ. Màn làm việc (bán hàng, đơn hàng, kho, ca trực) giữ nền sáng để đọc nhanh.
+Chữ trên ảnh luôn trắng, trên lớp phủ tối; vàng nến `--glow` chỉ dùng trên nền tối. Thay poster mùa sau: thay ảnh gốc
+rồi tạo lại các file trên cùng tên.
 
 ## Chữ
 

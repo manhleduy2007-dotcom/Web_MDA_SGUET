@@ -6,6 +6,10 @@
   --brand: #b5203a; /* đỏ Mùa Đông Ấm – trắng trên đỏ 6.7:1 */
   --brand-dark: #7a1427;
   --brand-soft: #fff1f3;
+  /* Tông lấy từ poster "Thắp – Mùa Đông Ấm": nâu than + ánh nến */
+  --ember: #1a0806; /* nền tối (menu, đầu trang) */
+  --ember-2: #2a0c09;
+  --glow: #f0b44c; /* ánh nến – chỉ dùng trên nền tối (9.9:1) */
   --text: #1f1f24;
   --text-muted: #5f5f66; /* 6.4:1 trên trắng */
   --text-faint: #767676; /* 4.5:1 – mức thấp nhất cho chữ */
@@ -685,4 +689,127 @@ body {
 }
 .ant-typography.ant-typography-danger {
   color: var(--danger) !important;
+}
+
+
+/* ================= Ảnh poster "Thắp – Mùa Đông Ấm" ================= */
+/* Ảnh chỉ làm nền ở nơi ít chữ; màn làm việc giữ nền sáng. Chữ trên ảnh luôn có lớp phủ tối (≥ 4.5:1). */
+
+/* --- Đăng nhập --- */
+.login-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px 16px;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(240, 180, 76, 0.18), transparent 60%),
+    linear-gradient(180deg, rgba(26, 8, 6, 0.78), rgba(26, 8, 6, 0.92)),
+    url('/img/poster-blur.webp') center / cover no-repeat,
+    var(--ember);
+}
+.login-wrap {
+  width: 100%;
+  max-width: 1000px;
+  display: grid;
+  gap: 20px;
+  justify-items: center;
+  align-items: center;
+}
+.login-poster {
+  display: block;
+  width: min(300px, 78vw);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 18px;
+  box-shadow: 0 0 0 1px rgba(240, 180, 76, 0.25), 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 80px rgba(240, 140, 40, 0.18);
+}
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  background: #fff;
+  border-radius: 18px;
+  padding: 24px 22px 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  border-top: 4px solid var(--brand);
+}
+.login-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.login-badge {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--brand-soft);
+}
+@media (min-width: 900px) {
+  .login-wrap {
+    grid-template-columns: 1fr 400px;
+    gap: 48px;
+  }
+  .login-poster {
+    width: min(480px, 44vw);
+    justify-self: end;
+  }
+  .login-card {
+    justify-self: start;
+    padding: 32px 30px 24px;
+  }
+}
+
+/* --- Menu trái & ngăn kéo menu: ảnh mờ dưới lớp nâu than --- */
+.app-sider,
+.app-drawer .ant-drawer-body {
+  background:
+    linear-gradient(180deg, rgba(26, 8, 6, 0.9) 0%, rgba(26, 8, 6, 0.95) 55%, rgba(42, 12, 9, 0.98) 100%),
+    url('/img/poster-blur.webp') center / cover no-repeat,
+    var(--ember) !important;
+}
+.app-sider .ant-menu,
+.app-drawer .ant-menu {
+  background: transparent !important;
+}
+.brand-glow {
+  color: var(--glow);
+  filter: drop-shadow(0 0 6px rgba(240, 180, 76, 0.55));
+}
+
+/* --- Khối đầu trang (Tổng quan, Trang cá nhân): vùng ngọn nến bên phải, chữ trên nền tối bên trái --- */
+.hero-ember {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  background:
+    linear-gradient(90deg, rgba(26, 8, 6, 0.95) 0%, rgba(26, 8, 6, 0.86) 42%, rgba(70, 12, 16, 0.45) 78%, rgba(70, 12, 16, 0.25) 100%),
+    image-set(url('/img/candle-720.webp') 1x, url('/img/candle-1200.webp') 2x) right center / cover no-repeat,
+    var(--ember) !important;
+  box-shadow: 0 10px 30px rgba(26, 8, 6, 0.28) !important;
+}
+/* Điện thoại: chữ trải hết chiều ngang → phủ tối đều hơn để chữ luôn đọc rõ */
+@media (max-width: 767px) {
+  .hero-ember {
+    background:
+      linear-gradient(100deg, rgba(26, 8, 6, 0.92) 0%, rgba(26, 8, 6, 0.8) 55%, rgba(26, 8, 6, 0.4) 100%),
+      url('/img/candle-720.webp') 78% center / cover no-repeat,
+      var(--ember) !important;
+  }
+}
+.hero-ember .profile-chip {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.hero-ember .profile-chip.strong {
+  background: var(--glow);
+  color: var(--ember);
+  border-color: transparent;
+}
+.hero-ember .profile-avatar {
+  border-color: rgba(240, 180, 76, 0.7);
+  background: rgba(240, 180, 76, 0.14);
 }

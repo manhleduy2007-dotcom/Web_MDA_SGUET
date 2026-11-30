@@ -59,7 +59,7 @@ export default function ProfilePage() {
 
   return (
     <div style={{ maxWidth: 720, margin: '0 auto' }}>
-      <div className="profile-hero">
+      <div className="profile-hero hero-ember">
         {isLoading || !p ? (
           <Skeleton active avatar paragraph={{ rows: 1 }} />
         ) : (
