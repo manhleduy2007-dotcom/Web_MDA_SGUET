@@ -1009,3 +1009,67 @@ body {
 .app-header.dark .ant-avatar {
   box-shadow: 0 0 0 2px rgba(240, 180, 76, 0.65);
 }
+
+/* Thanh trên cùng (laptop): nâu than nối liền menu trái, ánh nến của banner ở góc phải */
+@media (min-width: 768px) {
+  .app-header.dark {
+    background:
+      radial-gradient(ellipse 420px 120px at 62% 50%, rgba(240, 150, 50, 0.22), transparent 70%),
+      linear-gradient(90deg, rgba(26, 8, 6, 0.97) 0%, rgba(26, 8, 6, 0.9) 100%),
+      url('/img/poster-blur.webp') center / cover no-repeat,
+      var(--ember) !important;
+  }
+}
+.next-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px 0 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 180, 76, 0.35);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.next-chip:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+.next-chip.quiet {
+  padding: 0 14px;
+  cursor: default;
+  color: rgba(255, 255, 255, 0.85);
+  border-color: transparent;
+  background: transparent;
+}
+.next-chip-label {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--glow);
+  color: var(--ember);
+  font-size: 12px;
+  font-weight: 700;
+}
+.next-chip-lead {
+  color: var(--glow);
+  font-weight: 600;
+}
+.app-header.dark .ant-tag {
+  border-color: rgba(240, 180, 76, 0.5);
+}
+.app-header.dark .app-user-name {
+  color: #fff;
+  font-weight: 500;
+}
+/* Thanh trên cùng có line-height 64px của Ant Design → chặn lại cho các phần tử nhỏ */
+.next-chip,
+.next-chip * {
+  line-height: 1.3;
+}
+.next-chip-label {
+  line-height: 1.5;
+}

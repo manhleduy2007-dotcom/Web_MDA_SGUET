@@ -45,6 +45,7 @@ import { useLiveEvents } from "../hooks/live";
 import ChangePasswordModal from "./ChangePasswordModal";
 import MyShiftsBell from "./MyShiftsBell";
 import Snowflake from "./Snowflake";
+import NextShiftChip from "./NextShiftChip";
 
 const { Header, Sider, Content } = Layout;
 
@@ -227,7 +228,7 @@ export default function AppLayout() {
       </Drawer>
       <Layout>
         <Header
-          className={isMobile ? "app-header dark" : "app-header"}
+          className="app-header dark"
           style={{
             padding: "0 16px",
             display: "flex",
@@ -255,6 +256,7 @@ export default function AppLayout() {
                 <Snowflake size={16} color="var(--glow)" /> Mùa Đông Ấm
               </Typography.Text>
             )}
+            {!isMobile && <NextShiftChip />}
           </Space>
           <Space size={12}>
             <MyShiftsBell />
@@ -326,7 +328,7 @@ export default function AppLayout() {
                 <Avatar style={{ background: "var(--brand)", fontWeight: 700 }}>
                   {user ? initials(user.fullName) : <UserOutlined />}
                 </Avatar>
-                {!isMobile && <span>{user?.fullName}</span>}
+                {!isMobile && <span className="app-user-name">{user?.fullName}</span>}
                 {isAdmin && <Tag color="red">Admin</Tag>}
               </Space>
             </Dropdown>

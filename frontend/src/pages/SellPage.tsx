@@ -120,6 +120,8 @@ export default function SellPage() {
 
   const shift = shifts.find((s) => s.warehouseId === warehouseId);
   const inShift = !!shift?.members.some((m) => m.userId === user?.id);
+  // Chỉ người có tên trong lịch của ca này mới vào ca được (backend cũng chặn)
+  const inSchedule = !!shift && mySchedules.some((sc) => sc.shift?.id === shift.id);
   const canSell = isAdmin || inShift;
   const [joining, setJoining] = useState(false);
 
@@ -269,6 +271,15 @@ export default function SellPage() {
       style={{ marginBottom: 12 }}
       message={isAdmin ? 'Điểm bán chưa mở ca – admin vẫn bán được (đơn không gắn ca).' : 'Điểm bán này chưa mở ca trực.'}
       action={<Link to="/shifts">Mở ca</Link>}
+    />
+  ) : !inShift && !isAdmin && !inSchedule ? (
+    <Alert
+      type="info"
+      showIcon
+      style={{ marginBottom: 12 }}
+      message={`Ca #${shift.id} đang mở ở đây (trưởng ca ${shift.lead.fullName})`}
+      description="Bạn không có tên trong ca này nên chưa bán được ở điểm này. Kiểm tra ca của bạn, hoặc nhờ trưởng ca / admin thêm bạn vào ca."
+      action={<Link to="/my-shifts">Ca của tôi</Link>}
     />
   ) : !inShift && !isAdmin ? (
     <Card style={{ marginBottom: 12, borderColor: 'var(--brand)' }} styles={{ body: { padding: 14 } }}>
