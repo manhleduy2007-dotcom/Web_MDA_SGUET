@@ -28,6 +28,8 @@ createRoot(document.getElementById('root')!).render(
         token: {
           colorPrimary: '#b5203a', // Ant Design cần mã màu thật để tự tính các sắc độ – giữ khớp với --brand
           colorLink: '#b5203a',
+          // Đỏ báo lỗi / nút nguy hiểm đậm hơn mặc định (#ff4d4f chỉ 3.3:1)
+          colorError: '#c41d1d',
           borderRadius: 10,
           fontFamily: "'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
           // Chữ phụ đậm hơn mặc định (0.45 alpha ≈ 3.4:1) để đạt tương phản ≥ 4.5:1 khi đứng bàn ngoài sáng

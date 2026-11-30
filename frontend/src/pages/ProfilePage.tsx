@@ -59,22 +59,28 @@ export default function ProfilePage() {
 
   return (
     <div style={{ maxWidth: 720, margin: '0 auto' }}>
-      <div className="profile-hero hero-ember">
-        {isLoading || !p ? (
-          <Skeleton active avatar paragraph={{ rows: 1 }} />
-        ) : (
-          <>
-            <div className="profile-avatar">{initials(p.fullName)}</div>
-            <div style={{ minWidth: 0 }}>
-              <div className="profile-name">{p.fullName}</div>
-              <div className="profile-chips">
-                {p.department && <span className="profile-chip">{p.department}</span>}
-                {p.cohort && <span className="profile-chip">Thế hệ {p.cohort}</span>}
-                <span className="profile-chip strong">{p.role === 'ADMIN' ? 'Admin' : 'Nhân sự'}</span>
+      <div className="profile-top">
+        <picture>
+          <source type="image/webp" srcSet="/img/cover-800.webp 800w, /img/cover-1600.webp 1600w" sizes="(min-width: 760px) 720px, 100vw" />
+          <img className="profile-cover" src="/img/cover-800.webp" width={1600} height={608} alt="Ảnh bìa chương trình Thắp – Mùa Đông Ấm 2025" decoding="async" />
+        </picture>
+        <div className="profile-id">
+          {isLoading || !p ? (
+            <Skeleton active avatar paragraph={{ rows: 1 }} style={{ paddingTop: 44 }} />
+          ) : (
+            <>
+              <div className="profile-avatar">{initials(p.fullName)}</div>
+              <div style={{ minWidth: 0, paddingTop: 12 }}>
+                <div className="profile-name">{p.fullName}</div>
+                <div className="profile-chips">
+                  {p.department && <span className="profile-chip">{p.department}</span>}
+                  {p.cohort && <span className="profile-chip">Thế hệ {p.cohort}</span>}
+                  <span className="profile-chip strong">{p.role === 'ADMIN' ? 'Admin' : 'Nhân sự'}</span>
+                </div>
               </div>
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
       {p && (

@@ -227,6 +227,7 @@ export default function AppLayout() {
       </Drawer>
       <Layout>
         <Header
+          className={isMobile ? "app-header dark" : "app-header"}
           style={{
             padding: "0 16px",
             display: "flex",
@@ -251,7 +252,7 @@ export default function AppLayout() {
                 strong
                 style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
               >
-                <Snowflake size={16} color="var(--brand)" /> Mùa Đông Ấm
+                <Snowflake size={16} color="var(--glow)" /> Mùa Đông Ấm
               </Typography.Text>
             )}
           </Space>

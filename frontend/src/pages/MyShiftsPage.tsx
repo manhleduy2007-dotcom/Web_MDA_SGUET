@@ -3,11 +3,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Empty, Input, Modal, Radio, Select, Space, Spin, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { errorMessage, get, post } from '../api/client';
 import type { MyShift, SwapCandidate, SwapRow } from '../api/types';
 import { useAuth } from '../hooks/auth';
 import { useMyShifts, useRounds, useSwaps } from '../hooks/queries';
+import MemberHero from '../components/MemberHero';
 
 const BRAND = 'var(--brand)';
 
@@ -226,28 +226,10 @@ export default function MyShiftsPage() {
 
   return (
     <div style={{ maxWidth: 760, margin: '0 auto' }}>
-      <Typography.Title level={4} style={{ margin: 0 }}>
-        Ca của tôi
-      </Typography.Title>
-      <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-        Không đi được? Nhắn nhóm trực, rồi bấm “Đổi ca” – người kia bấm Nhận là xong, không cần admin duyệt.
+      <MemberHero fullName={user?.fullName} next={upcoming[0]} upcomingCount={upcoming.length} pendingRound={pendingRound} />
+      <Typography.Text type="secondary" style={{ fontSize: 13, display: 'block', margin: '12px 2px' }}>
+        Không đi được? Nhắn nhóm trực, rồi bấm <b>Đổi ca</b> – người kia bấm Nhận là xong, không cần admin duyệt.
       </Typography.Text>
-
-      {pendingRound && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message={`Bạn chưa báo lịch rảnh "${pendingRound.title}"`}
-          action={
-            <Link to="/availability">
-              <Button size="small" type="primary">
-                Báo ngay
-              </Button>
-            </Link>
-          }
-        />
-      )}
 
       {(incoming.length > 0 || open.length > 0) && (
         <Card

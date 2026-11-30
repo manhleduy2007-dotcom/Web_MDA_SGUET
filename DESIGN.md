@@ -36,7 +36,11 @@ Quy tắc: **không gõ mã màu trực tiếp trong component** – dùng `var(
 | --- | --- | --- |
 | `poster-640.webp`, `poster-1200.webp`, `poster-1200.jpg` | Màn đăng nhập | Poster trọn vẹn, có `alt`, kích thước khai báo sẵn để trang không nhảy |
 | `poster-blur.webp` (3 KB) | Nền đăng nhập, menu trái, ngăn kéo menu | Ảnh nhỏ làm mờ, phủ nâu than 78–95% |
-| `candle-720.webp`, `candle-1200.webp` | Khối đầu trang Tổng quan, Trang cá nhân (`.hero-ember`) | Vùng ngọn nến bên phải; chữ bên trái trên lớp phủ ≥ 80% |
+| `candle-720.webp`, `candle-1200.webp` | Khối đầu trang Tổng quan (`.hero-ember`) | Vùng ngọn nến bên phải; chữ bên trái trên lớp phủ ≥ 80% |
+| `cover-800.webp`, `cover-1600.webp` | Ảnh bìa Trang cá nhân | Ảnh bìa ngang (banner chương trình), avatar đè lên mép |
+| `kids-640.webp`, `kids-1200.webp` | Đầu trang Ca của tôi (`.member-hero`), dải Lịch rảnh (`.kids-banner`), | Phần các em nhỏ của banner. Điện thoại: ảnh trên, chữ dưới (không đè mặt các em); laptop: ảnh phải, chữ trái |
+
+Thanh trên cùng trên điện thoại cũng dùng nền nâu than (`.app-header.dark`).
 
 Quy tắc: ảnh chỉ làm nền ở nơi ít chữ. Màn làm việc (bán hàng, đơn hàng, kho, ca trực) giữ nền sáng để đọc nhanh.
 Chữ trên ảnh luôn trắng, trên lớp phủ tối; vàng nến `--glow` chỉ dùng trên nền tối. Thay poster mùa sau: thay ảnh gốc

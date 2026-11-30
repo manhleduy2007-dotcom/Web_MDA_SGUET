@@ -337,15 +337,12 @@ export default function AvailabilityPage() {
 
   return (
     <div style={{ maxWidth: 760, margin: "0 auto", paddingBottom: 80 }}>
-      <Typography.Title level={4} style={{ margin: 0 }}>
-        Lịch rảnh
-      </Typography.Title>
-      <Typography.Text
-        type="secondary"
-        style={{ fontSize: 12, display: "block", marginBottom: 12 }}
-      >
-        Mỗi thứ 7 báo lịch rảnh tuần sau · Chủ nhật admin chia ca và gửi thông
-        báo cho bạn
+      <section className="kids-banner" aria-label="Lịch rảnh">
+        <div className="member-hero-eyebrow">Lịch rảnh</div>
+        <p className="kids-banner-text">Mỗi ca bạn nhận là thêm một ngọn nến ấm cho các em vùng cao.</p>
+      </section>
+      <Typography.Text type="secondary" style={{ fontSize: 13, display: "block", margin: "12px 2px" }}>
+        Mỗi thứ 7 báo lịch rảnh tuần sau · Chủ nhật admin chia ca và gửi thông báo cho bạn
       </Typography.Text>
       {isLoading ? (
         <Spin style={{ display: "block", margin: 40 }} />

@@ -563,6 +563,10 @@ body,
   min-width: 0;
   text-align: right;
   overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.profile-row-value a {
+  word-break: break-all;
 }
 .profile-actions {
   display: flex;
@@ -812,4 +816,196 @@ body {
 .hero-ember .profile-avatar {
   border-color: rgba(240, 180, 76, 0.7);
   background: rgba(240, 180, 76, 0.14);
+}
+
+/* ================= Nhân sự: ảnh bìa "các em nhỏ" ================= */
+/* Đầu trang "Ca của tôi": chữ ở đáy trên lớp phủ tối dần (≥ 4.5:1) */
+.member-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  color: #fff;
+  background: var(--ember);
+  box-shadow: 0 12px 30px rgba(26, 8, 6, 0.25);
+}
+/* Điện thoại: ảnh ở trên (mặt các em rõ), khung chữ tối ở dưới – chữ không đè lên ảnh */
+.member-hero-photo {
+  aspect-ratio: 2.1;
+  background:
+    linear-gradient(180deg, transparent 55%, var(--ember) 100%),
+    image-set(url('/img/kids-640.webp') 1x, url('/img/kids-1200.webp') 2x) center 30% / cover no-repeat;
+}
+/* Laptop: ảnh nằm bên phải, chữ trên nền tối bên trái */
+@media (min-width: 768px) {
+  .member-hero {
+    min-height: 260px;
+    display: flex;
+    align-items: center;
+    background:
+      linear-gradient(90deg, var(--ember) 30%, rgba(26, 8, 6, 0.75) 48%, rgba(26, 8, 6, 0.1) 75%),
+      image-set(url('/img/kids-640.webp') 1x, url('/img/kids-1200.webp') 2x) right 30% / 66% auto no-repeat,
+      var(--ember);
+  }
+  .member-hero-photo {
+    display: none;
+  }
+}
+.member-hero-inner {
+  position: relative;
+  padding: 4px 20px 18px;
+  width: 100%;
+}
+@media (min-width: 768px) {
+  .member-hero-inner {
+    padding: 24px 28px;
+    max-width: 62%;
+  }
+}
+.member-hero-eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--glow);
+}
+.member-hero-title {
+  margin: 4px 0 2px;
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #fff;
+}
+.member-hero-lead {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.95);
+}
+.member-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.member-hero-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.member-hero-pill.glow {
+  background: var(--glow);
+  border-color: transparent;
+  color: var(--ember);
+  font-weight: 600;
+}
+.member-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.member-hero-count {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.85);
+}
+/* Nút vàng ánh nến – chỉ đặt trên nền tối */
+.btn-glow.ant-btn {
+  background: var(--glow) !important;
+  border-color: var(--glow) !important;
+  color: var(--ember) !important;
+  font-weight: 600;
+}
+.btn-glow.ant-btn:hover {
+  filter: brightness(1.06);
+}
+
+/* Dải ảnh đầu trang Lịch rảnh */
+.kids-banner {
+  border-radius: 16px;
+  padding: 18px 20px;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: #fff;
+  background:
+    linear-gradient(90deg, rgba(26, 8, 6, 0.93) 0%, rgba(26, 8, 6, 0.8) 55%, rgba(26, 8, 6, 0.35) 100%),
+    image-set(url('/img/kids-640.webp') 1x, url('/img/kids-1200.webp') 2x) right 30% / cover no-repeat,
+    var(--ember);
+}
+.kids-banner-text {
+  margin: 4px 0 0;
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 600;
+  max-width: 420px;
+}
+
+/* Trang cá nhân: ảnh bìa + avatar đè lên mép */
+.profile-top {
+  background: #fff;
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.profile-cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1600 / 608;
+  object-fit: cover;
+}
+.profile-id {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 0 18px 18px;
+}
+.profile-top .profile-avatar {
+  margin-top: -40px;
+  width: 80px;
+  height: 80px;
+  font-size: 32px;
+  color: #fff;
+  background: var(--brand);
+  border: 4px solid #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+.profile-top .profile-name {
+  color: var(--text);
+  font-size: 20px;
+}
+.profile-top .profile-chip {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.profile-top .profile-chip.strong {
+  background: var(--ember);
+  color: var(--glow);
+}
+
+/* Thanh trên cùng (điện thoại): nâu than như menu */
+.app-header.dark {
+  background:
+    linear-gradient(90deg, rgba(26, 8, 6, 0.94), rgba(42, 12, 9, 0.9)),
+    url('/img/poster-blur.webp') center / cover no-repeat,
+    var(--ember) !important;
+  border-bottom: 0 !important;
+}
+.app-header.dark .ant-typography,
+.app-header.dark .ant-btn-text,
+.app-header.dark .ant-btn-text .anticon,
+.app-header.dark .ant-badge-status-text {
+  color: #fff !important;
+}
+.app-header.dark .ant-avatar {
+  box-shadow: 0 0 0 2px rgba(240, 180, 76, 0.65);
 }
