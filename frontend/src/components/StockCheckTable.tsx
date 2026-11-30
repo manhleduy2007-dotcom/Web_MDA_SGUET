@@ -1,5 +1,6 @@
 import { InputNumber, Table, Typography } from 'antd';
 import type { StockRow } from '../api/types';
+import { CheckOutlined } from '@ant-design/icons';
 
 export type CheckValues = Record<number, number | null>;
 
@@ -46,7 +47,7 @@ export default function StockCheckTable({
             if (v === null || v === undefined) return '—';
             const d = v - r.quantity;
             return d === 0 ? (
-              <Typography.Text type="success">✓</Typography.Text>
+              <CheckOutlined style={{ color: 'var(--ok)' }} aria-label="Khớp" />
             ) : (
               <Typography.Text strong className={d < 0 ? 'stat-diff-neg' : 'stat-diff-pos'}>
                 {d > 0 ? `+${d}` : d}

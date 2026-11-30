@@ -22,7 +22,7 @@ import { money } from '../../utils/format';
 
 type Preset = 'today' | '7d' | 'all' | 'custom';
 
-const BRAND = '#b5203a';
+const BRAND = 'var(--brand)';
 const CASH = '#f47230';
 const TRANSFER = '#257de0';
 const TINTS = ['#fde2e4', '#fff1b8', '#d9f7be', '#bae7ff', '#efdbff', '#ffd8bf'];
@@ -39,7 +39,7 @@ function StatTile({ icon, tint, label, value, hint }: { icon: ReactNode; tint: s
         <div>
           <div style={{ color: '#666', fontSize: 13 }}>{label}</div>
           <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.25, whiteSpace: 'nowrap' }}>{value}</div>
-          {hint && <div style={{ color: '#888', fontSize: 12, marginTop: 2 }}>{hint}</div>}
+          {hint && <div style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>{hint}</div>}
         </div>
       </Space>
     </Card>
@@ -259,7 +259,7 @@ export default function DashboardPage() {
             ))}
           </Row>
         ) : (
-          <Space style={{ color: '#389e0d', fontWeight: 500 }}>
+          <Space style={{ color: 'var(--ok)', fontWeight: 500 }}>
             <CheckCircleFilled /> Mọi thứ đang ổn – không có đơn treo, không có món nào sắp hết.
           </Space>
         )}
@@ -294,7 +294,7 @@ export default function DashboardPage() {
                     <span style={{ width: 10, height: 10, borderRadius: 3, background: r.color, flexShrink: 0 }} />
                     <span style={{ flex: 1 }}>{r.label}</span>
                     <b>{money(r.value)}</b>
-                    <span style={{ width: 40, textAlign: 'right', color: '#888' }}>{pct(r.value, salesTotal)}%</span>
+                    <span style={{ width: 40, textAlign: 'right', color: 'var(--text-muted)' }}>{pct(r.value, salesTotal)}%</span>
                   </div>
                 ))}
               </>
@@ -312,7 +312,7 @@ export default function DashboardPage() {
             ) : (
               data.topProducts.map((p, i) => (
                 <div key={p.productId} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0' }}>
-                  <span style={{ width: 22, textAlign: 'center', fontWeight: 700, color: i < 3 ? BRAND : '#999' }}>{i + 1}</span>
+                  <span style={{ width: 22, textAlign: 'center', fontWeight: 700, color: i < 3 ? BRAND : 'var(--text-muted)' }}>{i + 1}</span>
                   {p.imageUrl ? (
                     <img src={fileUrl(p.imageUrl)} alt="" style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover' }} />
                   ) : (
@@ -341,7 +341,7 @@ export default function DashboardPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
                   <span style={{ fontWeight: 600 }}>{w.name}</span>
                   <span>
-                    <b>{money(w.revenue)}</b> <span style={{ color: '#888' }}>· {w.orders} đơn</span>
+                    <b>{money(w.revenue)}</b> <span style={{ color: 'var(--text-muted)' }}>· {w.orders} đơn</span>
                   </span>
                 </div>
                 <ShareBar value={w.revenue} max={maxWh} />
@@ -358,7 +358,7 @@ export default function DashboardPage() {
         extra={<Link to="/inventory">Xem kho</Link>}
       >
         {!data.lowStock.length ? (
-          <Space style={{ color: '#389e0d' }}>
+          <Space style={{ color: 'var(--ok)' }}>
             <CheckCircleFilled /> Các điểm bán đều còn đủ hàng.
           </Space>
         ) : (

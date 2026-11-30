@@ -64,9 +64,9 @@ export default function OrdersPage() {
             <Typography.Text code>{o.code}</Typography.Text>
             <div style={{ fontWeight: 600, marginTop: 2 }}>
               {o.buyerName || 'Khách lẻ'}
-              {o.buyerPhone && <span style={{ fontWeight: 400, color: '#888' }}> · {o.buyerPhone}</span>}
+              {o.buyerPhone && <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> · {o.buyerPhone}</span>}
             </div>
-            <div style={{ fontSize: 12, color: '#888' }}>{dateTime(o.createdAt)}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{dateTime(o.createdAt)}</div>
           </div>
           <Tag color={st.color} style={{ marginInlineEnd: 0 }}>
             {st.label}
@@ -78,15 +78,15 @@ export default function OrdersPage() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, gap: 8 }}>
           <div>
             <div style={{ fontSize: 18, fontWeight: 700, color: '#c41d7f' }}>{money(o.totalAmount)}</div>
-            <div style={{ fontSize: 12, color: '#888' }}>{PAYMENT_METHOD[o.paymentMethod]}</div>
+            <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{PAYMENT_METHOD[o.paymentMethod]}</div>
           </div>
           {o.paymentMethod === 'TRANSFER' &&
             (o.billId ? <BillImage billId={o.billId} size={48} /> : <Typography.Text type="warning" style={{ fontSize: 12 }}>Chưa có bill</Typography.Text>)}
         </div>
-        <div style={{ fontSize: 12, color: '#999', marginTop: 6 }}>
+        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
           {location === 'ALL' && o.warehouse?.name ? `${o.warehouse.name} · ` : ''}Người bán: {o.createdBy?.fullName ?? '—'}
         </div>
-        {o.note && <div style={{ fontSize: 12, color: '#888' }}>Ghi chú: {o.note}</div>}
+        {o.note && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Ghi chú: {o.note}</div>}
         {o.cancelReason && <Typography.Text type="danger" style={{ fontSize: 12 }}>Lý do huỷ: {o.cancelReason}</Typography.Text>}
         {(o.status === 'PENDING_PAYMENT' || canCancel(o)) && (
           <div className="m-card-actions">
@@ -149,7 +149,7 @@ export default function OrdersPage() {
               o.stats.transferMissingBills ? (
                 <span style={{ color: '#d46b08' }}>{o.stats.transferMissingBills} đơn CK chưa có bill</span>
               ) : (
-                <span style={{ color: '#888' }}>{o.stats.bills} bill chuyển khoản</span>
+                <span style={{ color: 'var(--text-muted)' }}>{o.stats.bills} bill chuyển khoản</span>
               ),
             ],
           })),
@@ -245,7 +245,7 @@ export default function OrdersPage() {
               render: (v, o) => (
                 <div style={{ whiteSpace: 'nowrap' }}>
                   {v || 'Khách lẻ'}
-                  {o.buyerPhone && <div style={{ fontSize: 12, color: '#888' }}>{o.buyerPhone}</div>}
+                  {o.buyerPhone && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{o.buyerPhone}</div>}
                 </div>
               ),
             },
@@ -272,7 +272,7 @@ export default function OrdersPage() {
               render: (_, o) => (
                 <div style={{ whiteSpace: 'nowrap' }}>
                   {location === 'ALL' && <div title={o.warehouse?.name}>{o.warehouse?.name?.split(' – ')[0]}</div>}
-                  <div style={location === 'ALL' ? { fontSize: 12, color: '#888' } : undefined}>{o.createdBy?.fullName}</div>
+                  <div style={location === 'ALL' ? { fontSize: 12, color: 'var(--text-muted)' } : undefined}>{o.createdBy?.fullName}</div>
                 </div>
               ),
             },

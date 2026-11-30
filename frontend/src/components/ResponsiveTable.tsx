@@ -62,7 +62,7 @@ export default function ResponsiveTable<T extends object>({ renderCard, cardBelo
 export function CardRow({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 14, padding: '2px 0' }}>
-      <span style={{ color: '#888', flexShrink: 0 }}>{label}</span>
+      <span style={{ color: 'var(--text-muted)', flexShrink: 0 }}>{label}</span>
       <span style={{ textAlign: 'right', minWidth: 0 }}>{children}</span>
     </div>
   );

@@ -120,9 +120,9 @@ export default function DonationsPage() {
                   <Typography.Text code>{d.code}</Typography.Text>
                   <div style={{ fontWeight: 600, marginTop: 2 }}>
                     {d.donorName || 'Ẩn danh'}
-                    {d.donorPhone && <span style={{ fontWeight: 400, color: '#888' }}> · {d.donorPhone}</span>}
+                    {d.donorPhone && <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> · {d.donorPhone}</span>}
                   </div>
-                  <div style={{ fontSize: 12, color: '#888' }}>{dateTime(d.createdAt)}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{dateTime(d.createdAt)}</div>
                 </div>
                 <Tag color={STATUS[d.status].color} style={{ marginInlineEnd: 0 }}>
                   {STATUS[d.status].label}
@@ -131,11 +131,11 @@ export default function DonationsPage() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div>
                   <div style={{ fontSize: 18, fontWeight: 700, color: '#c41d7f' }}>{money(d.amount)}</div>
-                  <div style={{ fontSize: 12, color: '#888' }}>{PAYMENT_METHOD[d.paymentMethod]}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{PAYMENT_METHOD[d.paymentMethod]}</div>
                 </div>
                 {d.paymentMethod === 'TRANSFER' && d.billId && <BillImage billId={d.billId} size={48} />}
               </div>
-              <div style={{ fontSize: 12, color: '#999', marginTop: 6 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
                 {d.shift ? `Ca #${d.shift.id} · ${d.shift.warehouse.name} · ` : ''}Người nhận: {d.createdBy?.fullName ?? '—'}
               </div>
               {d.cancelReason && <Typography.Text type="danger" style={{ fontSize: 12 }}>Lý do huỷ: {d.cancelReason}</Typography.Text>}
@@ -170,7 +170,7 @@ export default function DonationsPage() {
               render: (v, d) => (
                 <>
                   {v}
-                  {d.donorPhone && <div style={{ fontSize: 12, color: '#888' }}>{d.donorPhone}</div>}
+                  {d.donorPhone && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{d.donorPhone}</div>}
                 </>
               ),
             },
@@ -182,7 +182,7 @@ export default function DonationsPage() {
               render: (v: DonationStatus, d) => (
                 <>
                   <Tag color={STATUS[v].color}>{STATUS[v].label}</Tag>
-                  {d.cancelReason && <div style={{ fontSize: 12, color: '#888' }}>{d.cancelReason}</div>}
+                  {d.cancelReason && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{d.cancelReason}</div>}
                 </>
               ),
             },

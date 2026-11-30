@@ -271,7 +271,7 @@ export default function SellPage() {
       action={<Link to="/shifts">Mở ca</Link>}
     />
   ) : !inShift && !isAdmin ? (
-    <Card style={{ marginBottom: 12, borderColor: '#b5203a' }} styles={{ body: { padding: 14 } }}>
+    <Card style={{ marginBottom: 12, borderColor: 'var(--brand)' }} styles={{ body: { padding: 14 } }}>
       <Row align="middle" gutter={[12, 12]}>
         <Col flex="auto">
           <div style={{ fontWeight: 600 }}>Ca #{shift.id} đang mở tại đây</div>
@@ -329,7 +329,7 @@ export default function SellPage() {
       <Divider style={{ margin: 0 }} />
       <Row justify="space-between" align="middle">
         <Typography.Text>Tổng ({count} món)</Typography.Text>
-        <Typography.Title level={3} style={{ margin: 0, color: '#b5203a' }}>
+        <Typography.Title level={3} style={{ margin: 0, color: 'var(--brand)' }}>
           {money(total)}
         </Typography.Title>
       </Row>
@@ -359,7 +359,7 @@ export default function SellPage() {
         </Col>
         {isMobile && (
           <Col>
-            <Badge count={count} color="#b5203a">
+            <Badge count={count} color="var(--brand)">
               <Button size="large" icon={<ShoppingCartOutlined />} onClick={() => setCartOpen(true)} aria-label="Giỏ hàng" />
             </Badge>
           </Col>
@@ -429,7 +429,7 @@ export default function SellPage() {
             <Card
               title={
                 <Space>
-                  <Badge count={count} color="#b5203a" size="small">
+                  <Badge count={count} color="var(--brand)" size="small">
                     <ShoppingCartOutlined style={{ fontSize: 18 }} />
                   </Badge>
                   Giỏ hàng
@@ -447,10 +447,10 @@ export default function SellPage() {
         <>
           <div className="pos-mobile-bar">
             <div>
-              <div style={{ fontSize: 12, color: '#888' }}>{count} món</div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: '#b5203a' }}>{money(total)}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{count} món</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--brand)' }}>{money(total)}</div>
             </div>
-            <Badge count={count} color="#b5203a" offset={[-6, 2]}>
+            <Badge count={count} color="var(--brand)" offset={[-6, 2]}>
               <Button type="primary" size="large" icon={<ShoppingCartOutlined />} onClick={() => setCartOpen(true)} disabled={!cart.length}>
                 Xem giỏ hàng
               </Button>
@@ -476,7 +476,7 @@ export default function SellPage() {
             <span>
               Khách: <b>{buyerName}</b>
             </span>
-            <b style={{ color: '#b5203a', fontSize: 18 }}>{money(total)}</b>
+            <b style={{ color: 'var(--brand)', fontSize: 18 }}>{money(total)}</b>
           </Row>
           <InputNumber
             style={{ width: '100%' }}

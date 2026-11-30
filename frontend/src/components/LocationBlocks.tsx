@@ -2,7 +2,7 @@ import { AppstoreOutlined, CheckCircleFilled, HomeOutlined } from '@ant-design/i
 import { Col, Grid, Row, Space } from 'antd';
 import type { ReactNode } from 'react';
 
-const BRAND = '#b5203a';
+const BRAND = 'var(--brand)';
 
 export type LocationKey = 'ALL' | number;
 
@@ -68,7 +68,7 @@ export function LocationBlock({
             {item.title} {active && <CheckCircleFilled style={{ color: BRAND, fontSize: 14 }} />}
           </div>
           {item.badge && <div style={{ margin: '4px 0 2px' }}>{item.badge}</div>}
-          {item.subtitle && <div style={{ color: '#888', fontSize: 12 }}>{item.subtitle}</div>}
+          {item.subtitle && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>{item.subtitle}</div>}
           <div style={{ marginTop: 6, fontSize: 13, color: '#444', lineHeight: 1.6 }}>
             {item.lines.map((l, i) => (
               <div key={i}>{l}</div>

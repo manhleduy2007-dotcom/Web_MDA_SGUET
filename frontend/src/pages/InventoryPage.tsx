@@ -74,7 +74,7 @@ function StockMatrix() {
               const low = w.isSalesPoint && q <= r.threshold;
               return (
                 <div key={w.id} style={{ background: low ? '#fff1f0' : '#fafafa', borderRadius: 8, padding: '6px 4px', textAlign: 'center' }}>
-                  <div style={{ fontSize: 11, color: '#888' }}>{w.code}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{w.code}</div>
                   <div style={{ fontWeight: 700, color: low ? '#cf1322' : undefined }}>{q}</div>
                 </div>
               );
@@ -203,7 +203,7 @@ function TransfersTab() {
             <div className="m-card-head">
               <div>
                 <b>#{t.id}</b> · {t.fromWarehouse.name} → <b>{t.toWarehouse.name}</b>
-                <div style={{ fontSize: 12, color: '#888' }}>
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                   {dateTime(t.createdAt)} · {t.createdBy?.fullName}
                 </div>
               </div>
@@ -219,8 +219,8 @@ function TransfersTab() {
                 </div>
               ))}
             </div>
-            {t.receivedBy && <div style={{ fontSize: 12, color: '#888', marginTop: 4 }}>Nhận: {t.receivedBy.fullName} · {dateTime(t.receivedAt)}</div>}
-            {t.receiveNote && <div style={{ fontSize: 12, color: '#888' }}>{t.receiveNote}</div>}
+            {t.receivedBy && <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 4 }}>Nhận: {t.receivedBy.fullName} · {dateTime(t.receivedAt)}</div>}
+            {t.receiveNote && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t.receiveNote}</div>}
             {t.status === 'IN_TRANSIT' && (
               <div className="m-card-actions">
                 <Button
@@ -276,7 +276,7 @@ function TransfersTab() {
               <>
                 <Tag color={TRANSFER_STATUS[v].color}>{TRANSFER_STATUS[v].label}</Tag>
                 {t.receivedBy && <div style={{ fontSize: 12 }}>{t.receivedBy.fullName} · {dateTime(t.receivedAt)}</div>}
-                {t.receiveNote && <div style={{ fontSize: 12, color: '#888' }}>{t.receiveNote}</div>}
+                {t.receiveNote && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{t.receiveNote}</div>}
               </>
             ),
           },
@@ -452,16 +452,16 @@ function MovementsTab() {
                 <Tag color={MOVEMENT_TYPE[m.type].color}>{MOVEMENT_TYPE[m.type].label}</Tag>
                 <b>{m.product?.name}</b>
               </div>
-              <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                 {m.warehouse?.name} · {dateTime(m.createdAt)} · {m.createdBy?.fullName}
               </div>
-              {m.note && <div style={{ fontSize: 12, color: '#888' }}>{m.note}</div>}
+              {m.note && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{m.note}</div>}
             </div>
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
               <b className={m.quantity < 0 ? 'stat-diff-neg' : 'stat-diff-pos'} style={{ fontSize: 16 }}>
                 {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
               </b>
-              <div style={{ fontSize: 11, color: '#888' }}>còn {m.balanceAfter}</div>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>còn {m.balanceAfter}</div>
             </div>
           </div>
         )}

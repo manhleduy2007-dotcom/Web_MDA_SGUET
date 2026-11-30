@@ -93,7 +93,7 @@ export default function ProductsPage() {
                   {v ? (
                     <img src={fileUrl(v)} alt="" style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 8 }} />
                   ) : (
-                    <div style={{ width: 48, height: 48, borderRadius: 8, border: '1px dashed #ccc', display: 'grid', placeItems: 'center', color: '#999' }}>
+                    <div style={{ width: 48, height: 48, borderRadius: 8, border: '1px dashed #ccc', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>
                       <UploadOutlined />
                     </div>
                   )}
@@ -151,22 +151,22 @@ export default function ProductsPage() {
             </Col>
             <Col span={8}>
               <Form.Item name="price" label="Giá bán" rules={[{ required: true }]}>
-                <InputNumber style={{ width: '100%' }} min={0} {...moneyInput} />
+                <InputNumber inputMode="numeric" style={{ width: '100%' }} min={0} {...moneyInput} />
               </Form.Item>
             </Col>
             <Col span={8}>
               <Form.Item name="costPrice" label="Giá vốn">
-                <InputNumber style={{ width: '100%' }} min={0} {...moneyInput} />
+                <InputNumber inputMode="numeric" style={{ width: '100%' }} min={0} {...moneyInput} />
               </Form.Item>
             </Col>
             <Col span={8}>
               <Form.Item name="lowStockThreshold" label="Cảnh báo khi ≤">
-                <InputNumber style={{ width: '100%' }} min={0} />
+                <InputNumber inputMode="numeric" style={{ width: '100%' }} min={0} />
               </Form.Item>
             </Col>
             <Col span={8}>
               <Form.Item name="sortOrder" label="Thứ tự hiển thị">
-                <InputNumber style={{ width: '100%' }} />
+                <InputNumber inputMode="numeric" style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={8}>

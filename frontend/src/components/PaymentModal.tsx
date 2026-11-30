@@ -183,7 +183,7 @@ export default function PaymentModal({ target, onClose }: { target: PaymentTarge
           )}
           <div style={{ textAlign: 'center' }}>
             <Typography.Text type="secondary">{r.payment?.fundName}</Typography.Text>
-            <div style={{ fontSize: 28, fontWeight: 700, color: '#b5203a', lineHeight: 1.2 }}>{money(amountOf(r))}</div>
+            <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--brand)', lineHeight: 1.2 }}>{money(amountOf(r))}</div>
             <Space size={4}>
               <Typography.Text type="secondary">Nội dung CK:</Typography.Text>
               <Typography.Text strong code style={{ fontSize: 15 }}>

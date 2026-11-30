@@ -11,7 +11,7 @@ export interface ColumnPoint {
   sub?: string;
 }
 
-const BRAND = '#b5203a';
+const BRAND = 'var(--brand)';
 const GRID = '#eeeeee';
 const TEXT_2 = '#666666';
 

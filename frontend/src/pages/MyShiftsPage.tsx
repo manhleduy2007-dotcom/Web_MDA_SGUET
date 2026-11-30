@@ -9,7 +9,7 @@ import type { MyShift, SwapCandidate, SwapRow } from '../api/types';
 import { useAuth } from '../hooks/auth';
 import { useMyShifts, useRounds, useSwaps } from '../hooks/queries';
 
-const BRAND = '#b5203a';
+const BRAND = 'var(--brand)';
 
 const dayLabel = (date: string) => {
   const d = dayjs(date);
@@ -153,7 +153,7 @@ function SwapCard({ r, kind }: { r: SwapRow; kind: 'incoming' | 'open' }) {
               </Tag>
             )}
           </div>
-          <div style={{ fontSize: 12, color: '#888' }}>{r.warehouseName}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{r.warehouseName}</div>
           {r.note && <div style={{ fontSize: 13, marginTop: 4 }}>“{r.note}”</div>}
         </div>
       </div>

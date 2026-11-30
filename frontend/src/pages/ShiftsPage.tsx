@@ -43,7 +43,7 @@ import { useOverview, useStocks, useUserOptions, useWarehouses } from '../hooks/
 import { dateTime, money, moneyInput } from '../utils/format';
 import ResponsiveTable from '../components/ResponsiveTable';
 
-const BRAND = '#b5203a';
+const BRAND = 'var(--brand)';
 
 export function DiscrepancyAlert({ items, title }: { items: Discrepancy[]; title: string }) {
   if (!items.length) return null;
@@ -534,7 +534,7 @@ export default function ShiftsPage() {
           ) : next ? (
             <>Ca tiếp theo: <b>{next.label}</b> lúc {next.startTime}</>
           ) : (
-            <span style={{ color: '#888' }}>Không có ca mở</span>
+            <span style={{ color: 'var(--text-muted)' }}>Không có ca mở</span>
           ),
           <>
             <b>{o.schedules.length}</b> ca trong lịch · bán <b>{money(o.stats.revenue)}</b>
@@ -692,13 +692,13 @@ export default function ShiftsPage() {
               <div className="m-card-head">
                 <div>
                   <b>#{s.id}</b> · {s.schedule ? `${s.schedule.label} (${s.schedule.startTime}–${s.schedule.endTime})` : 'Ngoài lịch'}
-                  <div style={{ fontSize: 12, color: '#888' }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     {selected === 'ALL' ? `${s.warehouse?.name} · ` : ''}Trưởng ca: {s.lead?.fullName ?? '—'}
                   </div>
                 </div>
                 {s.status === 'OPEN' ? <Tag color="green" style={{ marginInlineEnd: 0 }}>Đang mở</Tag> : <Tag style={{ marginInlineEnd: 0 }}>Đã kết</Tag>}
               </div>
-              <div style={{ fontSize: 12, color: '#888' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                 {dateTime(s.openedAt)}
                 {s.closedAt ? ` → ${dateTime(s.closedAt)}` : ''}
               </div>

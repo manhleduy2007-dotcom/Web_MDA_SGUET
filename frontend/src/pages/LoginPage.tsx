@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import { useAuth } from '../hooks/auth';
+import Snowflake from '../components/Snowflake';
 
 export default function LoginPage() {
   const { user, login } = useAuth();
@@ -38,7 +39,7 @@ export default function LoginPage() {
     >
       <Card style={{ width: '100%', maxWidth: 380, boxShadow: '0 20px 50px rgba(0,0,0,.25)' }}>
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <div style={{ fontSize: 40 }}>❄</div>
+          <Snowflake size={44} color="var(--brand)" />
           <Typography.Title level={3} style={{ margin: 0 }}>
             Mùa Đông Ấm
           </Typography.Title>

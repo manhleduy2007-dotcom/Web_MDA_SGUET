@@ -21,7 +21,7 @@ import { useOverview } from '../../hooks/queries';
 import { downloadFile } from '../../utils/files';
 import { money, time } from '../../utils/format';
 
-const BRAND = '#b5203a';
+const BRAND = 'var(--brand)';
 const STATUS: Record<string, { label: string; color: string }> = {
   PAID: { label: 'Đã thanh toán', color: 'green' },
   CONFIRMED: { label: 'Đã nhận', color: 'green' },
@@ -49,7 +49,7 @@ function BillCard({ b, showLocation }: { b: BillRow; showLocation: boolean }) {
         </div>
         <div style={{ fontSize: 13, color: '#444' }}>{b.itemsSummary}</div>
         <div style={{ fontWeight: 700, color: BRAND }}>{money(b.amount)}</div>
-        <Space size={4} wrap style={{ fontSize: 12, color: '#888' }}>
+        <Space size={4} wrap style={{ fontSize: 12, color: 'var(--text-muted)' }}>
           <span>Bill lúc {time(b.billAt)}</span>
           <Typography.Text code style={{ fontSize: 11 }}>
             {b.code}
@@ -75,7 +75,7 @@ function ShiftSection({ g, showLocation, defaultOpen }: { g: BillShiftGroup; sho
         onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setOpen((o) => !o)}
         style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', padding: '12px 14px', cursor: 'pointer', background: '#fff' }}
       >
-        {open ? <DownOutlined style={{ color: '#999' }} /> : <RightOutlined style={{ color: '#999' }} />}
+        {open ? <DownOutlined style={{ color: 'var(--text-muted)' }} /> : <RightOutlined style={{ color: 'var(--text-muted)' }} />}
         <div style={{ flex: '1 1 240px', minWidth: 0 }}>
           <div style={{ fontWeight: 700 }}>
             {g.label}

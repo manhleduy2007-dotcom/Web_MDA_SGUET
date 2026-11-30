@@ -138,7 +138,7 @@ function FundCard({ fund, value }: { fund: FundType; value: FundSettings }) {
               <img src={preview} alt="QR xem trước" />
             </div>
           ) : (
-            <div style={{ marginTop: 8, padding: 24, border: '1px dashed #ddd', borderRadius: 12, textAlign: 'center', color: '#999' }}>
+            <div style={{ marginTop: 8, padding: 24, border: '1px dashed #ddd', borderRadius: 12, textAlign: 'center', color: 'var(--text-muted)' }}>
               Chưa có QR
             </div>
           )}

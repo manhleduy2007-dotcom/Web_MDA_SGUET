@@ -48,7 +48,7 @@ export default function ItemLinesField({ name, products, available, withCost, si
               </Form.Item>
               {withCost && (
                 <Form.Item name={[idx, 'unitCost']}>
-                  <InputNumber placeholder="Giá nhập" min={0} style={{ width: 130 }} {...moneyInput} />
+                  <InputNumber inputMode="numeric" placeholder="Giá nhập" min={0} style={{ width: 130 }} {...moneyInput} />
                 </Form.Item>
               )}
               {fields.length > 1 && <MinusCircleOutlined onClick={() => remove(idx)} />}

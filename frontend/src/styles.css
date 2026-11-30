@@ -1,3 +1,22 @@
+/*
+ * Hệ thống thiết kế Mùa Đông Ấm – chi tiết trong DESIGN.md.
+ * Đối chiếu skill UI UX Pro Max: Flat Design + Accessible, tương phản chữ ≥ 4.5:1, chạm ≥ 44px.
+ */
+:root {
+  --brand: #b5203a; /* đỏ Mùa Đông Ấm – trắng trên đỏ 6.7:1 */
+  --brand-dark: #7a1427;
+  --brand-soft: #fff1f3;
+  --text: #1f1f24;
+  --text-muted: #5f5f66; /* 6.4:1 trên trắng */
+  --text-faint: #767676; /* 4.5:1 – mức thấp nhất cho chữ */
+  --border-soft: #f0e6e6;
+  --ok: #237804; /* xanh đủ tương phản cho chữ (6.0:1) */
+  --ok-strong: #237804; /* nền nút xanh – chữ trắng 6.0:1 */
+  --warn: #8a5300; /* 6.1:1 trên trắng, 5.8:1 trên nền vàng nhạt */
+  --danger: #c41d1d; /* 5.9:1 */
+  --focus-ring: 0 0 0 3px rgba(181, 32, 58, 0.35);
+}
+
 @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap');
 
 * {
@@ -43,7 +62,7 @@ body,
 }
 
 .pos-item .price {
-  color: #b5203a;
+  color: var(--brand);
   font-weight: 700;
   font-size: 15px;
 }
@@ -56,7 +75,7 @@ body,
 }
 
 .pos-add.ant-btn-primary:not(:disabled) {
-  background: #2f9e44;
+  background: var(--ok-strong);
 }
 
 .pos-add.ant-btn-primary:not(:disabled):hover {
@@ -71,7 +90,7 @@ body,
   height: 22px;
   padding: 0 6px;
   border-radius: 11px;
-  background: #b5203a;
+  background: var(--brand);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
@@ -124,7 +143,7 @@ body,
 }
 
 .stat-diff-pos {
-  color: #389e0d;
+  color: var(--ok);
 }
 
 .table-responsive {
@@ -244,8 +263,8 @@ body,
   background: #fafdf7;
 }
 .slot-chip.on {
-  background: #b5203a;
-  border-color: #b5203a;
+  background: var(--brand);
+  border-color: var(--brand);
   border-style: solid;
   color: #fff;
 }
@@ -306,7 +325,7 @@ body,
 }
 .heat-time {
   font-size: 11px;
-  color: #999;
+  color: var(--text-muted);
   font-weight: 400;
 }
 .heat-table td {
@@ -345,7 +364,7 @@ body,
   font-size: 13px;
 }
 .board-table tr.support th {
-  color: #389e0d;
+  color: var(--ok);
 }
 .board-cell {
   min-height: 64px;
@@ -360,7 +379,7 @@ body,
   transition: border-color 0.12s, background 0.12s;
 }
 .board-cell:hover {
-  border-color: #b5203a;
+  border-color: var(--brand);
 }
 .board-cell.filled {
   border-style: solid;
@@ -388,7 +407,7 @@ body,
   font-weight: 700;
 }
 .board-add {
-  color: #b5203a;
+  color: var(--brand);
   font-size: 13px;
 }
 .board-meta {
@@ -413,7 +432,7 @@ body,
   background: #fff;
 }
 .pick-row.on {
-  border-color: #b5203a;
+  border-color: var(--brand);
   background: #fff5f6;
 }
 .pick-row.off {
@@ -430,7 +449,7 @@ body,
   margin-bottom: 12px;
   border-radius: 16px;
   color: #fff;
-  background: linear-gradient(135deg, #b5203a 0%, #7a1427 100%);
+  background: linear-gradient(135deg, var(--brand) 0%, #7a1427 100%);
   box-shadow: 0 8px 24px rgba(181, 32, 58, 0.25);
 }
 .profile-hero .ant-skeleton * {
@@ -469,7 +488,7 @@ body,
 }
 .profile-chip.strong {
   background: #fff;
-  color: #b5203a;
+  color: var(--brand);
   font-weight: 600;
 }
 .profile-stat {
@@ -486,7 +505,7 @@ body,
   cursor: pointer;
 }
 .profile-stat.clickable:hover {
-  border-color: #b5203a;
+  border-color: var(--brand);
 }
 .profile-stat-icon {
   width: 34px;
@@ -497,7 +516,7 @@ body,
   justify-content: center;
   border-radius: 10px;
   background: #fff1f3;
-  color: #b5203a;
+  color: var(--brand);
   font-size: 16px;
 }
 .profile-stat-value {
@@ -507,11 +526,11 @@ body,
 }
 .profile-stat-label {
   font-size: 12px;
-  color: #777;
+  color: var(--text-muted);
 }
 .profile-stat-sub {
   font-size: 12px;
-  color: #b5203a;
+  color: var(--brand);
   font-weight: 600;
 }
 .profile-row {
@@ -526,12 +545,12 @@ body,
   border-bottom: 0;
 }
 .profile-row-icon {
-  color: #b5203a;
+  color: var(--brand);
   width: 18px;
   text-align: center;
 }
 .profile-row-label {
-  color: #888;
+  color: var(--text-muted);
   width: 110px;
   flex-shrink: 0;
 }
@@ -572,7 +591,7 @@ body,
   height: 58px;
   border: 0;
   background: none;
-  color: #8c8c8c;
+  color: var(--text-muted);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
@@ -582,7 +601,7 @@ body,
   font-size: 20px;
 }
 .bottom-nav button.active {
-  color: #b5203a;
+  color: var(--brand);
   font-weight: 600;
 }
 /* Thanh giỏ hàng & thanh gửi nằm trên thanh điều hướng */
@@ -591,4 +610,79 @@ body,
 }
 .has-bottom-nav .sticky-action {
   bottom: calc(70px + env(safe-area-inset-bottom));
+}
+
+
+/* ---------- Trợ năng & cảm giác bấm (theo checklist UI UX Pro Max) ---------- */
+/* Mọi thứ bấm được có con trỏ tay */
+[role='button'],
+.slot-chip,
+.bottom-nav button,
+.heat-cell {
+  cursor: pointer;
+}
+/* Viền nổi rõ khi chọn bằng bàn phím – không xoá focus ring */
+[role='button']:focus-visible,
+.slot-chip:focus-visible,
+.bottom-nav button:focus-visible,
+.heat-cell:focus-visible,
+a:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: 10px;
+}
+/* Phản hồi khi chạm */
+.bottom-nav button:active,
+.m-card [role='button']:active,
+.profile-stat.clickable:active,
+.board-cell:active,
+.pick-row:active {
+  opacity: 0.7;
+}
+.bottom-nav button {
+  min-width: 44px;
+  transition: color 0.15s;
+}
+/* Người dùng bật "giảm chuyển động" → tắt hiệu ứng */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Điện thoại: chữ ô nhập 16px để iOS không tự phóng to khi gõ (thay cho việc chặn zoom) */
+@media (max-width: 767px) {
+  .ant-input,
+  .ant-input-number-input,
+  .ant-select-selection-search-input,
+  .ant-select-selector,
+  .ant-picker-input > input,
+  textarea.ant-input {
+    font-size: 16px !important;
+  }
+}
+
+body {
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+}
+
+/* Màu chữ trạng thái của Ant Design mặc định quá nhạt (xanh 2.3:1, vàng 1.9:1) → đậm lên cho đạt 4.5:1 */
+.ant-typography.ant-typography-success,
+.ant-tag-green,
+.ant-tag-success {
+  color: var(--ok) !important;
+}
+.ant-typography.ant-typography-warning,
+.ant-tag-gold,
+.ant-tag-orange,
+.ant-tag-warning {
+  color: var(--warn) !important;
+}
+.ant-typography.ant-typography-danger {
+  color: var(--danger) !important;
 }

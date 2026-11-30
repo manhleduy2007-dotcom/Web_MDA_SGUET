@@ -24,10 +24,21 @@ createRoot(document.getElementById('root')!).render(
     <ConfigProvider
       locale={viVN}
       theme={{
+        // Hệ thống thiết kế: xem DESIGN.md (đối chiếu skill UI UX Pro Max – Flat Design, Accessible)
         token: {
-          colorPrimary: '#b5203a',
-          borderRadius: 8,
+          colorPrimary: '#b5203a', // Ant Design cần mã màu thật để tự tính các sắc độ – giữ khớp với --brand
+          colorLink: '#b5203a',
+          borderRadius: 10,
           fontFamily: "'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+          // Chữ phụ đậm hơn mặc định (0.45 alpha ≈ 3.4:1) để đạt tương phản ≥ 4.5:1 khi đứng bàn ngoài sáng
+          colorTextSecondary: '#5f5f66',
+          colorTextDescription: '#5f5f66',
+          colorTextTertiary: '#6e6e76',
+          colorTextPlaceholder: '#8a8a92',
+          // Nút & ô nhập cao hơn để bấm bằng ngón tay (≥ 40px, nút lớn 48px)
+          controlHeight: 38,
+          controlHeightLG: 46,
+          motionDurationMid: '0.18s',
         },
         components: { Layout: { siderBg: '#3d0a14', headerBg: '#ffffff' }, Menu: { darkItemBg: '#3d0a14' } },
       }}

@@ -46,7 +46,7 @@ import { useRounds } from '../../hooks/queries';
 import { downloadFile } from '../../utils/files';
 import { dayTitle, timeLeft, ZONE_LABEL } from '../AvailabilityPage';
 
-const BRAND = '#b5203a';
+const BRAND = 'var(--brand)';
 const dd = (d: string) => dayjs(d).format('DD/MM');
 const wd = (d: string) => dayjs(d).format('dd DD/MM');
 
@@ -227,11 +227,11 @@ function SummaryTab({ round, summary }: { round: Round; summary: RoundSummary })
               <div className="m-card-head" style={{ marginBottom: 0 }}>
                 <div>
                   <b>{u.fullName}</b> {u.cohort && <Tag style={{ marginLeft: 4 }}>{u.cohort}</Tag>}
-                  {u.note && <div style={{ fontSize: 12, color: '#888' }}>“{u.note}”</div>}
+                  {u.note && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>“{u.note}”</div>}
                 </div>
                 {u.submittedAt ? <Tag color="green">{u.entries.length} ca rảnh</Tag> : <Tag color="red">Chưa báo</Tag>}
               </div>
-              {u.assigned > 0 && <div style={{ fontSize: 12, color: '#888' }}>Đã xếp {u.assigned} ca</div>}
+              {u.assigned > 0 && <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Đã xếp {u.assigned} ca</div>}
             </>
           )}
           columns={[
@@ -399,7 +399,7 @@ function AssignModal({
                     size="small"
                     aria-label="Chọn làm trưởng ca"
                     disabled={disabled}
-                    icon={isLead ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined style={{ color: '#bbb' }} />}
+                    icon={isLead ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined style={{ color: 'var(--text-faint)' }} />}
                     onClick={(e) => {
                       e.stopPropagation();
                       makeLead(p.id);
@@ -410,8 +410,8 @@ function AssignModal({
                       {p.fullName} {p.cohort && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{p.cohort}</Typography.Text>}
                     </div>
                     <div style={{ fontSize: 12 }}>
-                      {p.free ? <span style={{ color: '#389e0d' }}>● rảnh</span> : <span style={{ color: '#aaa' }}>○ không tick ca này</span>}
-                      <span style={{ color: '#888' }}> · {p.count} ca trong đợt</span>
+                      {p.free ? <span style={{ color: 'var(--ok)' }}>● rảnh</span> : <span style={{ color: 'var(--text-faint)' }}>○ không tick ca này</span>}
+                      <span style={{ color: 'var(--text-muted)' }}> · {p.count} ca trong đợt</span>
                       {p.clash && <span style={{ color: '#cf1322' }}> · trùng {p.clash.label} {board.warehouses.find((w) => w.id === p.clash!.warehouseId)?.code}</span>}
                     </div>
                   </div>
@@ -450,9 +450,9 @@ function BoardCell({ s, free, onClick }: { s: ScheduleView | undefined; free: nu
         </div>
       )}
       <div className="board-meta">
-        <span style={{ color: free ? '#389e0d' : '#bbb' }}>{free} rảnh</span>
+        <span style={{ color: free ? 'var(--ok)' : 'var(--text-faint)' }}>{free} rảnh</span>
         {filled && !s.published && <span className="board-draft">nháp</span>}
-        {s.shift && <span style={{ color: '#389e0d' }}>đã nhận</span>}
+        {s.shift && <span style={{ color: 'var(--ok)' }}>đã nhận</span>}
       </div>
     </div>
   );
@@ -700,7 +700,7 @@ function RoundDetail({ round, onDeleted }: { round: Round; onDeleted: () => void
           <div>
             {dayjs(round.deadline).format('HH:mm dddd DD/MM')} · <b>{timeLeft(round.deadline)}</b>
           </div>
-          <div style={{ fontSize: 12, color: '#888' }}>Ngày sự kiện: {round.dates.map(dd).join(', ')}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Ngày sự kiện: {round.dates.map(dd).join(', ')}</div>
         </Col>
       </Row>
       {isLoading || !summary ? (
@@ -770,7 +770,7 @@ export default function RosterPage() {
                   }}
                 >
                   <div style={{ fontWeight: 700 }}>{r.title}</div>
-                  <div style={{ fontSize: 12, color: '#888' }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     {r.dates.length} ngày · {r.submitted ?? 0}/{r.eligible ?? 0} đã báo
                   </div>
                   <div style={{ marginTop: 4 }}>

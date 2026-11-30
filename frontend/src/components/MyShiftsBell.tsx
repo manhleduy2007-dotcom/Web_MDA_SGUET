@@ -66,11 +66,11 @@ function NoticeLine({ n, onOpen }: { n: AppNotification; onOpen: () => void }) {
       style={{ padding: '8px 6px', borderTop: '1px solid #f3f3f3', cursor: 'pointer', background: n.readAt ? undefined : '#fff5f6', borderRadius: 6 }}
     >
       <div style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
-        {!n.readAt && <span style={{ width: 7, height: 7, borderRadius: 4, background: '#b5203a', flexShrink: 0 }} />}
+        {!n.readAt && <span style={{ width: 7, height: 7, borderRadius: 4, background: 'var(--brand)', flexShrink: 0 }} />}
         <b style={{ fontSize: 13 }}>{n.title}</b>
       </div>
       {n.body && <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>{n.body}</div>}
-      <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{dayjs(n.createdAt).format('HH:mm DD/MM')}</div>
+      <div style={{ fontSize: 11, color: 'var(--text-faint)', marginTop: 2 }}>{dayjs(n.createdAt).format('HH:mm DD/MM')}</div>
     </div>
   );
 }
@@ -111,7 +111,7 @@ export default function MyShiftsBell() {
     notification.open({
       key: `avail-${pendingRound.id}`,
       duration: 0,
-      icon: <FormOutlined style={{ color: '#b5203a' }} />,
+      icon: <FormOutlined style={{ color: 'var(--brand)' }} />,
       message: 'Bạn chưa báo lịch rảnh',
       description: (
         <>
@@ -154,7 +154,7 @@ export default function MyShiftsBell() {
       notification.open({
         key: `shift-${id}`,
         duration: 0,
-        icon: <CalendarOutlined style={{ color: '#b5203a' }} />,
+        icon: <CalendarOutlined style={{ color: 'var(--brand)' }} />,
         message: soon ? `Đến giờ nhận ${s.label}!` : `Hôm nay bạn có ca trực`,
         description: (
           <>
@@ -253,7 +253,7 @@ export default function MyShiftsBell() {
   );
 
   const bell = (
-    <Badge count={unread + (pendingRound ? 1 : 0)} size="small" color="#b5203a">
+    <Badge count={unread + (pendingRound ? 1 : 0)} size="small" color="var(--brand)">
       <Button type="text" shape="circle" icon={<BellOutlined style={{ fontSize: 18 }} />} aria-label="Thông báo" onClick={() => !screens.sm && setOpen(true)} />
     </Badge>
   );

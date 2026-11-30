@@ -11,7 +11,7 @@ import { dateTime, money, moneyInput } from '../utils/format';
 import QtyStepper from './QtyStepper';
 import ResponsiveTable from './ResponsiveTable';
 
-const BRAND = '#b5203a';
+const BRAND = 'var(--brand)';
 const TINTS = ['#fde2e4', '#fff1b8', '#d9f7be', '#bae7ff', '#efdbff', '#ffd8bf'];
 
 interface WarehouseStat {
@@ -84,7 +84,7 @@ function WarehouseBlock({
           <div style={{ fontWeight: 700, fontSize: 15 }}>
             {title} {active && <CheckCircleFilled style={{ color: BRAND, fontSize: 14 }} />}
           </div>
-          {subtitle && <div style={{ color: '#888', fontSize: 12 }}>{subtitle}</div>}
+          {subtitle && <div style={{ color: 'var(--text-muted)', fontSize: 12 }}>{subtitle}</div>}
           <div style={{ marginTop: 6, fontSize: 13, color: '#444', lineHeight: 1.6 }}>
             {lines.map((l, i) => (
               <div key={i}>{l}</div>
@@ -225,10 +225,10 @@ function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; supp
                 <Thumb p={p} />
                 <div style={{ flex: '1 1 160px', minWidth: 0 }}>
                   <div style={{ fontWeight: 600 }}>{p.name}</div>
-                  <div style={{ fontSize: 12, color: '#888' }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     Đang có {stockMap.get(p.id) ?? 0} {p.unit}
                     {n > 0 && (
-                      <b style={{ color: '#389e0d' }}>
+                      <b style={{ color: 'var(--ok)' }}>
                         {' '}
                         → {(stockMap.get(p.id) ?? 0) + n} {p.unit}
                       </b>
@@ -236,7 +236,7 @@ function QuickReceipt({ warehouse, suppliers }: { warehouse: WarehouseStat; supp
                   </div>
                 </div>
                 <Space size={8} wrap>
-                  <InputNumber
+                  <InputNumber inputMode="numeric"
                     size="small"
                     min={0}
                     value={cost[p.id] ?? p.costPrice}
@@ -368,7 +368,7 @@ export default function ReceiptsTab() {
                   <b>{w.receipts}</b> lần nhập · <b>{w.quantity}</b> món
                 </>,
                 <>Đang tồn: <b>{w.stockNow}</b> món</>,
-                <span style={{ color: '#888' }}>{w.lastAt ? `Lần cuối: ${dateTime(w.lastAt)}` : 'Chưa nhập lần nào'}</span>,
+                <span style={{ color: 'var(--text-muted)' }}>{w.lastAt ? `Lần cuối: ${dateTime(w.lastAt)}` : 'Chưa nhập lần nào'}</span>,
               ]}
             />
           </Col>
@@ -408,7 +408,7 @@ export default function ReceiptsTab() {
               <div className="m-card-head">
                 <div>
                   <b>{r.supplier ?? 'Không rõ nguồn'}</b>
-                  <div style={{ fontSize: 12, color: '#888' }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                     {dateTime(r.createdAt)} · {r.createdBy?.fullName}
                   </div>
                 </div>

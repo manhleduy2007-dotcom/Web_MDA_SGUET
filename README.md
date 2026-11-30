@@ -174,3 +174,8 @@ Kịch bản chạy ~10 giây, in ✔/✘ từng bước:
 
 Xong thì đăng nhập web bằng các tài khoản đó để xem từng góc nhìn. Muốn xoá sạch dữ liệu thử: `npm run db:reset`
 (**xoá toàn bộ database** rồi tạo lại – chỉ dùng trên máy test).
+
+## Giao diện
+
+Quy tắc màu, chữ, vùng bấm, trợ năng: xem [DESIGN.md](DESIGN.md).
+Skill **UI UX Pro Max** (MIT) nằm sẵn ở `.claude/skills/ui-ux-pro-max` – Claude Code trong repo này tự dùng khi sửa giao diện.

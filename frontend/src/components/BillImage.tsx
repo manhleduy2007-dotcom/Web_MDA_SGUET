@@ -17,7 +17,7 @@ export default function BillImage({ billId, size = 64 }: { billId: number; size?
     overflow: 'hidden',
   } as const;
   if (loading) return <div style={box}><Spin size="small" /></div>;
-  if (error || !src) return <div style={box}><FileImageOutlined style={{ color: '#bbb', fontSize: size / 3 }} /></div>;
+  if (error || !src) return <div style={box}><FileImageOutlined style={{ color: 'var(--text-faint)', fontSize: size / 3 }} /></div>;
   return (
     <Image
       src={src}

@@ -9,6 +9,7 @@ import type { DailyRow, ItemStat, ShiftReportRow } from '../../api/types';
 import { useWarehouses } from '../../hooks/queries';
 import { downloadFile } from '../../utils/files';
 import { dateTime, money } from '../../utils/format';
+import { CheckOutlined } from '@ant-design/icons';
 
 const sum = <T,>(rows: readonly T[], f: (r: T) => number) => rows.reduce((s, r) => s + f(r), 0);
 
@@ -31,7 +32,7 @@ function ItemsMini({ items }: { items: ItemStat[] }) {
 }
 
 const Diff = ({ v }: { v: number | null }) =>
-  v === null ? <>—</> : v === 0 ? <span className="stat-diff-pos">✓ 0</span> : <b className="stat-diff-neg">{money(v)}</b>;
+  v === null ? <>—</> : v === 0 ? <span className="stat-diff-pos"><CheckOutlined aria-hidden /> 0</span> : <b className="stat-diff-neg">{money(v)}</b>;
 
 export default function ReportsPage() {
   const { message } = App.useApp();
