@@ -78,3 +78,20 @@ python3 scripts/search.py "table mobile cards" --stack react         # cách là
 
 Trước khi bàn giao giao diện mới: chạy qua *Pre-Delivery Checklist* trong
 `.claude/skills/ui-ux-pro-max/references/pro-rules.md`, thử ở khung 375px và trên laptop.
+
+## Áp dụng taste-skill (leonxlnx/taste-skill, MIT) – chọn lọc
+
+Skill viết cho trang giới thiệu công ty (landing page); web này là công cụ nội bộ, nên **chỉ lấy phần dùng được**:
+
+| Lấy | Cụ thể |
+|---|---|
+| Lớp hover/nhấn | Nút nhích lên 1px khi rê chuột, nhấn lún 1px + scale .985; thẻ bấm được nhấc 2px. Chỉ với chuột (`hover: hover`), chỉ transform/opacity, 150/120/90ms |
+| Hiệu ứng vào một lần | Khung chào "Ca của tôi" và trang đăng nhập: ảnh lắng xuống, tiêu đề → dòng ca → nút, ~1.1s rồi đứng yên. Chỉ chạy lần đầu trong phiên |
+| Vùng bấm ≥ 44px | Màn cảm ứng: `controlHeight` 44 (chuột vẫn 38); bộ − n + 44×44 |
+| Giảm chuyển động | `prefers-reduced-motion` tắt hết (đã có) |
+
+| Không lấy | Lý do |
+|---|---|
+| "Mỗi section một màn hình", hero mọi trang, 12–20 ảnh, "moment" khi cuộn | Dành cho trang marketing; trang làm việc cần thông tin dày, thao tác nhanh |
+| Hook `Stop` chạy `gate.mjs` | Gate kiểm trang landing tĩnh, sẽ báo lỗi sai trên app React |
+| Luật chữ (copy-lint) | Viết cho tiếng Anh |

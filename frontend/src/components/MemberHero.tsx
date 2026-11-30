@@ -1,6 +1,7 @@
 import { ClockCircleOutlined, EnvironmentOutlined, FormOutlined, ScheduleOutlined, StarFilled } from '@ant-design/icons';
 import { Button } from 'antd';
 import dayjs from 'dayjs';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { MyShift, Round } from '../api/types';
 
@@ -23,6 +24,9 @@ const whenLabel = (s: MyShift) => {
   return d.format('dddd DD/MM').replace(/^./, (c) => c.toUpperCase());
 };
 
+/** Hiệu ứng vào chỉ chạy lần đầu mở trang trong phiên – quay lại tab này không chạy lại */
+let entered = false;
+
 /**
  * Đầu trang "Ca của tôi": lời chào + ca tiếp theo + việc cần làm ngay, trên ảnh các em nhỏ.
  * Chữ nằm trên lớp phủ tối (≥ 4.5:1); ảnh là nền trang trí.
@@ -39,11 +43,16 @@ export default function MemberHero({
   pendingRound?: Round;
 }) {
   const navigate = useNavigate();
+  const [enter] = useState(() => {
+    const first = !entered;
+    entered = true;
+    return first;
+  });
   const firstName = fullName?.trim().split(/\s+/).pop() ?? '';
   const today = next && dayjs(next.date).isSame(dayjs(), 'day');
 
   return (
-    <section className="member-hero" aria-label="Ca tiếp theo của bạn">
+    <section className={`member-hero${enter ? ' m-enter' : ''}`} aria-label="Ca tiếp theo của bạn">
       <div className="member-hero-photo" aria-hidden="true" />
       <div className="member-hero-inner">
         <div className="member-hero-eyebrow">Ca của tôi</div>

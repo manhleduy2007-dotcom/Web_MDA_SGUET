@@ -115,7 +115,13 @@ export default function ProfilePage() {
               {p.cohort ?? empty}
             </InfoRow>
             <InfoRow icon={<MailOutlined />} label="Email">
-              {p.email ? <a href={`mailto:${p.email}`}>{p.email}</a> : empty}
+              {p.email ? (
+                <a className="profile-email" href={`mailto:${p.email}`} title={p.email}>
+                  {p.email}
+                </a>
+              ) : (
+                empty
+              )}
             </InfoRow>
             <InfoRow icon={<PhoneOutlined />} label="Số điện thoại">
               {p.phone ? <a href={`tel:${p.phone}`}>{p.phone}</a> : empty}

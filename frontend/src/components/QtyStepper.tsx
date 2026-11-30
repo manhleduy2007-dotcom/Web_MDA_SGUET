@@ -17,7 +17,7 @@ export default function QtyStepper({
 }) {
   const clamp = (v: number) => Math.max(min, max === undefined ? v : Math.min(max, v));
   return (
-    <Space.Compact size={size}>
+    <Space.Compact size={size} className="qty-stepper">
       <Button icon={<MinusOutlined />} onClick={() => onChange(clamp(value - 1))} disabled={value <= min} aria-label="Giảm" />
       <InputNumber
         value={value}

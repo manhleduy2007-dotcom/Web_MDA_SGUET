@@ -47,7 +47,7 @@ export default function LoginPage() {
 
   return (
     <main className="login-page">
-      <div className="login-wrap">
+      <div className="login-wrap m-enter">
         <Poster />
         <section className="login-card" aria-labelledby="login-title">
           <div className="login-head">

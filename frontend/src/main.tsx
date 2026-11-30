@@ -13,6 +13,9 @@ import './styles.css';
 
 dayjs.locale('vi');
 
+/** Màn cảm ứng (điện thoại, máy tính bảng) – đọc một lần lúc tải trang */
+const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 10_000 },
@@ -37,9 +40,10 @@ createRoot(document.getElementById('root')!).render(
           colorTextDescription: '#5f5f66',
           colorTextTertiary: '#6e6e76',
           colorTextPlaceholder: '#8a8a92',
-          // Nút & ô nhập cao hơn để bấm bằng ngón tay (≥ 40px, nút lớn 48px)
-          controlHeight: 38,
-          controlHeightLG: 46,
+          // Vùng bấm: màn cảm ứng ≥ 44px (chuẩn Apple/WCAG 2.5.5), chuột giữ 38px cho gọn
+          controlHeight: touch ? 44 : 38,
+          controlHeightLG: touch ? 48 : 46,
+          controlHeightSM: touch ? 36 : 28,
           motionDurationMid: '0.18s',
         },
         components: {
