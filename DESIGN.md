@@ -95,3 +95,15 @@ Skill viết cho trang giới thiệu công ty (landing page); web này là côn
 | "Mỗi section một màn hình", hero mọi trang, 12–20 ảnh, "moment" khi cuộn | Dành cho trang marketing; trang làm việc cần thông tin dày, thao tác nhanh |
 | Hook `Stop` chạy `gate.mjs` | Gate kiểm trang landing tĩnh, sẽ báo lỗi sai trên app React |
 | Luật chữ (copy-lint) | Viết cho tiếng Anh |
+
+## Tương phản giữa các khối (v16)
+
+Đo bằng tỉ lệ tương phản WCAG so với nền trắng – để khối vẫn tách rõ trên laptop rẻ, độ sáng cao, hoặc màn hình nghiêng.
+
+| Lớp | Trước | Sau |
+|---|---|---|
+| Nền trang ↔ khối trắng | `#f6f3f1` 1.10:1 | `--page-bg #e9e2dd` 1.28:1 |
+| Viền khối (Card, thẻ) | `#f0e6e6` 1.22:1 | `--border-soft #cfc3bd` 1.72:1 + bóng `--shadow-card` |
+| Viền ô nhập / ô chọn | `#d9d9d9` 1.41:1 | `--border-control #958a85` ≥ 3:1 (WCAG 1.4.11) |
+| Đầu bảng | trắng | `#f3ece8`, chữ đậm |
+| Đầu Card | trắng | `#fbf8f6`, gạch dưới `--border-soft` |

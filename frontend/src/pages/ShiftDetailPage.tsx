@@ -67,7 +67,8 @@ function CloseShiftModal({
 }) {
   const { message, modal } = App.useApp();
   const qc = useQueryClient();
-  const { data: stocks = [] } = useStocks(open ? shift.warehouseId : undefined);
+  const { data: allStocks = [] } = useStocks(open ? shift.warehouseId : undefined);
+  const stocks = useMemo(() => allStocks.filter((s) => s.stocked), [allStocks]);
   const [checks, setChecks] = useState<CheckValues>({});
   const [cash, setCash] = useState<number | null>(null);
   const [transfer, setTransfer] = useState<number | null>(null);

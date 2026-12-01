@@ -82,6 +82,8 @@ export interface StockRow {
   lowStockThreshold: number;
   warehouseId: number;
   quantity: number;
+  /** Mặt hàng đã từng nhập/chuyển về điểm này (có dòng tồn kho) – điểm bán chỉ hiện các món này */
+  stocked: boolean;
 }
 
 export interface ProductRef {

@@ -86,7 +86,8 @@ function OpenShiftModal({ target, onClose }: { target: OpenTarget | null; onClos
   const warehouseId = schedule?.warehouseId ?? target?.warehouseId ?? watchedWh;
   const { data: warehouses = [] } = useWarehouses();
   const { data: users = [] } = useUserOptions();
-  const { data: stocks = [] } = useStocks(open ? warehouseId : undefined);
+  const { data: allStocks = [] } = useStocks(open ? warehouseId : undefined);
+  const stocks = useMemo(() => allStocks.filter((s) => s.stocked), [allStocks]);
   const [checks, setChecks] = useState<CheckValues>({});
 
   const { data: handover } = useQuery({

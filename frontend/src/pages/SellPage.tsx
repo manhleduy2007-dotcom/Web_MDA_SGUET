@@ -125,7 +125,9 @@ export default function SellPage() {
   const canSell = isAdmin || inShift;
   const [joining, setJoining] = useState(false);
 
-  const { data: stocks = [], isLoading } = useStocks(warehouseId);
+  const { data: allStocks = [], isLoading } = useStocks(warehouseId);
+  // Mỗi điểm chỉ bán những món đã nhập/chuyển về điểm đó (Hoà Lạc không hiện hàng chỉ bán ở Xuân Thuỷ)
+  const stocks = useMemo(() => allStocks.filter((s) => s.stocked), [allStocks]);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<string>(ALL);
   const [picks, setPicks] = useState<Record<number, number>>({});
@@ -399,7 +401,24 @@ export default function SellPage() {
           {isLoading ? (
             <Card loading />
           ) : visible.length === 0 ? (
-            <Empty description="Không có mặt hàng" />
+            stocks.length === 0 ? (
+              // Điểm chưa từng nhập/chuyển hàng về – nói rõ lý do thay vì "Không có mặt hàng"
+              <Empty
+                description={
+                  isAdmin
+                    ? 'Điểm này chưa có hàng. Nhập hàng hoặc chuyển kho về điểm này để bắt đầu bán.'
+                    : 'Điểm này chưa có hàng. Nhờ admin nhập hàng về điểm này.'
+                }
+              >
+                {isAdmin && (
+                  <Link to="/inventory">
+                    <Button type="primary">Đi tới Kho hàng</Button>
+                  </Link>
+                )}
+              </Empty>
+            ) : (
+              <Empty description={search ? `Không tìm thấy món "${search}"` : 'Không có món nào trong nhóm này'} />
+            )
           ) : (
             <div className="pos-list">
               {visible.map((s) => {

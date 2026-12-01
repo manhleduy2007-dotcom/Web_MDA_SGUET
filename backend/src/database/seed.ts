@@ -2,7 +2,7 @@
  * Khởi tạo dữ liệu ban đầu (chạy lại nhiều lần không bị trùng):
  *  - Tài khoản admin (SEED_ADMIN_USERNAME / SEED_ADMIN_PASSWORD)
  *  - Các kho / điểm bán mặc định
- *  - Mặt hàng mẫu (chỉ khi bảng products đang trống và SEED_SAMPLE_PRODUCTS != false)
+ *  - Danh sách mặt hàng 2026 (chỉ khi bảng products đang trống và SEED_SAMPLE_PRODUCTS != false)
  */
 import * as bcrypt from 'bcryptjs';
 import dataSource from './data-source';
@@ -15,12 +15,27 @@ const WAREHOUSES: Partial<Warehouse>[] = [
   { code: 'HL', name: 'Kho Hoà Lạc', isSalesPoint: true, zone: 'HOA_LAC' as const },
 ];
 
-const SAMPLE_PRODUCTS: Partial<Product>[] = [
-  { sku: 'TEA-PLUS', name: 'Trà Ô Long Tea+', unit: 'chai', category: 'Đồ uống', price: 15000, costPrice: 9000, sortOrder: 1 },
-  { sku: 'BONG-NGO', name: 'Bỏng ngô', unit: 'túi', category: 'Đồ ăn', price: 20000, costPrice: 10000, sortOrder: 2 },
-  { sku: 'SU-KEM', name: 'Su kem', unit: 'hộp', category: 'Đồ ăn', price: 25000, costPrice: 15000, sortOrder: 3 },
-  { sku: 'KHAN-LEN', name: 'Khăn len', unit: 'cái', category: 'Phụ kiện', price: 50000, costPrice: 30000, sortOrder: 4 },
-  { sku: 'MOC-KHOA', name: 'Móc khoá', unit: 'cái', category: 'Phụ kiện', price: 15000, costPrice: 7000, sortOrder: 5 },
+/**
+ * Mặt hàng Mùa Đông Ấm 2026 (theo bản kế hoạch).
+ *  - Xuân Thuỷ (G3, GD4): cả 9 món
+ *  - Hoà Lạc: Lego, Tranh số hoá, Crinkle, Su kem, Bỏng ngô
+ * Điểm nào bán món nào do việc NHẬP / CHUYỂN KHO quyết định: món chưa từng về điểm đó thì không hiện ở trang Bán hàng.
+ *
+ * Giá có số = giá năm 2025. Món mới (price: 0) được tạo ở trạng thái TẮT – admin vào "Mặt hàng" nhập giá rồi bật lên.
+ * Giá vốn để 0, admin điền sau nếu muốn báo cáo lãi.
+ */
+const PRODUCTS_2026: Partial<Product>[] = [
+  // Đồ ăn
+  { sku: 'CRINKLE', name: 'Crinkle', unit: 'cái', category: 'Đồ ăn', price: 25000, sortOrder: 1 },
+  { sku: 'SU-KEM', name: 'Su kem', unit: 'hộp', category: 'Đồ ăn', price: 30000, sortOrder: 2 },
+  { sku: 'BONG-NGO', name: 'Bỏng ngô', unit: 'túi', category: 'Đồ ăn', price: 25000, sortOrder: 3 },
+  { sku: 'MY-TRE-EM', name: 'Mỳ trẻ em', unit: 'gói', category: 'Đồ ăn', price: 0, sortOrder: 4 },
+  { sku: 'TEAGO', name: 'Teago', unit: 'gói', category: 'Đồ ăn', price: 5000, sortOrder: 5 },
+  // Quà lưu niệm
+  { sku: 'LEGO-GS', name: 'Lego giáng sinh', unit: 'hộp', category: 'Quà lưu niệm', price: 25000, sortOrder: 6 },
+  { sku: 'TRANH-SO-HOA', name: 'Tranh số hoá', unit: 'bức', category: 'Quà lưu niệm', price: 30000, sortOrder: 7 },
+  { sku: 'VONG-TAY', name: 'Vòng tay', unit: 'cái', category: 'Quà lưu niệm', price: 0, sortOrder: 8 },
+  { sku: 'CHARM-GS', name: 'Charm giáng sinh', unit: 'cái', category: 'Quà lưu niệm', price: 0, sortOrder: 9 },
 ];
 
 async function main() {
@@ -46,8 +61,10 @@ async function main() {
 
     const products = dataSource.getRepository(Product);
     if (process.env.SEED_SAMPLE_PRODUCTS !== 'false' && (await products.count()) === 0) {
-      await products.save(SAMPLE_PRODUCTS.map((p) => products.create(p)));
-      console.log(`✔ ${SAMPLE_PRODUCTS.length} mặt hàng mẫu`);
+      await products.save(PRODUCTS_2026.map((p) => products.create({ ...p, isActive: (p.price ?? 0) > 0 })));
+      const off = PRODUCTS_2026.filter((p) => !p.price).map((p) => p.name);
+      console.log(`✔ ${PRODUCTS_2026.length} mặt hàng 2026`);
+      if (off.length) console.log(`  ⚠ Chưa có giá, đang TẮT: ${off.join(', ')} – vào "Mặt hàng" nhập giá rồi bật`);
     }
   } finally {
     await dataSource.destroy();

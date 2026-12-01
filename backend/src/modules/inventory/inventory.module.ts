@@ -57,6 +57,8 @@ export interface StockRow {
   lowStockThreshold: number;
   warehouseId: number;
   quantity: number;
+  /** Mặt hàng đã từng nhập/chuyển về điểm này (có dòng tồn kho) – điểm bán chỉ hiện các món này */
+  stocked: boolean;
 }
 
 @Injectable()
@@ -76,7 +78,8 @@ export class InventoryService {
     const rows = await this.ds.query(
       `SELECT p.id AS "productId", p.sku, p.name, p.unit, p.price, p.category, p.image_url AS "imageUrl",
               p.low_stock_threshold AS "lowStockThreshold",
-              w.id AS "warehouseId", COALESCE(s.quantity, 0)::int AS quantity
+              w.id AS "warehouseId", COALESCE(s.quantity, 0)::int AS quantity,
+              (s.product_id IS NOT NULL) AS stocked
        FROM products p
        CROSS JOIN warehouses w
        LEFT JOIN stocks s ON s.product_id = p.id AND s.warehouse_id = w.id

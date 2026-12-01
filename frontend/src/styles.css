@@ -13,7 +13,12 @@
   --text: #1f1f24;
   --text-muted: #5f5f66; /* 6.4:1 trên trắng */
   --text-faint: #767676; /* 4.5:1 – mức thấp nhất cho chữ */
-  --border-soft: #f0e6e6;
+  /* Tách khối rõ trên mọi màn hình (đo bằng tỉ lệ tương phản so với trắng) */
+  --page-bg: #e9e2dd; /* nền trang – khối trắng nổi 1.28:1 (cũ 1.10) */
+  --border-soft: #cfc3bd; /* viền khối 1.72:1 (cũ 1.22) */
+  --border-line: #e6dcd6; /* kẻ dòng trong bảng/danh sách */
+  --border-control: #958a85; /* viền ô nhập, ô chọn ≥ 3:1 (WCAG 1.4.11) */
+  --shadow-card: 0 1px 2px rgba(26, 8, 6, 0.08), 0 4px 12px rgba(26, 8, 6, 0.06);
   --ok: #237804; /* xanh đủ tương phản cho chữ (6.0:1) */
   --ok-strong: #237804; /* nền nút xanh – chữ trắng 6.0:1 */
   --warn: #8a5300; /* 6.1:1 trên trắng, 5.8:1 trên nền vàng nhạt */
@@ -32,7 +37,7 @@ body,
 #root {
   margin: 0;
   min-height: 100%;
-  background: #f6f3f1;
+  background: var(--page-bg);
 }
 
 .page-title {
@@ -51,7 +56,7 @@ body,
   gap: 12px;
   align-items: center;
   background: #fff;
-  border: 1px solid #f0e6e6;
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
   padding: 10px;
 }
@@ -157,7 +162,7 @@ body,
 /* ---------- Thẻ thay cho bảng trên điện thoại ---------- */
 .m-card {
   background: #fff;
-  border: 1px solid #f0e6e6;
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
   padding: 12px 14px;
 }
@@ -302,7 +307,7 @@ body,
   gap: 12px;
   padding: 10px 12px 10px 16px;
   background: #fff;
-  border: 1px solid #f0e6e6;
+  border: 1px solid var(--border-soft);
   border-radius: 14px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
   z-index: 5;
@@ -502,7 +507,7 @@ body,
   height: 100%;
   padding: 12px;
   background: #fff;
-  border: 1px solid #f0e6e6;
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
 }
 .profile-stat.clickable {
@@ -542,7 +547,7 @@ body,
   align-items: center;
   gap: 10px;
   padding: 10px 0;
-  border-bottom: 1px solid #f5f5f5;
+  border-bottom: 1px solid var(--border-line);
   font-size: 14px;
 }
 .profile-row:last-of-type {
@@ -1173,4 +1178,30 @@ body {
 .m-enter .member-hero-actions,
 .m-enter .login-card {
   animation-delay: 420ms;
+}
+
+/* ============================================================
+   Tương phản giữa các khối – nhìn rõ cả trên màn hình laptop rẻ / độ sáng cao
+   ============================================================ */
+.ant-layout,
+.ant-layout-content {
+  background: var(--page-bg);
+}
+.ant-card {
+  box-shadow: var(--shadow-card);
+}
+.ant-card-bordered {
+  border-color: var(--border-soft);
+}
+.ant-card .ant-card-head {
+  background: #fbf8f6;
+  border-bottom-color: var(--border-soft);
+}
+.m-card {
+  box-shadow: 0 1px 2px rgba(26, 8, 6, 0.06);
+}
+/* Bảng: đầu bảng có nền, chữ đậm; dòng kẻ thấy được */
+.ant-table-wrapper .ant-table-thead > tr > th {
+  font-weight: 600;
+  color: var(--text);
 }

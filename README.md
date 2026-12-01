@@ -172,7 +172,19 @@ Kịch bản chạy ~10 giây, in ✔/✘ từng bước:
    bấm thanh toán 3 lần, chuyển khoản phải có bill + tích quỹ, quyên góp, huỷ đơn, kết ca lệch tiền, bàn giao ca sau
 6. Đối chiếu doanh thu, quyên góp, tồn kho, bill
 
-Xong thì đăng nhập web bằng các tài khoản đó để xem từng góc nhìn. Muốn xoá sạch dữ liệu thử: `npm run db:reset`
+Xong thì đăng nhập web bằng các tài khoản đó để xem từng góc nhìn.
+
+### Xoá sạch dữ liệu (trước khi dùng thật)
+
+```bash
+cd backend
+npm run db:reset
+```
+
+Xoá **toàn bộ** tài khoản, ca, đơn, bill, quyên góp, tồn kho và ảnh đã tải lên; tạo lại admin (`SEED_ADMIN_PASSWORD`), 4 kho và danh sách mặt hàng 2026. **Không hoàn tác được** – chỉ chạy khi chắc chắn.
+
+Mặt hàng chưa có giá (Mỳ trẻ em, Vòng tay, Charm giáng sinh) được tạo ở trạng thái *Ngừng*: vào **Quản trị → Mặt hàng → Sửa**, nhập giá và bật *Đang bán*.
+Mỗi điểm bán chỉ hiện những món đã **nhập kho / chuyển kho** về điểm đó, nên Hoà Lạc tự chỉ có các món của Hoà Lạc.
 (**xoá toàn bộ database** rồi tạo lại – chỉ dùng trên máy test).
 
 ## Giao diện

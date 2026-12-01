@@ -1,9 +1,10 @@
 import { EditOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, AutoComplete, Button, Card, Col, Form, Input, InputNumber, Modal, Row, Space, Switch, Table, Tag, Typography } from 'antd';
+import { App, AutoComplete, Button, Card, Col, Form, Input, InputNumber, Modal, Row, Space, Switch, Tag, Typography } from 'antd';
 import { useRef, useState } from 'react';
 import { errorMessage, get, patch, post } from '../../api/client';
 import type { Product } from '../../api/types';
+import ResponsiveTable from '../../components/ResponsiveTable';
 import { useProducts } from '../../hooks/queries';
 import { fileUrl, uploadImage } from '../../utils/files';
 import { money, moneyInput } from '../../utils/format';
@@ -19,6 +20,18 @@ export default function ProductsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const uploadTarget = useRef<number | null>(null);
   const { data: categories = [] } = useQuery({ queryKey: ['products', 'categories'], queryFn: () => get<string[]>('/products/categories') });
+
+  const imageButton = (p: Product) => (
+    <Button type="text" style={{ padding: 0, height: 48 }} loading={uploadingId === p.id} onClick={() => pickImage(p.id)} aria-label={`Đổi ảnh ${p.name}`}>
+      {p.imageUrl ? (
+        <img src={fileUrl(p.imageUrl)} alt="" style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 8 }} />
+      ) : (
+        <div style={{ width: 48, height: 48, borderRadius: 8, border: '1px dashed #ccc', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>
+          <UploadOutlined />
+        </div>
+      )}
+    </Button>
+  );
 
   const pickImage = (id: number) => {
     uploadTarget.current = id;
@@ -77,7 +90,31 @@ export default function ProductsPage() {
       </Row>
       <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => onImage(e.target.files?.[0])} />
       <Card>
-        <Table<Product>
+        <ResponsiveTable<Product>
+          renderCard={(p) => (
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+              {imageButton(p)}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="m-card-head" style={{ marginBottom: 2 }}>
+                  <b>{p.name}</b>
+                  {p.isActive ? <Tag color="green">Đang bán</Tag> : <Tag>Ngừng</Tag>}
+                </div>
+                <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
+                  {p.category ?? 'Chưa phân loại'} · {p.unit}
+                </div>
+                <div className="m-card-head" style={{ marginTop: 6, marginBottom: 0, alignItems: 'center' }}>
+                  {p.price > 0 ? (
+                    <b style={{ color: 'var(--brand)' }}>{money(p.price)}</b>
+                  ) : (
+                    <span style={{ color: 'var(--warn)', fontWeight: 600 }}>Chưa có giá</span>
+                  )}
+                  <Button icon={<EditOutlined />} onClick={() => openForm(p)}>
+                    Sửa
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
           rowKey="id"
           loading={isLoading}
           dataSource={data}
@@ -88,17 +125,7 @@ export default function ProductsPage() {
               title: 'Ảnh',
               dataIndex: 'imageUrl',
               width: 70,
-              render: (v: string | null, p) => (
-                <Button type="text" style={{ padding: 0, height: 48 }} loading={uploadingId === p.id} onClick={() => pickImage(p.id)} aria-label="Đổi ảnh">
-                  {v ? (
-                    <img src={fileUrl(v)} alt="" style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 8 }} />
-                  ) : (
-                    <div style={{ width: 48, height: 48, borderRadius: 8, border: '1px dashed #ccc', display: 'grid', placeItems: 'center', color: 'var(--text-muted)' }}>
-                      <UploadOutlined />
-                    </div>
-                  )}
-                </Button>
-              ),
+              render: (_: string | null, p) => imageButton(p),
             },
             { title: 'Mã', dataIndex: 'sku', render: (v) => <Typography.Text code>{v}</Typography.Text> },
             { title: 'Tên', dataIndex: 'name' },

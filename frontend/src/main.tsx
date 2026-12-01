@@ -45,9 +45,17 @@ createRoot(document.getElementById('root')!).render(
           controlHeightLG: touch ? 48 : 46,
           controlHeightSM: touch ? 36 : 28,
           motionDurationMid: '0.18s',
+          // Tách khối: xem biến --page-bg / --border-* trong styles.css
+          colorBgLayout: '#e9e2dd',
+          colorBorder: '#958a85', // viền ô nhập / ô chọn / nút viền ≥ 3:1
+          colorBorderSecondary: '#e6dcd6', // kẻ dòng bảng, viền Card mặc định
+          colorSplit: '#e6dcd6',
+          colorFillAlter: '#f3ece8',
         },
         components: {
-          Layout: { siderBg: '#1a0806', headerBg: '#ffffff' },
+          Layout: { siderBg: '#1a0806', headerBg: '#ffffff', bodyBg: '#e9e2dd' },
+          Table: { headerBg: '#f3ece8', headerSplitColor: '#d8ccc6', borderColor: '#e6dcd6', rowHoverBg: '#fbf6f3' },
+          Segmented: { trackBg: '#e6dcd6' },
           Menu: { darkItemBg: 'transparent', darkSubMenuItemBg: 'transparent', darkItemSelectedBg: '#b5203a' },
         },
       }}
