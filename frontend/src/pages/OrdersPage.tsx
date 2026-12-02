@@ -10,7 +10,7 @@ import PaymentModal from '../components/PaymentModal';
 import ResponsiveTable from '../components/ResponsiveTable';
 import { useAuth } from '../hooks/auth';
 import { useOverview } from '../hooks/queries';
-import { dateTime, money, ORDER_STATUS, PAYMENT_METHOD } from '../utils/format';
+import { dateTime, locDisplayName, locToneOf, money, ORDER_STATUS, PAYMENT_METHOD } from '../utils/format';
 
 export default function OrdersPage() {
   const { user, isAdmin } = useAuth();
@@ -158,8 +158,9 @@ export default function OrdersPage() {
           },
           ...overview.map((o) => ({
             key: o.warehouseId,
-            title: o.name,
+            title: locDisplayName(o),
             subtitle: o.address,
+            tone: locToneOf(o),
             badge: o.stats.pendingOrders ? <Tag color="gold">{o.stats.pendingOrders} chờ CK</Tag> : undefined,
             lines: [
               <>

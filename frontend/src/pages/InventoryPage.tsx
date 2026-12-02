@@ -31,7 +31,7 @@ import ReceiptsTab from '../components/ReceiptsTab';
 import ResponsiveTable from '../components/ResponsiveTable';
 import { useAuth } from '../hooks/auth';
 import { useProducts, useStocks, useWarehouses } from '../hooks/queries';
-import { dateTime, MOVEMENT_TYPE, TRANSFER_STATUS } from '../utils/format';
+import { dateTime, locDisplayCode, MOVEMENT_TYPE, TRANSFER_STATUS } from '../utils/format';
 
 const useInvalidateInventory = () => {
   const qc = useQueryClient();
@@ -83,7 +83,7 @@ function StockMatrix() {
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>{w.code}</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600 }}>{locDisplayCode(w)}</div>
                   <div className="num" style={{ fontWeight: 800, color: low ? 'var(--danger)' : 'var(--text)' }}>
                     {q}
                   </div>
@@ -111,7 +111,7 @@ function StockMatrix() {
           ),
         },
         ...warehouses.map((w) => ({
-          title: w.code,
+          title: locDisplayCode(w),
           key: w.id,
           align: 'right' as const,
           render: (_: unknown, r: (typeof data)[number]) => {

@@ -27,7 +27,7 @@ import OpenShiftModal, { DiscrepancyAlert, type OpenShiftTarget } from '../compo
 import ResponsiveTable from '../components/ResponsiveTable';
 import { useAuth } from '../hooks/auth';
 import { useOverview, useUserOptions } from '../hooks/queries';
-import { dateTime, money, SHIFT_STATUS, vnNowHm, vnToday } from '../utils/format';
+import { dateTime, locDisplayName, locToneOf, money, SHIFT_STATUS, vnNowHm, vnToday } from '../utils/format';
 
 export { DiscrepancyAlert };
 
@@ -362,8 +362,9 @@ export default function ShiftsPage() {
       );
       return {
         key: o.warehouseId,
-        title: o.name,
+        title: locDisplayName(o),
         subtitle: o.address,
+        tone: locToneOf(o),
         badge: o.openShift ? <Tag color="green">Đang trực</Tag> : undefined,
         lines: [
           o.openShift ? (
@@ -428,7 +429,7 @@ export default function ShiftsPage() {
         <div className="shift-strip tone-ok" style={{ marginTop: 16, marginBottom: 0 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 800, fontSize: 15 }}>
-              Đang trực tại {current.name}
+              Đang trực tại {locDisplayName(current)}
               {current.openShift.scheduleLabel && ` · ${current.openShift.scheduleLabel}`}
             </div>
             <div style={{ marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -464,7 +465,7 @@ export default function ShiftsPage() {
       {/* Lịch trực */}
       <Card
         style={{ marginTop: 16 }}
-        title={`Lịch trực ${isToday ? 'hôm nay' : date.format('dddd DD/MM')}${current ? ` · ${current.name}` : ''}`}
+        title={`Lịch trực ${isToday ? 'hôm nay' : date.format('dddd DD/MM')}${current ? ` · ${locDisplayName(current)}` : ''}`}
         extra={
           isAdmin &&
           current && (
@@ -521,7 +522,7 @@ export default function ShiftsPage() {
       </Card>
 
       {/* Lịch sử */}
-      <Card title={`Lịch sử ca${current ? ` · ${current.name}` : ''}`} style={{ marginTop: 16 }}>
+      <Card title={`Lịch sử ca${current ? ` · ${locDisplayName(current)}` : ''}`} style={{ marginTop: 16 }}>
         <ResponsiveTable<Shift>
           renderCard={(s) => (
             <Link to={`/shifts/${s.id}`} style={{ color: 'inherit', display: 'block' }}>
@@ -530,7 +531,7 @@ export default function ShiftsPage() {
                   <b className="num">#{s.id}</b> ·{' '}
                   <span className="num">{s.schedule ? `${s.schedule.label} (${s.schedule.startTime}–${s.schedule.endTime})` : 'Ngoài lịch'}</span>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    {selected === 'ALL' ? `${s.warehouse?.name} · ` : ''}Trưởng ca: {s.lead?.fullName ?? '—'}
+                    {selected === 'ALL' && s.warehouse ? `${locDisplayName(s.warehouse)} · ` : ''}Trưởng ca: {s.lead?.fullName ?? '—'}
                   </div>
                 </div>
                 <Tag color={SHIFT_STATUS[s.status].color} style={{ marginInlineEnd: 0 }}>

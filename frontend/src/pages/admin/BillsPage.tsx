@@ -10,7 +10,7 @@ import BillImage from '../../components/BillImage';
 import LocationBlocks, { type LocationKey } from '../../components/LocationBlocks';
 import { useOverview } from '../../hooks/queries';
 import { downloadFile } from '../../utils/files';
-import { money, time } from '../../utils/format';
+import { locDisplayCode, locDisplayName, locToneOf, money, time } from '../../utils/format';
 
 const BRAND_TEXT = 'var(--brand-dark)';
 const STATUS: Record<string, { label: string; color: string }> = {
@@ -201,7 +201,8 @@ export default function BillsPage() {
   const exportExcel = async () => {
     setExporting(true);
     try {
-      const name = location === 'ALL' ? 'tat-ca' : (overview.find((o) => o.warehouseId === location)?.code ?? 'diem').toLowerCase();
+      const target = overview.find((o) => o.warehouseId === location);
+      const name = location === 'ALL' ? 'tat-ca' : (locDisplayCode(target) || 'diem').toLowerCase();
       await downloadFile('/bills/export.xlsx', params, `bill-${name}-${range[0].format('DDMM')}-${range[1].format('DDMM')}.xlsx`);
     } catch (e) {
       message.error(errorMessage(e));
@@ -210,7 +211,8 @@ export default function BillsPage() {
     }
   };
 
-  const locName = location === 'ALL' ? 'tất cả điểm' : overview.find((o) => o.warehouseId === location)?.name;
+  const activeLoc = location === 'ALL' ? undefined : overview.find((o) => o.warehouseId === location);
+  const locName = location === 'ALL' ? 'tất cả điểm' : locDisplayName(activeLoc);
 
   return (
     <>
@@ -239,8 +241,9 @@ export default function BillsPage() {
           },
           ...overview.map((o) => ({
             key: o.warehouseId,
-            title: o.name,
+            title: locDisplayName(o),
             subtitle: o.address,
+            tone: locToneOf(o),
             badge: o.stats.transferMissingBills ? <Tag color="orange">{o.stats.transferMissingBills} thiếu bill</Tag> : undefined,
             lines: [
               <>

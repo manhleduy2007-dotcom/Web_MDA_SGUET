@@ -9,7 +9,7 @@ Tài liệu mô tả chính xác các quy tắc nghiệp vụ đang vận hành 
 - **2 vai trò:**
   - `MEMBER`: Nhân sự trực bàn. Chỉ bán được hàng khi thuộc ca đang mở tại điểm bán; chỉ nhận/vào được ca có tên mình trong lịch trực đã công bố; chỉ huỷ được đơn/quyên góp *chờ thanh toán* do chính mình tạo (hoặc trưởng ca đối với đơn trong ca).
   - `ADMIN`: Quản trị & điều hành. Được bán ngoài ca (không gắn ca), mở ca ngoài lịch, huỷ cả đơn/quyên góp đã thanh toán, nhập/điều chỉnh kho, quản lý danh mục, nhân sự, xếp lịch, xem báo cáo và cấu hình quỹ.
-- **Khu vực (`Zone`):** `CITY` (nội thành: GD4, G3, Kho Xuân Thuỷ) và `HOA_LAC` (Hoà Lạc).
+- **Khu vực (`Zone`):** `CITY` (nội thành: GD4, G3, Kho Xuân Thuỷ) và `HOA_LAC` (Hoà Lạc — mã DB `HL`, hiển thị chuẩn hoá trên giao diện là **`HOLA`**).
   - Khi tạo nhân sự có `cohort` (ví dụ `S14`, `S15`): từ `S15` trở lên (cấu hình qua `HOA_LAC_FROM_COHORT`) tự động gán `HOA_LAC`, nhỏ hơn gán `CITY`.
   - `user.zone = null` có thể trực mọi nơi.
 - **Bảo mật đăng nhập & Thu hồi phiên:**
@@ -64,6 +64,11 @@ Hệ thống chuẩn hoá 1 ngày sự kiện thành **7 khung giờ cố địn
 ---
 
 ## 4. Bán hàng (POS), Thanh toán 2 Quỹ & Xác nhận Chuyển khoản
+
+### Trải nghiệm chọn điểm bán & thao tác nhanh (`/sell`)
+- **Lưu điểm bán cuối:** Điểm bán người dùng vừa chọn được lưu ngay vào `localStorage` (`mda_sell_warehouse`), nên khi chuyển sang trang khác (`/orders`, `/donations`, `/shifts`...) rồi quay lại `/sell` vẫn giữ nguyên vị trí đã chọn (chỉ tự gợi ý điểm theo ca đang mở/được xếp khi chưa có lựa chọn hợp lệ).
+- **Màu sắc theo điểm trực (`/sell`) & Menu cố định:** Đổi điểm bán trên `/sell` tự động chuyển bảng màu màn bán hàng (**G3** Cam dịu, **GD4** Xanh nước biển, **HOLA** Vàng); các trang khác giữ nền Xanh nước biển, và thanh menu (sidebar/Drawer/bottom-nav) giữ cố định **màu sữa** trên mọi điểm.
+- **Lối tắt Quyên góp:** Cuối danh sách mặt hàng tại `/sell` luôn có nút **`QUYÊN GÓP →`** dẫn thẳng sang `/donations`.
 
 ### Quy tắc tạo đơn & chống trùng / chống bán âm
 - **Giá & Giá vốn:** Luôn đọc từ bảng `products` trong DB tại thời điểm tạo đơn (`unit_price`, `unit_cost`), không tin giá từ client.

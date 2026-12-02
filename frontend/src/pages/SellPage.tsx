@@ -1,4 +1,4 @@
-import { DeleteOutlined, ShoppingCartOutlined } from '@ant-design/icons';
+import { DeleteOutlined, GiftOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   App,
@@ -6,7 +6,6 @@ import {
   Button,
   Card,
   Col,
-  Divider,
   Drawer,
   Empty,
   Grid,
@@ -17,24 +16,37 @@ import {
   Space,
   Typography,
 } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { errorMessage, post } from '../api/client';
-import type { Order, PaymentMethod, StockRow, Warehouse } from '../api/types';
+import type { Order, PaymentMethod, ScheduleView, Shift, StockRow, Warehouse } from '../api/types';
 import OpenShiftModal, { type OpenShiftTarget } from '../components/OpenShiftModal';
 import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import QtyStepper from '../components/QtyStepper';
 import { useAuth } from '../hooks/auth';
 import { useCurrentShifts, useMySchedules, useStocks, useWarehouses } from '../hooks/queries';
+import { useSyncLocTheme } from '../hooks/theme';
 import { fileUrl, newRequestId } from '../utils/files';
-import { money, moneyInput, vnNowHm, vnToday } from '../utils/format';
+import { locDisplayCode, locThemeOf, locToneOf, money, moneyInput, vnNowHm, vnToday } from '../utils/format';
 
 const WH_KEY = 'mda_sell_warehouse';
 const ALL = '__all__';
-const TONES = ['brand', 'cyan', 'amber'] as const;
+const TONES = ['brand', 'cyan', 'amber', 'palm'] as const;
 
-const shortPlaceName = (w: Warehouse) =>
-  w.name.replace(new RegExp(`^${w.code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[–-]\\s*`, 'i'), '').trim() || w.name;
+// Hằng số rỗng cố định tránh re-render vòng lặp trong React effect khi query đang tải
+const EMPTY_WAREHOUSES: Warehouse[] = [];
+const EMPTY_SHIFTS: Shift[] = [];
+const EMPTY_SCHEDULES: ScheduleView[] = [];
+const EMPTY_STOCKS: StockRow[] = [];
+
+const shortPlaceName = (w: Warehouse) => {
+  const display = locDisplayCode(w);
+  return (
+    w.name
+      .replace(new RegExp(`^(?:${w.code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|${display.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|HL|HOLA)\\s*[–-]\\s*`, 'i'), '')
+      .trim() || w.name
+  );
+};
 
 interface CartLine {
   productId: number;
@@ -52,7 +64,7 @@ const readSaved = () => {
   }
 };
 
-function ProductThumb({ s, size = 60 }: { s: StockRow; size?: number }) {
+function ProductThumb({ s, size = 56 }: { s: StockRow; size?: number }) {
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const broken = brokenUrl === s.imageUrl;
 
@@ -60,7 +72,11 @@ function ProductThumb({ s, size = 60 }: { s: StockRow; size?: number }) {
     return (
       <img
         src={fileUrl(s.imageUrl)}
-        alt=""
+        alt={s.name}
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
         onError={() => setBrokenUrl(s.imageUrl ?? '')}
         style={{
           width: size,
@@ -87,7 +103,7 @@ function ProductThumb({ s, size = 60 }: { s: StockRow; size?: number }) {
         placeItems: 'center',
         fontFamily: 'var(--font-display)',
         fontWeight: 700,
-        fontSize: size / 2.6,
+        fontSize: size / 2.5,
         color: 'var(--info)',
       }}
     >
@@ -100,35 +116,77 @@ export default function SellPage() {
   const { user, isAdmin } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
-  const isMobile = !Grid.useBreakpoint().lg;
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.lg;
+  // Compact segmented picker dưới 768px để giữ các món đầu + nút +Thêm trên nếp gấp 375x812
+  const isCompactPhone = !screens.md;
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data: warehouses = [] } = useWarehouses();
-  const { data: shifts = [], isSuccess: shiftsLoaded } = useCurrentShifts();
+  const { data: warehousesData } = useWarehouses();
+  const { data: shiftsData, isSuccess: shiftsLoaded } = useCurrentShifts();
+  const { data: mySchedulesData, isSuccess: schedulesLoaded } = useMySchedules(!!user);
+
+  const warehouses = warehousesData ?? EMPTY_WAREHOUSES;
+  const shifts = shiftsData ?? EMPTY_SHIFTS;
+  const mySchedules = mySchedulesData ?? EMPTY_SCHEDULES;
   const salesPoints = useMemo(() => warehouses.filter((w) => w.isSalesPoint), [warehouses]);
 
-  const [warehouseId, setWarehouseId] = useState<number | undefined>(readSaved);
-  const { data: mySchedules = [], isSuccess: schedulesLoaded } = useMySchedules(!!user);
+  const [warehouseId, setWarehouseId] = useState<number | undefined>(() => {
+    const qWh = Number(searchParams.get('wh'));
+    return qWh > 0 ? qWh : readSaved();
+  });
+  const [category, setCategory] = useState<string>(() => searchParams.get('cat') || ALL);
 
-  // Tự chọn điểm bán: ca mình đang trực → điểm có lịch trực của mình hôm nay → điểm đang có ca mở → điểm đầu tiên
+  const syncUrl = useCallback(
+    (nextWh?: number, nextCat = category) => {
+      setSearchParams(
+        (prev) => {
+          const p = new URLSearchParams(prev);
+          if (nextWh) p.set('wh', String(nextWh));
+          else p.delete('wh');
+          if (nextCat && nextCat !== ALL) p.set('cat', nextCat);
+          else p.delete('cat');
+          p.delete('q');
+          return p;
+        },
+        { replace: true },
+      );
+    },
+    [category, setSearchParams],
+  );
+
+  // Khôi phục vị trí bán hàng cuối cùng đã chọn; chỉ tự chọn mặc định khi chưa có lựa chọn hợp lệ
   const [autoPicked, setAutoPicked] = useState(false);
   useEffect(() => {
-    if (!shiftsLoaded || !schedulesLoaded || !salesPoints.length) return;
-    const today = vnToday();
-    const nowHm = vnNowHm();
-    const myScheduleToday = mySchedules
-      .filter((s) => s.date === today && s.kind === 'SHIFT' && s.endTime > nowHm && s.shift?.status !== 'CLOSED')
-      .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
-    const myShiftMatch =
-      shifts.find((s) => s.leadId === user?.id || s.members.some((m) => m.userId === user?.id)) ??
-      (myScheduleToday ? { warehouseId: myScheduleToday.warehouseId } : undefined);
-    const valid = warehouseId && salesPoints.some((w) => w.id === warehouseId);
-    if (myShiftMatch && myShiftMatch.warehouseId !== warehouseId && !autoPicked) {
-      setWarehouseId(myShiftMatch.warehouseId);
-    } else if (!valid || (!autoPicked && !shifts.some((s) => s.warehouseId === warehouseId) && shifts.length)) {
-      setWarehouseId(shifts.find((s) => salesPoints.some((w) => w.id === s.warehouseId))?.warehouseId ?? salesPoints[0].id);
+    if (autoPicked || !shiftsLoaded || !schedulesLoaded || !salesPoints.length) return;
+    const qWh = Number(searchParams.get('wh'));
+    const hasValidQuery = qWh > 0 && salesPoints.some((w) => w.id === qWh);
+    const valid = !!warehouseId && salesPoints.some((w) => w.id === warehouseId);
+    let nextId = warehouseId;
+    if (hasValidQuery) {
+      nextId = qWh;
+    } else if (!valid) {
+      const todayStr = vnToday();
+      const nowStr = vnNowHm();
+      const myScheduleToday = mySchedules
+        .filter((s) => s.date === todayStr && s.kind === 'SHIFT' && s.endTime > nowStr && s.shift?.status !== 'CLOSED')
+        .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
+      const myShiftMatch =
+        shifts.find((s) => s.leadId === user?.id || s.members.some((m) => m.userId === user?.id)) ??
+        (myScheduleToday ? { warehouseId: myScheduleToday.warehouseId } : undefined);
+      nextId =
+        (myShiftMatch && salesPoints.some((w) => w.id === myShiftMatch.warehouseId) ? myShiftMatch.warehouseId : undefined) ??
+        shifts.find((s) => salesPoints.some((w) => w.id === s.warehouseId))?.warehouseId ??
+        salesPoints[0].id;
+    }
+    if (nextId !== warehouseId) setWarehouseId(nextId);
+    try {
+      if (nextId) localStorage.setItem(WH_KEY, String(nextId));
+    } catch {
+      /* ignore */
     }
     setAutoPicked(true);
-  }, [shiftsLoaded, schedulesLoaded, mySchedules, shifts, salesPoints, warehouseId, user?.id, autoPicked]);
+  }, [shiftsLoaded, schedulesLoaded, mySchedules, shifts, salesPoints, warehouseId, user?.id, autoPicked, searchParams]);
 
   useEffect(() => {
     try {
@@ -150,23 +208,16 @@ export default function SellPage() {
         .sort((a, b) => Number(b.warehouseId === warehouseId) - Number(a.warehouseId === warehouseId) || a.startTime.localeCompare(b.startTime))[0],
     [mySchedules, today, nowHm, warehouseId],
   );
-  const selectedWhIdx = salesPoints.findIndex((w) => w.id === warehouseId);
-  const selectedWh = selectedWhIdx >= 0 ? salesPoints[selectedWhIdx] : undefined;
-  const selectedTone = TONES[(selectedWhIdx >= 0 ? selectedWhIdx : 0) % TONES.length];
-  const selectedBadgeBg =
-    selectedTone === 'cyan' ? 'var(--cyan-bg)' : selectedTone === 'amber' ? 'var(--yellow-bg)' : 'var(--brand-soft)';
-  const selectedBadgeBorder =
-    selectedTone === 'cyan' ? 'var(--cyan-border)' : selectedTone === 'amber' ? 'var(--yellow-border)' : 'var(--brand-border)';
-  const selectedBadgeInk =
-    selectedTone === 'cyan' ? 'var(--info)' : selectedTone === 'amber' ? 'var(--warn)' : 'var(--brand-dark)';
+  const selectedWh = salesPoints.find((w) => w.id === warehouseId);
+  useSyncLocTheme(locThemeOf(selectedWh));
   const canSell = isAdmin || inShift;
 
   const [joining, setJoining] = useState(false);
   const [openTarget, setOpenTarget] = useState<OpenShiftTarget | null>(null);
 
-  const { data: stocks = [], isLoading } = useStocks(warehouseId);
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState<string>(ALL);
+  const { data: stocksData, isLoading } = useStocks(warehouseId);
+  const stocks = stocksData ?? EMPTY_STOCKS;
+
   const [cart, setCart] = useState<CartLine[]>([]);
   const [buyerName, setBuyerName] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
@@ -177,23 +228,37 @@ export default function SellPage() {
   const [cashOpen, setCashOpen] = useState(false);
   const [cashGiven, setCashGiven] = useState<number | null>(null);
   const [payment, setPayment] = useState<PaymentTarget>(null);
-  // Mã chống tạo đơn trùng: giữ nguyên khi bấm lại (mạng chập chờn), đổi khi nội dung đơn thay đổi
   const [requestId, setRequestId] = useState(newRequestId);
+
   useEffect(() => setRequestId(newRequestId()), [cart, buyerName, buyerPhone, note, method, warehouseId]);
 
-  // Đổi điểm bán thì xoá giỏ để tránh bán nhầm kho
-  useEffect(() => {
-    setCart([]);
-  }, [warehouseId]);
+  const selectWarehouse = (nextId: number) => {
+    if (nextId === warehouseId) return;
+    try {
+      localStorage.setItem(WH_KEY, String(nextId));
+    } catch {
+      /* ignore */
+    }
+    setWarehouseId(nextId);
+    setCart((c) => (c.length ? [] : c));
+    syncUrl(nextId, category);
+  };
+
+  const selectCategory = (nextCat: string) => {
+    setCategory(nextCat);
+    syncUrl(warehouseId, nextCat);
+  };
 
   const stockMap = useMemo(() => new Map(stocks.map((s) => [s.productId, s.quantity])), [stocks]);
   const inCart = (id: number) => cart.find((l) => l.productId === id)?.quantity ?? 0;
   const total = cart.reduce((s, l) => s + l.price * l.quantity, 0);
   const count = cart.reduce((s, l) => s + l.quantity, 0);
 
-  // Tồn kho giảm (máy khác vừa bán) → tự hạ số lượng trong giỏ nếu vượt
+  // Tồn kho giảm -> tự hạ số lượng trong giỏ nếu vượt (bỏ qua nếu giỏ đang trống)
   useEffect(() => {
+    if (!stocks.length) return;
     setCart((c) => {
+      if (!c.length) return c;
       let changed = false;
       const next = c
         .map((l) => {
@@ -208,18 +273,13 @@ export default function SellPage() {
       if (changed) message.warning('Tồn kho vừa thay đổi, giỏ hàng đã được cập nhật');
       return changed ? next : c;
     });
-  }, [stockMap, message]);
+  }, [stocks.length, stockMap, message]);
 
   const categories = useMemo(
     () => [...new Set(stocks.map((s) => s.category).filter((c): c is string => !!c))].sort(),
     [stocks],
   );
-  const visible = stocks.filter((s) => {
-    if (category !== ALL && (s.category ?? '') !== category) return false;
-    if (!search) return true;
-    const q = search.toLowerCase();
-    return s.name.toLowerCase().includes(q) || s.sku.toLowerCase().includes(q);
-  });
+  const visible = stocks.filter((s) => category === ALL || (s.category ?? '') === category);
 
   const joinShift = async () => {
     if (!openWhShift) return;
@@ -300,83 +360,116 @@ export default function SellPage() {
     }
   };
 
-  // Trạng thái ca hôm nay
+  // Trạng thái ca: thu gọn 1 dòng trên mobile nhỏ để giữ sản phẩm ở nửa trên màn hình
   const shiftBanner = inShift && openWhShift ? (
     <div className="shift-strip tone-ok">
-      <div style={{ minWidth: 0 }}>
-        <div className="font-display" style={{ fontWeight: 700 }}>
-          Đang trực ca <span className="num">#{openWhShift.id}</span>
-          {openWhShift.schedule ? ` · ${openWhShift.schedule.label}` : ''} · {openWhShift.warehouse.name}
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div
+          className="font-display"
+          style={{
+            fontWeight: 800,
+            fontSize: isCompactPhone ? 13.5 : 15,
+            textTransform: 'uppercase',
+            letterSpacing: 'var(--tracking-caps-tight)',
+          }}
+        >
+          {isCompactPhone ? `Đang trực ca #${openWhShift.id}` : `Đang trực ca #${openWhShift.id}${openWhShift.schedule ? ` · ${openWhShift.schedule.label}` : ''}`}
         </div>
-        <div className="num" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-          Trưởng ca: {openWhShift.lead.fullName} · {openWhShift.members.length} người
-        </div>
+        {!isCompactPhone && (
+          <div className="num" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+            Trưởng ca: {openWhShift.lead.fullName} · {openWhShift.members.length} người
+          </div>
+        )}
       </div>
       <Link to={`/shifts/${openWhShift.id}`}>
-        <Button size="small">Chi tiết ca</Button>
+        <Button>Chi tiết</Button>
       </Link>
     </div>
   ) : openWhShift ? (
-    <div className="shift-strip tone-warn">
-      <div style={{ minWidth: 0 }}>
-        <div className="font-display" style={{ fontWeight: 700 }}>
-          Ca <span className="num">#{openWhShift.id}</span> đang mở tại {openWhShift.warehouse.name}
-          {openWhShift.schedule ? ` · ${openWhShift.schedule.label}` : ''}
+    <div className="shift-strip tone-info">
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div
+          className="font-display"
+          style={{
+            fontWeight: 800,
+            fontSize: isCompactPhone ? 13.5 : 15,
+            textTransform: 'uppercase',
+            letterSpacing: 'var(--tracking-caps-tight)',
+          }}
+        >
+          Ca <span className="num">#{openWhShift.id}</span> đang mở{isCompactPhone ? ` · ${openWhShift.members.length} người` : ` tại ${openWhShift.warehouse.name}`}
         </div>
-        <div className="num" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-          Trưởng ca: {openWhShift.lead.fullName} · {openWhShift.members.length} người
-          {isAdmin ? ' · Admin có thể tạo đơn hoặc vào ca' : ' · Bấm “Vào ca” để bán hàng'}
-        </div>
+        {!isCompactPhone && (
+          <div className="num" style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+            Trưởng ca: {openWhShift.lead.fullName} · {openWhShift.members.length} người
+            {isAdmin ? ' · Admin có thể tạo đơn hoặc vào ca' : ' · Bấm “Vào ca” để bán hàng'}
+          </div>
+        )}
       </div>
-      <Space size={8}>
+      <Space size={8} style={{ flexShrink: 0 }}>
         <Link to={`/shifts/${openWhShift.id}`}>
-          <Button size="small">Chi tiết ca</Button>
+          <Button>Chi tiết</Button>
         </Link>
-        <Button type="primary" className="cta-accent" loading={joining} onClick={joinShift}>
+        <Button type="primary" className="cta-accent" loading={joining} onClick={joinShift} style={{ minHeight: 40 }}>
           Vào ca
         </Button>
       </Space>
     </div>
   ) : mySchedule ? (
-    <div className="shift-strip tone-brand">
-      <div style={{ minWidth: 0 }}>
-        <div className="font-display" style={{ fontWeight: 700 }}>
-          Ca hôm nay: {mySchedule.label} (<span className="num">{mySchedule.startTime}–{mySchedule.endTime}</span>)
+    <div className="shift-strip tone-info">
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div
+          className="font-display"
+          style={{
+            fontWeight: 800,
+            fontSize: isCompactPhone ? 13.5 : 15,
+            textTransform: 'uppercase',
+            letterSpacing: 'var(--tracking-caps-tight)',
+          }}
+        >
+          {mySchedule.label} (<span className="num">{mySchedule.startTime}–{mySchedule.endTime}</span>)
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-          {mySchedule.warehouseName}
-          {mySchedule.lead ? ` · Trưởng ca: ${mySchedule.lead.fullName}` : ''}
-        </div>
+        {!isCompactPhone && (
+          <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+            {mySchedule.warehouseName}
+            {mySchedule.lead ? ` · Trưởng ca: ${mySchedule.lead.fullName}` : ''}
+          </div>
+        )}
       </div>
-      <Button type="primary" className="cta-accent" onClick={() => setOpenTarget({ schedule: mySchedule })}>
+      <Button type="primary" className="cta-accent" onClick={() => setOpenTarget({ schedule: mySchedule })} style={{ minHeight: 40 }}>
         Nhận ca
       </Button>
     </div>
   ) : (
     <div className="shift-strip tone-warn">
-      <div style={{ minWidth: 0 }}>
-        <div className="font-display" style={{ fontWeight: 700 }}>
-          {selectedWh?.name ?? 'Điểm bán'} chưa có ca mở
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div
+          className="font-display"
+          style={{
+            fontWeight: 800,
+            fontSize: isCompactPhone ? 13.5 : 15,
+            textTransform: 'uppercase',
+            letterSpacing: 'var(--tracking-caps-tight)',
+          }}
+        >
+          {selectedWh ? locDisplayCode(selectedWh) : 'Điểm bán'} chưa mở ca
         </div>
-        <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-          {myShift
-            ? `Bạn đang trực ca #${myShift.id} tại ${myShift.warehouse.name}.`
-            : isAdmin
-              ? 'Admin vẫn tạo đơn được (không gắn ca), hoặc mở ca mới.'
-              : 'Chưa có ca nào mở tại điểm này. Xem lịch trực hoặc nhờ trưởng ca nhận ca.'}
-        </div>
-      </div>
-      <Space size={8}>
-        {myShift && (
-          <Link to={`/shifts/${myShift.id}`}>
-            <Button size="small">Chi tiết ca #{myShift.id}</Button>
-          </Link>
+        {!isCompactPhone && (
+          <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+            {myShift
+              ? `Bạn đang trực ca #${myShift.id} tại ${myShift.warehouse.name}.`
+              : isAdmin
+                ? 'Admin vẫn tạo đơn được (không gắn ca), hoặc mở ca mới.'
+                : 'Chưa có ca nào mở tại điểm này. Xem lịch trực hoặc nhờ trưởng ca nhận ca.'}
+          </div>
         )}
+      </div>
+      <Space size={8} style={{ flexShrink: 0 }}>
         <Link to="/shifts">
-          <Button size="small">Ca trực</Button>
+          <Button>Ca trực</Button>
         </Link>
         {isAdmin && (
-          <Button type="primary" onClick={() => setOpenTarget({ warehouseId })}>
+          <Button type="primary" onClick={() => setOpenTarget({ warehouseId })} style={{ minHeight: 40 }}>
             Mở ca
           </Button>
         )}
@@ -389,26 +482,24 @@ export default function SellPage() {
       {cart.length === 0 ? (
         <Empty description="Chạm “+ Thêm” ở mặt hàng để đưa vào giỏ" image={Empty.PRESENTED_IMAGE_SIMPLE} />
       ) : (
-        <div>
+        <div className="ios-group">
           {cart.map((l) => (
-            <div
-              key={l.productId}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 0',
-                borderBottom: '1px solid var(--border-rule)',
-              }}
-            >
+            <div key={l.productId} className="ios-row" style={{ padding: '10px 12px', gap: 8 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{l.name}</div>
+                <div className="product-name-caps">{l.name}</div>
                 <Typography.Text type="secondary" className="num" style={{ fontSize: 12.5 }}>
                   {money(l.price)} × {l.quantity} = <b>{money(l.price * l.quantity)}</b>
                 </Typography.Text>
               </div>
               <QtyStepper size="small" value={l.quantity} min={1} max={stockMap.get(l.productId)} onChange={(v) => setLineQty(l.productId, v)} />
-              <Button type="text" danger icon={<DeleteOutlined />} onClick={() => setLineQty(l.productId, 0)} aria-label={`Xoá ${l.name}`} />
+              <Button
+                type="text"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={() => setLineQty(l.productId, 0)}
+                aria-label={`Xoá ${l.name}`}
+                style={{ minWidth: 40, minHeight: 40 }}
+              />
             </div>
           ))}
         </div>
@@ -416,79 +507,75 @@ export default function SellPage() {
       <Input placeholder="Tên người mua *" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} size="large" maxLength={120} />
       <Input placeholder="SĐT (không bắt buộc)" value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} inputMode="tel" maxLength={20} />
       <Input.TextArea placeholder="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} autoSize={{ minRows: 1, maxRows: 3 }} maxLength={500} />
-      <div className="pay-switch" role="radiogroup" aria-label="Phương thức thanh toán">
-        {(['TRANSFER', 'CASH'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="radio"
-            aria-checked={method === m}
-            data-method={m}
-            className={`pay-opt${method === m ? ' active' : ''}`}
-            onClick={() => setMethod(m)}
-          >
-            {m === 'TRANSFER' ? 'Chuyển khoản' : 'Tiền mặt'}
-          </button>
-        ))}
+      <div className="cart-summary-band">
+        <div className="pay-switch" role="radiogroup" aria-label="Phương thức thanh toán">
+          {(['TRANSFER', 'CASH'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={method === m}
+              data-method={m}
+              className={`pay-opt${method === m ? ' active' : ''}`}
+              onClick={() => setMethod(m)}
+            >
+              {m === 'TRANSFER' ? 'Chuyển khoản' : 'Tiền mặt'}
+            </button>
+          ))}
+        </div>
+        <Row justify="space-between" align="middle">
+          <span className="sec-label" style={{ margin: 0 }}>
+            Tổng (<span className="num">{count}</span> món)
+          </span>
+          <span className="num font-display" style={{ fontSize: 26, fontWeight: 800, color: 'var(--heading)', lineHeight: 1.1 }}>
+            {money(total)}
+          </span>
+        </Row>
+        <Button type="primary" className="cta-accent" size="large" block onClick={checkout} loading={submitting} disabled={!canSell || !cart.length} style={{ minHeight: 48 }}>
+          {method === 'CASH' ? 'Thu tiền mặt' : 'Thanh toán – hiện QR'}
+        </Button>
       </div>
-      <Divider style={{ margin: 0 }} />
-      <Row justify="space-between" align="middle">
-        <Typography.Text className="num">Tổng ({count} món)</Typography.Text>
-        <span className="num font-display" style={{ fontSize: 24, fontWeight: 700, color: 'var(--text)', lineHeight: 1.1 }}>
-          {money(total)}
-        </span>
-      </Row>
-      <Button type="primary" className="cta-accent" size="large" block onClick={checkout} loading={submitting} disabled={!canSell || !cart.length}>
-        {method === 'CASH' ? 'Thu tiền mặt' : 'Thanh toán – hiện QR'}
-      </Button>
     </Space>
   );
 
   return (
     <>
-      <div className="page-header" style={{ marginBottom: 12 }}>
+      <div className="page-header sell-page-header" style={{ marginBottom: 10 }}>
         <h1 className="page-title">Bán hàng</h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {selectedWh && (
-            <span
-              className="num"
-              style={{
-                fontSize: 12.5,
-                fontWeight: 700,
-                padding: '4px 10px',
-                borderRadius: 'var(--radius-pill)',
-                background: selectedBadgeBg,
-                border: `1px solid ${selectedBadgeBorder}`,
-                color: selectedBadgeInk,
-              }}
-            >
-              Vị trí: {selectedWh.code}
-            </span>
-          )}
-          {isMobile && (
-            <Badge count={count} color="var(--brand)">
-              <Button size="large" icon={<ShoppingCartOutlined />} onClick={() => setCartOpen(true)} aria-label="Giỏ hàng" />
-            </Badge>
-          )}
-        </div>
       </div>
 
-      {salesPoints.length > 0 && (
-        <div className="sell-loc-wrap" role="group" aria-label="Chọn điểm bán">
-          <div className="sell-loc-caption">
-            <span>Chọn đúng điểm bán trước khi lên đơn</span>
-            {selectedWh && (
-              <span className="num" style={{ color: 'var(--text)' }}>
-                Đang chọn: <b>{selectedWh.name}</b>
-              </span>
-            )}
-          </div>
-          <div className="sell-loc-bar">
-            {salesPoints.map((w, idx) => {
+      {/* Bộ chọn điểm bán: compact 1 hàng trên iPhone nhỏ (<768px), thẻ rõ trên tablet/desktop */}
+      {salesPoints.length > 0 &&
+        (isCompactPhone ? (
+          <div className="sell-loc-seg" role="group" aria-label="Chọn điểm bán">
+            {salesPoints.map((w) => {
               const active = w.id === warehouseId;
               const whShift = shifts.find((s) => s.warehouseId === w.id);
               const isMine = !!whShift && (whShift.leadId === user?.id || whShift.members.some((m) => m.userId === user?.id));
-              const tone = TONES[idx % TONES.length];
+              const sub = isMine ? `★ Ca #${whShift.id}` : whShift ? `Ca #${whShift.id}` : 'Trống';
+              const tone = locToneOf(w);
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  aria-pressed={active}
+                  data-tone={tone}
+                  className={`sell-loc-seg-btn${active ? ' active' : ''}`}
+                  onClick={() => selectWarehouse(w.id)}
+                >
+                  <span className="sell-loc-seg-code">{locDisplayCode(w)}</span>
+                  <span className="sell-loc-seg-sub num">{sub}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="sell-loc-bar" role="group" aria-label="Chọn điểm bán">
+            {salesPoints.map((w) => {
+              const active = w.id === warehouseId;
+              const whShift = shifts.find((s) => s.warehouseId === w.id);
+              const isMine = !!whShift && (whShift.leadId === user?.id || whShift.members.some((m) => m.userId === user?.id));
+              const tone = locToneOf(w);
               return (
                 <button
                   key={w.id}
@@ -496,11 +583,11 @@ export default function SellPage() {
                   aria-pressed={active}
                   data-tone={tone}
                   className={`sell-loc-btn${active ? ' active' : ''}`}
-                  onClick={() => setWarehouseId(w.id)}
+                  onClick={() => selectWarehouse(w.id)}
                 >
                   <span className="sell-loc-top">
-                    <span className="sell-loc-code">{w.code}</span>
-                    {active && <span className="sell-loc-active-chip">Đang bán</span>}
+                    <span className="sell-loc-code">{locDisplayCode(w)}</span>
+                    {active && <span className="sell-loc-active-chip">Đang chọn</span>}
                   </span>
                   <span className="sell-loc-name">{shortPlaceName(w)}</span>
                   <span className={`sell-loc-meta num${isMine ? ' in-shift' : whShift ? ' open-shift' : ''}`}>
@@ -510,14 +597,12 @@ export default function SellPage() {
               );
             })}
           </div>
-        </div>
-      )}
+        ))}
 
       {shiftBanner}
 
       <Row gutter={16}>
         <Col xs={24} lg={14} xl={15}>
-          <Input.Search placeholder="Tìm mặt hàng…" allowClear value={search} onChange={(e) => setSearch(e.target.value)} style={{ marginBottom: 10 }} />
           {categories.length > 0 && (
             <div className="cat-pills" role="group" aria-label="Lọc danh mục">
               {[ALL, ...categories].map((c, idx) => {
@@ -530,7 +615,7 @@ export default function SellPage() {
                     aria-pressed={active}
                     data-tone={tone}
                     className={`cat-pill${active ? ' active' : ''}`}
-                    onClick={() => setCategory(c)}
+                    onClick={() => selectCategory(c)}
                   >
                     {c === ALL ? 'Tất cả' : c}
                   </button>
@@ -540,10 +625,13 @@ export default function SellPage() {
           )}
           {isLoading ? (
             <Card loading />
-          ) : visible.length === 0 ? (
-            <Empty description="Không có mặt hàng" />
           ) : (
             <div className="pos-list">
+              {visible.length === 0 && (
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <Empty description="Không có mặt hàng" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+                </div>
+              )}
               {visible.map((s) => {
                 const n = inCart(s.productId);
                 const left = s.quantity - n;
@@ -551,7 +639,7 @@ export default function SellPage() {
                 return (
                   <div key={s.productId} className={`pos-item${n > 0 ? ' active' : ''}${out ? ' out' : ''}`}>
                     <div style={{ position: 'relative', flexShrink: 0 }}>
-                      <ProductThumb key={s.imageUrl ?? 'none'} s={s} size={isMobile ? 56 : 64} />
+                      <ProductThumb key={s.imageUrl ?? 'none'} s={s} size={isMobile ? 54 : 60} />
                       {n > 0 && (
                         <span className="pos-incart" aria-label={`${n} trong giỏ`}>
                           {n}
@@ -592,6 +680,18 @@ export default function SellPage() {
                   </div>
                 );
               })}
+              <Link to="/donations" className="pos-item pos-donate-item">
+                <div className="pos-donate-icon" aria-hidden="true">
+                  <GiftOutlined />
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="name">Quyên góp</div>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Ghi nhận ủng hộ trực tiếp</div>
+                </div>
+                <div className="pos-actions">
+                  <span className="pos-donate-cta">Quyên góp →</span>
+                </div>
+              </Link>
             </div>
           )}
         </Col>
@@ -601,7 +701,7 @@ export default function SellPage() {
               title={
                 <Space>
                   <span>Giỏ hàng</span>
-                  {count > 0 && <Badge count={count} color="var(--brand)" />}
+                  {count > 0 && <Badge count={count} style={{ backgroundColor: 'var(--brand)', color: 'var(--cta-ink)', fontWeight: 700 }} />}
                 </Space>
               }
               className="pos-cart-sticky"
@@ -612,24 +712,48 @@ export default function SellPage() {
         )}
       </Row>
 
+      <section className="bottom-cream-band sell-footer-band" aria-label="Thông tin bàn trực hiện tại">
+        <span>
+          <strong className="font-display" style={{ color: 'var(--heading)', letterSpacing: 'var(--tracking-caps)', textTransform: 'uppercase', marginRight: 6 }}>
+            {selectedWh ? `${locDisplayCode(selectedWh)} · ${shortPlaceName(selectedWh)}` : 'Điểm bán'}
+          </strong>
+          <span className="num">({visible.length} mặt hàng khả dụng)</span>
+        </span>
+        <Space size={14} wrap>
+          <Link to="/orders" style={{ fontWeight: 600 }}>
+            Xem đơn hàng →
+          </Link>
+          <Link to="/shifts" style={{ fontWeight: 600 }}>
+            Ca trực →
+          </Link>
+        </Space>
+      </section>
+
       {isMobile && (
         <>
           <div className="pos-mobile-bar">
             <div>
               <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                {count} món
+                {count} món {selectedWh ? `· ${locDisplayCode(selectedWh)}` : ''}
               </div>
-              <div className="num font-display" style={{ fontSize: 21, fontWeight: 700, color: 'var(--text)', lineHeight: 1.1 }}>
+              <div className="num font-display" style={{ fontSize: 21, fontWeight: 800, color: 'var(--heading)', lineHeight: 1.1 }}>
                 {money(total)}
               </div>
             </div>
-            <Badge count={count} color="var(--brand)" offset={[-6, 2]}>
-              <Button type="primary" className="cta-accent" size="large" onClick={() => setCartOpen(true)} disabled={!cart.length}>
+            <Badge count={count} offset={[-6, 2]} style={{ backgroundColor: 'var(--brand)', color: 'var(--cta-ink)', fontWeight: 700 }}>
+              <Button
+                type="primary"
+                className="cta-accent"
+                size="large"
+                onClick={() => setCartOpen(true)}
+                disabled={!cart.length}
+                style={{ minHeight: 44 }}
+              >
                 Thanh toán
               </Button>
             </Badge>
           </div>
-          <Drawer title={`Giỏ hàng (${count})`} placement="bottom" height="92%" open={cartOpen} onClose={() => setCartOpen(false)}>
+          <Drawer title={`Giỏ hàng (${count})`} placement="bottom" height="90%" open={cartOpen} onClose={() => setCartOpen(false)}>
             {cartPanel}
           </Drawer>
         </>
@@ -649,7 +773,7 @@ export default function SellPage() {
             <span>
               Khách: <b>{buyerName}</b>
             </span>
-            <b className="num font-display" style={{ color: 'var(--brand-dark)', fontSize: 19 }}>
+            <b className="num font-display" style={{ color: 'var(--heading)', fontSize: 19 }}>
               {money(total)}
             </b>
           </Row>
@@ -668,7 +792,7 @@ export default function SellPage() {
             {[total, 50000, 100000, 200000, 500000]
               .filter((v, i, a) => v >= total && a.indexOf(v) === i)
               .map((v) => (
-                <Button key={v} size="small" className="num" onClick={() => setCashGiven(v)}>
+                <Button key={v} className="num" onClick={() => setCashGiven(v)} style={{ minHeight: 40 }}>
                   {money(v)}
                 </Button>
               ))}

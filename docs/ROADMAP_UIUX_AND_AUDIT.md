@@ -4,29 +4,25 @@ Tài liệu ghi nhận hiện trạng trực tiếp từ mã nguồn để phụ
 
 ---
 
-## MỤC TIÊU 1 (Ưu tiên sắp tới): Cải thiện UI/UX
+## MỤC TIÊU 1: Cải thiện UI/UX (Đã triển khai trọng tâm trên `ui-improvement`)
 
-**Bài toán:** Giúp tình nguyện viên mới (chỉ đứng bàn 1–2 ca) và ban điều hành nắm bắt ngay mình cần làm gì, thao tác nhanh bằng 1 tay trên điện thoại dưới trời nắng/đông khách, đồng thời nâng tầm thẩm mỹ và tính nhất quán giao diện (giữ bản sắc đỏ Mùa Đông Ấm `#b5203a` theo [DESIGN.md](../DESIGN.md)).
+**Bài toán:** Giúp tình nguyện viên mới (chỉ đứng bàn 1–2 ca) và ban điều hành nắm bắt ngay mình cần làm gì, thao tác nhanh bằng 1 tay trên điện thoại dưới trời nắng/đông khách, đồng thời nâng tầm thẩm mỹ và tính nhất quán giao diện (theo [DESIGN.md](../DESIGN.md) với Light Mode mặc định + Dark Mode, 5 màu phân tầng ưu tiên & menu màu sữa cố định).
 
-### Hiện trạng đã quan sát trong code cần cải thiện
+### Các hạng mục đã hoàn thiện trong đợt UI/UX vừa qua
 
-1. **Điều hướng & Trải nghiệm mở app lần đầu (`AppLayout.tsx`, `App.tsx`, `MyShiftsPage.tsx`):**
-   - Thành viên mở web mặc định vào `/sell`, nếu chưa tới ca hoặc chưa mở ca sẽ thấy banner cảnh báo ở trên cùng thay vì một luồng dẫn tự nhiên ("Hôm nay bạn có ca X lúc HH:mm ở GD4 -> Bấm Nhận ca / Vào ca / Báo lịch rảnh").
-   - Trên mobile, các tác vụ quan trọng như **Ca trực** (`/shifts`), **Quyên góp** (`/donations`), **Kho hàng** (`/inventory`) đều nằm trong drawer `Thêm`, chưa có lối tắt ngữ cảnh rõ ràng.
-   - Trang `/my-shifts` hiện danh sách ca sắp tới nhưng chưa có nút **"Nhận ca"** / **"Vào ca"** trực tiếp trên thẻ ca hôm nay (phải chuyển sang `/shifts` hoặc `/sell`).
+1. **Điều hướng & Chọn điểm bán (`AppLayout.tsx`, `SellPage.tsx`, `LocationBlocks.tsx`):**
+   - Nâng cấp chọn vị trí bán hàng thành **nút bấm / segmented pill** hiển thị rõ `GD4`, `G3`, `HOLA`, trạng thái ca, kèm **lưu lựa chọn điểm bán cuối** vào `localStorage` (`mda_sell_warehouse`) và đổi bảng màu riêng trên `/sell` (`G3` Cam dịu / `GD4` Xanh nước biển / `HOLA` Vàng).
+   - Cố định **menu màu sữa** (`--menu-bg: #fbf8f1`) trên sidebar desktop, Drawer và `.bottom-nav` mobile; tiêu đề trên cùng mobile hiển thị thẳng tên trang hiện tại; thêm nút **`QUYÊN GÓP →`** ngay trong danh sách sản phẩm tại `/sell`.
 
-2. **Màn hình Bán hàng (`SellPage.tsx`) & Thanh toán (`PaymentModal.tsx`):**
-   - Trên POS mobile, luồng thêm món hiện cần chạm vào nút `Thêm vào giỏ` riêng trên mỗi card; có thể cân nhắc thao tác chạm nhanh 1 chạm để thêm + stepper chỉnh ngay trên card khi đã có trong giỏ, đồng thời làm rõ phản hồi giỏ hàng.
-   - `PaymentModal.tsx`: QR + số tiền + nội dung CK + 3 bước checklist đều đủ thông tin nhưng bố cục trên màn hình nhỏ (375px) dài, cần tối ưu khoảng cách, độ nổi bật của số tiền/nội dung CK và nút chụp bill / mở quỹ để thao tác nhanh hơn khi khách đang đứng đợi.
+2. **Màn hình Bán hàng (`SellPage.tsx`) & Hệ thống Design Tokens (`styles.css`):**
+   - Loại bỏ ô tìm kiếm dư thừa trên `/sell` để đưa trọn danh sách mặt hàng lên nếp gấp, thêm nút **`+ THÊM`** 1 chạm và stepper tăng/giảm trực tiếp trên card sản phẩm kèm ảnh sản phẩm.
+   - Chuyển toàn bộ màu cứng rải rác (`#c41d7f`, `#faad14`, `#cf1322`, `#b5203a`...) về hệ thống CSS variables 3 tầng (`DESIGN.md`) hỗ trợ cả Light Mode và Dark Mode; chuẩn hoá helper giờ Việt Nam `vnToday()` / `vnNowHm()` trong `utils/format.ts` cho `SellPage.tsx` và `ShiftsPage.tsx`.
+   - Áp dụng `ResponsiveTable` dạng thẻ trên các màn vận hành (`OrdersPage`, `DonationsPage`, `ShiftsPage`, `ShiftDetailPage`, `InventoryPage`, `ReceiptsTab`, `RosterPage`).
 
-3. **Tính nhất quán Design System (`styles.css` & các page):**
-   - Một số component đang dùng mã màu cứng thay vì CSS variables trong `DESIGN.md`: ví dụ `#c41d7f` cho số tiền ở `OrdersPage.tsx` và `DonationsPage.tsx`; các mã `#faad14`, `#cf1322`, `#389e0d`, `#d46b08` rải rác ở `ShiftsPage.tsx`, `ShiftDetailPage.tsx`, `InventoryPage.tsx`, `DashboardPage.tsx`, `RosterPage.tsx`, `BillsPage.tsx`.
-   - Các trang Admin (`UsersPage.tsx`, `ProductsPage.tsx`, `WarehousesPage.tsx`, `ReportsPage.tsx`) đang dùng `Table` chuẩn của AntD (bị cuộn ngang trên mobile) thay vì `ResponsiveTable` dạng thẻ như bên `OrdersPage` / `InventoryPage`.
-   - `StockCheckTable.tsx` (kiểm đếm đầu/cuối ca trong modal) đang dùng bảng 4 cột hẹp, trên điện thoại sẽ dễ bấm nhầm hơn so với danh sách từng món có stepper to.
-
-4. **Hiển thị trực quan & Trợ giúp ngữ cảnh:**
-   - Giao diện các trang Admin (`DashboardPage`, `RosterPage`, `BillsPage`, `ReportsPage`) đã đầy đủ số liệu nhưng cần tinh chỉnh visual hierarchy (khoảng cách, typography, thẻ trạng thái, empty state, hướng dẫn ngắn gọn cho từng vai trò) để nhìn hiện đại, sạch và ít cảm giác "bảng tính thô" hơn.
-   - Chú thích đồng bộ giờ Việt Nam: hiện một số trang client (`SellPage.tsx`, `ShiftsPage.tsx`, `MyShiftsPage.tsx`) dùng `dayjs()` / `new Date()` theo múi giờ trình duyệt; nên chuẩn hoá helper hiển thị theo `Asia/Ho_Chi_Minh`.
+### Hạng mục UI/UX còn mở (có thể nâng cấp tiếp)
+- Thêm nút **"Nhận ca"** / **"Vào ca"** trực tiếp ngay trên thẻ ca hôm nay ở `/my-shifts`.
+- Tối ưu bố cục rút gọn theo bước trong `PaymentModal.tsx` và đổi `StockCheckTable.tsx` sang danh sách thẻ stepper thân thiện mobile hơn.
+- Chuyển nốt bảng của các trang Admin ít mở trên mobile (`UsersPage.tsx`, `ProductsPage.tsx`, `WarehousesPage.tsx`, `ReportsPage.tsx`) sang `ResponsiveTable`.
 
 ---
 

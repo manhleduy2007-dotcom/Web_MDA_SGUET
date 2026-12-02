@@ -41,6 +41,53 @@ export const moneyInput = {
 };
 
 export type StatusTone = 'ok' | 'warn' | 'danger' | 'info' | 'brand' | 'neutral';
+export type LocTheme = 'ocean' | 'g3' | 'hola';
+export type LocTone = 'brand' | 'cyan' | 'amber' | 'palm';
+
+interface LocLike {
+  code?: string | null;
+  name?: string | null;
+  zone?: string | null;
+}
+
+const isHola = (loc?: LocLike | null) =>
+  !!loc &&
+  (loc.code?.toUpperCase() === 'HL' ||
+    loc.code?.toUpperCase() === 'HOLA' ||
+    loc.zone === 'HOA_LAC' ||
+    /ho[aà]\s*l[ạa]c/i.test(loc.name ?? ''));
+
+/** Chuẩn hoá mã viết tắt hiển thị cho điểm bán (Hoà Lạc → HOLA) */
+export function locDisplayCode(loc?: LocLike | null): string {
+  if (!loc) return '';
+  if (isHola(loc)) return 'HOLA';
+  return loc.code ?? '';
+}
+
+/** Chuẩn hoá tên đầy đủ hiển thị cho thẻ địa điểm (HL / Kho Hoà Lạc → HOLA – Kho Hoà Lạc) */
+export function locDisplayName(loc?: LocLike | null): string {
+  if (!loc) return '';
+  const raw = (loc.name ?? '').trim();
+  if (isHola(loc)) {
+    const cleaned = raw.replace(/^(HL|HOLA)\s*[–-]\s*/i, '').trim() || 'Kho Hoà Lạc';
+    return `HOLA – ${cleaned}`;
+  }
+  return raw;
+}
+
+/** Ánh xạ vị trí trực sang bộ màu toàn trang: G3 = Cam, GD4 = Xanh nước biển, Hoà Lạc (HOLA) = Vàng */
+export function locThemeOf(loc?: LocLike | null): LocTheme {
+  if (!loc) return 'ocean';
+  if (loc.code?.toUpperCase() === 'G3') return 'g3';
+  if (isHola(loc)) return 'hola';
+  return 'ocean';
+}
+
+/** Tông màu cố định của nút/thẻ chọn vị trí (không phụ thuộc thứ tự mảng API) */
+export function locToneOf(loc?: LocLike | null): LocTone {
+  const t = locThemeOf(loc);
+  return t === 'g3' ? 'brand' : t === 'hola' ? 'amber' : 'cyan';
+}
 
 export const ORDER_STATUS: Record<OrderStatus, { label: string; color: string; tone: StatusTone }> = {
   PENDING_PAYMENT: { label: 'Chờ thanh toán', color: 'gold', tone: 'warn' },

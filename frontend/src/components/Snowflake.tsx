@@ -1,8 +1,7 @@
-/**
- * Biểu tượng cây thông Noel cách điệu + bông tuyết nhỏ xung quanh (không ô nền).
- * Dùng đồng nhất cho logo giao diện web và tab trình duyệt (favicon.svg).
- */
-export default function Snowflake({ size = 24 }: { size?: number; color?: string }) {
+import type { CSSProperties } from 'react';
+
+/** Biểu tượng cây thông Noel cách điệu + các bông tuyết nhỏ xung quanh (không nền, đồng bộ 5 màu Baltic/Sky/Palm/Honey/Blaze). */
+export default function Snowflake({ size = 24, style }: { size?: number; color?: string; style?: CSSProperties }) {
   return (
     <svg
       width={size}
@@ -10,21 +9,52 @@ export default function Snowflake({ size = 24 }: { size?: number; color?: string
       viewBox="0 0 64 64"
       fill="none"
       aria-hidden="true"
-      focusable="false"
-      style={{ display: 'block', flexShrink: 0 }}
+      style={{ flexShrink: 0, display: 'block', ...style }}
     >
-      <path d="M32 3.5L34.2 8.2L39 10.2L34.2 12.2L32 17L29.8 12.2L25 10.2L29.8 8.2Z" fill="#FAA533" />
-      <path d="M32 16.5L41.5 27.5H22.5L32 16.5Z" fill="#EF7722" stroke="#EF7722" strokeWidth="2" strokeLinejoin="round" />
-      <path d="M24 30.5H40L47.5 39.5H16.5L24 30.5Z" fill="#EF7722" stroke="#EF7722" strokeWidth="2" strokeLinejoin="round" />
-      <path d="M18.5 42.5H45.5L52.5 51.5H11.5L18.5 42.5Z" fill="#EF7722" stroke="#EF7722" strokeWidth="2" strokeLinejoin="round" />
-      <rect x="29" y="54" width="6" height="6.5" rx="1.5" fill="#FAA533" />
-      <g stroke="#0BA6DF" strokeWidth="2.3" strokeLinecap="round">
-        <path d="M12.5 13V22M8.6 15.25L16.4 19.75M8.6 19.75L16.4 15.25" />
-        <path d="M52.5 20V29M48.6 22.25L56.4 26.75M48.6 26.75L56.4 22.25" />
-        <path d="M54.5 36.5V41.5M52 39H57" />
+      <g stroke="var(--sky-reflection, #86bbd8)" strokeWidth={2.2} strokeLinecap="round">
+        <path d="M12 13v8M8.5 15l7 4M15.5 15l-7 4" />
+        <path d="M51 17v7M48 18.8l6 3.5M54 18.8l-6 3.5" />
+        <path d="M10 38v6M7.4 39.5l5.2 3M12.6 39.5l-5.2 3" />
       </g>
-      <circle cx="9.5" cy="34.5" r="2.2" fill="#0BA6DF" />
-      <circle cx="48.5" cy="11.5" r="1.9" fill="#0BA6DF" />
+      <circle cx="53.5" cy="36.5" r="2.2" fill="var(--sky-reflection, #86bbd8)" />
+      <circle cx="17" cy="27" r="1.7" fill="var(--honey-bronze, #f6ae2d)" />
+      <circle cx="48" cy="10" r="1.7" fill="var(--sky-reflection, #86bbd8)" />
+      <circle cx="50" cy="48" r="1.5" fill="var(--honey-bronze, #f6ae2d)" />
+
+      <path
+        d="M32 4.5l1.9 4.2 4.6.6-3.4 3.2.9 4.5L32 14.8 28 17l.9-4.5-3.4-3.2 4.6-.6L32 4.5z"
+        fill="var(--honey-bronze, #f6ae2d)"
+        stroke="var(--blaze-orange, #dd6d31)"
+        strokeWidth={1.3}
+        strokeLinejoin="round"
+      />
+
+      <path
+        d="M32 17.5L42 28.5H22L32 17.5z"
+        fill="var(--palm-leaf, #758e4f)"
+        stroke="var(--palm-leaf, #758e4f)"
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32 25L46 38.5H18L32 25z"
+        fill="var(--palm-leaf, #758e4f)"
+        stroke="var(--palm-leaf, #758e4f)"
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+      <path
+        d="M32 34.5L50 50H14L32 34.5z"
+        fill="var(--palm-leaf, #758e4f)"
+        stroke="var(--palm-leaf, #758e4f)"
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+
+      <circle cx="29" cy="33" r="2" fill="var(--blaze-orange, #dd6d31)" />
+      <circle cx="36.5" cy="41.5" r="2.1" fill="var(--honey-bronze, #f6ae2d)" />
+      <circle cx="26" cy="44.5" r="1.9" fill="var(--sky-reflection, #86bbd8)" />
+      <rect x="28.5" y="50" width="7" height="8.5" rx="1.6" fill="var(--tree-trunk, #33658a)" />
     </svg>
   );
 }

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, Col, DatePicker, Empty, Grid, Row, Segmented, Skeleton, Space, Tooltip } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { get } from '../../api/client';
 import type { Dashboard } from '../../api/types';
 import ColumnChart, { type ColumnPoint } from '../../components/ColumnChart';
@@ -12,17 +12,19 @@ import { money } from '../../utils/format';
 type Preset = 'today' | '7d' | 'all' | 'custom';
 type AttentionTone = 'warn' | 'danger' | 'info';
 
-const CASH = 'var(--cyan)';
-const TRANSFER = 'var(--brand)';
+// Khớp 100% với màu nút ở SellPage: Chuyển khoản = Sky Reflection (#86bbd8), Tiền mặt = Blaze Orange dịu (#dd6d31) / var(--brand)
+const TRANSFER = 'var(--sky)';
+const CASH = 'var(--brand)';
 
 const pct = (part: number, total: number) => (total ? Math.round((part / total) * 100) : 0);
-const shareColor = (i: number) => (i === 0 ? 'var(--brand)' : i === 1 ? 'var(--amber)' : i === 2 ? 'var(--cyan)' : 'var(--border-control)');
+const shareColor = (i: number) =>
+  i === 0 ? 'var(--brand)' : i === 1 ? 'var(--cobalt)' : i === 2 ? 'var(--amber)' : i === 3 ? 'var(--lime)' : 'var(--sky)';
 
 const ATTENTION_TONE: Record<AttentionTone, { className: string; style?: CSSProperties; color: string; tag: string }> = {
   warn: { className: 'shift-strip tone-warn', color: 'var(--warn)', tag: 'Chú ý' },
   danger: {
     className: 'shift-strip',
-    style: { borderColor: 'var(--danger-border)', borderLeft: '4px solid var(--danger)', background: 'var(--danger-bg)' },
+    style: { borderColor: 'var(--danger-border)', background: 'var(--danger-bg)' },
     color: 'var(--danger)',
     tag: 'Khẩn',
   },
@@ -40,6 +42,7 @@ function AttentionButton({ to, tone, text }: { to: string; tone: AttentionTone; 
       style={{
         width: '100%',
         marginBottom: 0,
+        minHeight: 44,
         cursor: 'pointer',
         textAlign: 'left',
         font: 'inherit',
@@ -49,33 +52,21 @@ function AttentionButton({ to, tone, text }: { to: string; tone: AttentionTone; 
       }}
     >
       <span style={{ flex: 1, minWidth: 0, fontWeight: 500, fontSize: 13.5 }}>
-        <span
-          style={{
-            color: st.color,
-            fontWeight: 600,
-            marginRight: 6,
-            fontSize: 12.5,
-          }}
-        >
-          {st.tag} ·
-        </span>
+        <span style={{ color: st.color, fontWeight: 700, marginRight: 6, fontSize: 12.5 }}>{st.tag} ·</span>
         {text}
       </span>
-      <span style={{ color: st.color, fontWeight: 700, fontSize: 12.5, flexShrink: 0, whiteSpace: 'nowrap' }}>
-        Xem →
-      </span>
+      <span style={{ color: st.color, fontWeight: 700, fontSize: 12.5, flexShrink: 0, whiteSpace: 'nowrap' }}>Xem →</span>
     </button>
   );
 }
 
-/** Thanh ngang thể hiện tỉ lệ (bo tròn mềm trên nền phụ) */
 function ShareBar({ value, max, color = 'var(--brand)' }: { value: number; max: number; color?: string }) {
   const widthPct = max ? Math.max(value > 0 ? 4 : 0, (value / max) * 100) : 0;
   return (
     <div
       style={{
         height: 8,
-        background: 'var(--surface-subtle)',
+        background: 'var(--surface-tint)',
         borderRadius: 'var(--radius-pill)',
         overflow: 'hidden',
       }}
@@ -101,12 +92,16 @@ function ProductThumb({ name, imageUrl }: { name: string; imageUrl: string | nul
     return (
       <img
         src={src}
-        alt=""
+        alt={name}
+        width={40}
+        height={40}
+        loading="lazy"
+        decoding="async"
         onError={() => setBrokenSrc(src)}
         style={{
           width: 40,
           height: 40,
-          borderRadius: 'var(--radius)',
+          borderRadius: 'var(--radius-sm)',
           border: '1px solid var(--border-subtle)',
           background: 'var(--surface-subtle)',
           objectFit: 'cover',
@@ -121,7 +116,7 @@ function ProductThumb({ name, imageUrl }: { name: string; imageUrl: string | nul
       style={{
         width: 40,
         height: 40,
-        borderRadius: 'var(--radius)',
+        borderRadius: 'var(--radius-sm)',
         border: '1px solid var(--cyan-border)',
         background: 'var(--cyan-bg)',
         display: 'grid',
@@ -138,8 +133,52 @@ function ProductThumb({ name, imageUrl }: { name: string; imageUrl: string | nul
 
 export default function DashboardPage() {
   const isMobile = !Grid.useBreakpoint().md;
-  const [preset, setPreset] = useState<Preset>('all');
-  const [custom, setCustom] = useState<[Dayjs, Dayjs] | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [preset, setPreset] = useState<Preset>(() => {
+    const p = searchParams.get('period');
+    return p === 'today' || p === '7d' || p === 'all' || p === 'custom' ? p : 'all';
+  });
+  const [custom, setCustom] = useState<[Dayjs, Dayjs] | null>(() => {
+    const from = searchParams.get('from');
+    const to = searchParams.get('to');
+    return from && to ? [dayjs(from), dayjs(to)] : null;
+  });
+
+  const changePreset = (next: Preset) => {
+    setPreset(next);
+    setSearchParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (next === 'all') p.delete('period');
+        else p.set('period', next);
+        if (next !== 'custom') {
+          p.delete('from');
+          p.delete('to');
+        }
+        return p;
+      },
+      { replace: true },
+    );
+  };
+
+  const changeCustom = (v: [Dayjs, Dayjs] | null) => {
+    setCustom(v);
+    setSearchParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        p.set('period', 'custom');
+        if (v) {
+          p.set('from', v[0].format('YYYY-MM-DD'));
+          p.set('to', v[1].format('YYYY-MM-DD'));
+        } else {
+          p.delete('from');
+          p.delete('to');
+        }
+        return p;
+      },
+      { replace: true },
+    );
+  };
 
   const range = useMemo<[Dayjs, Dayjs] | null>(() => {
     if (preset === 'today') return [dayjs(), dayjs()];
@@ -157,7 +196,6 @@ export default function DashboardPage() {
 
   const singleDay = !!range && range[0].isSame(range[1], 'day');
 
-  // Dữ liệu biểu đồ: theo giờ nếu xem 1 ngày, theo ngày nếu nhiều ngày (điền 0 cho ngày không bán)
   const chart: ColumnPoint[] = useMemo(() => {
     if (!data) return [];
     if (singleDay) {
@@ -227,6 +265,12 @@ export default function DashboardPage() {
   }, {});
   const periodLabel = preset === 'today' ? 'hôm nay' : preset === '7d' ? '7 ngày qua' : preset === 'all' ? 'từ đầu sự kiện' : 'trong khoảng đã chọn';
 
+  const keyFinding = out.length
+    ? `Tổng gây quỹ ${money(raised)} · ${out.length} món đang hết tại điểm bán`
+    : totals.pendingOrders > 0
+      ? `Tổng gây quỹ ${money(raised)} · ${totals.pendingOrders} đơn chờ xác nhận chuyển khoản`
+      : `Tổng gây quỹ ${money(raised)} · cập nhật lúc ${dayjs(dataUpdatedAt).format('HH:mm')}`;
+
   const attention = [
     totals.pendingOrders > 0 && (
       <AttentionButton
@@ -292,18 +336,17 @@ export default function DashboardPage() {
 
   return (
     <>
-      {/* Tiêu đề + chọn khoảng thời gian */}
       <div className="page-header">
         <div>
           <h1 className="page-title">Tổng quan</h1>
-          <div className="num" style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
-            Số liệu {periodLabel} · tự cập nhật, lần cuối lúc {dayjs(dataUpdatedAt).format('HH:mm')}
+          <div className="page-sub num">
+            Số liệu {periodLabel} · {keyFinding}
           </div>
         </div>
         <Space wrap>
           <Segmented
             value={preset}
-            onChange={(v) => setPreset(v as Preset)}
+            onChange={(v) => changePreset(v as Preset)}
             options={[
               { label: 'Hôm nay', value: 'today' },
               { label: '7 ngày', value: '7d' },
@@ -311,13 +354,11 @@ export default function DashboardPage() {
               { label: 'Tuỳ chọn', value: 'custom' },
             ]}
           />
-          {preset === 'custom' && (
-            <DatePicker.RangePicker value={custom} onChange={(v) => setCustom(v as [Dayjs, Dayjs] | null)} format="DD/MM/YYYY" />
-          )}
+          {preset === 'custom' && <DatePicker.RangePicker value={custom} onChange={(v) => changeCustom(v as [Dayjs, Dayjs] | null)} format="DD/MM/YYYY" />}
         </Space>
       </div>
 
-      {/* Hàng 1: Ledger Strip 4 ô (nhấn sắc theo chỉ số) */}
+      {/* Hàng 1: 4 chỉ số iOS grouped — Blaze Orange, Palm Leaf, Baltic Blue, Sky Reflection */}
       <div className="ledger-strip">
         <div className="ledger-cell tone-brand">
           <div className="ledger-label">Tổng doanh thu</div>
@@ -326,30 +367,30 @@ export default function DashboardPage() {
             Tiền mặt {money(totals.cashRevenue)} · CK {money(totals.transferRevenue)}
           </div>
         </div>
-        <div className="ledger-cell tone-cyan">
+        <div className="ledger-cell tone-lime">
           <div className="ledger-label">Tiền lãi ước tính</div>
           <div className="ledger-value num">{money(totals.grossProfit)}</div>
-          <div className="ledger-sub num" style={{ color: 'var(--info)', fontWeight: 600 }}>
+          <div className="ledger-sub num" style={{ color: 'var(--lime-ink)', fontWeight: 600 }}>
             Tổng gây quỹ {money(raised)}
           </div>
         </div>
-        <div className="ledger-cell tone-amber">
+        <div className="ledger-cell tone-cobalt">
           <div className="ledger-label">Số đơn hàng</div>
           <div className="ledger-value num">{totals.paidOrders} đơn</div>
           <div className="ledger-sub num">{totals.itemsSold} món đã bán</div>
         </div>
-        <div className="ledger-cell tone-ok">
+        <div className="ledger-cell tone-sky">
           <div className="ledger-label">Quỹ quyên góp</div>
           <div className="ledger-value num">{money(donations.moneyTotal)}</div>
-          <div className="ledger-sub num" style={{ color: 'var(--ok)', fontWeight: 600 }}>
+          <div className="ledger-sub num" style={{ color: 'var(--info)', fontWeight: 600 }}>
             {donations.moneyCount} lượt quyên góp
           </div>
         </div>
       </div>
 
-      {/* Hàng 2: Việc cần chú ý */}
-      <Card style={{ marginTop: 16 }} styles={{ body: { padding: 16 } }}>
-        <div className="sec-label">Cần chú ý</div>
+      {/* Hàng 2: Việc cần chú ý (chỉ hiển thị gọn trên nền inset) */}
+      <div style={{ marginTop: 14 }}>
+        <div className="ios-group-header">Cần chú ý</div>
         {attention.length ? (
           <Row gutter={[10, 10]}>
             {attention.map((a, i) => (
@@ -363,30 +404,22 @@ export default function DashboardPage() {
             Mọi thứ đang ổn – không có đơn treo, không có món nào sắp hết.
           </div>
         )}
-      </Card>
+      </div>
 
       {/* Hàng 3: Biểu đồ + Tiền mặt / Chuyển khoản */}
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+      <Row gutter={[14, 14]} style={{ marginTop: 14 }}>
         <Col xs={24} xl={16}>
           <Card
-            className="card-tone-brand"
-            title={
-              <span className="title-dot">
-                {singleDay ? 'Tiền bán được theo từng giờ' : 'Tiền bán được mỗi ngày'}
-              </span>
-            }
-            extra={
-              isMobile ? undefined : (
-                <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Chạm vào cột để xem chi tiết</span>
-              )
-            }
+            className="dash-card-tangerine"
+            title={singleDay ? 'Tiền bán được theo từng giờ' : 'Tiền bán được mỗi ngày'}
+            extra={isMobile ? undefined : <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>Chạm cột để xem chi tiết</span>}
             style={{ height: '100%' }}
           >
-            <ColumnChart data={chart} format={money} emptyText="Chưa bán được đơn nào trong khoảng này" />
+            <ColumnChart data={chart} height={192} format={money} emptyText="Chưa bán được đơn nào trong khoảng này" />
           </Card>
         </Col>
         <Col xs={24} xl={8}>
-          <Card className="card-tone-cyan" title={<span className="title-dot tone-cyan">Khách trả bằng gì?</span>} style={{ height: '100%' }}>
+          <Card className="dash-card-sky" title="Khách trả bằng gì?" style={{ height: '100%' }}>
             {salesTotal === 0 ? (
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có tiền bán hàng" />
             ) : (
@@ -398,7 +431,7 @@ export default function DashboardPage() {
                     borderRadius: 'var(--radius-pill)',
                     background: 'var(--surface-subtle)',
                     overflow: 'hidden',
-                    marginBottom: 18,
+                    marginBottom: 14,
                   }}
                 >
                   {totals.transferRevenue > 0 && <div style={{ flex: totals.transferRevenue, background: TRANSFER }} />}
@@ -426,15 +459,7 @@ export default function DashboardPage() {
                       borderTop: '1px solid var(--border-rule)',
                     }}
                   >
-                    <span
-                      style={{
-                        width: 10,
-                        height: 10,
-                        borderRadius: 3,
-                        background: r.color,
-                        flexShrink: 0,
-                      }}
-                    />
+                    <span style={{ width: 10, height: 10, borderRadius: 3, background: r.color, flexShrink: 0 }} />
                     <span style={{ flex: 1 }}>{r.label}</span>
                     <b className="num font-display">{money(r.value)}</b>
                     <span className="num" style={{ width: 42, textAlign: 'right', color: 'var(--text-muted)' }}>
@@ -448,161 +473,153 @@ export default function DashboardPage() {
         </Col>
       </Row>
 
-      {/* Hàng 4: Món bán chạy + Theo điểm bán */}
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-        <Col xs={24} xl={14}>
-          <Card className="card-tone-amber" title={<span className="title-dot tone-amber">Món bán chạy nhất</span>} style={{ height: '100%' }}>
-            {!data.topProducts.length ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa bán món nào" />
-            ) : (
-              data.topProducts.map((p, i) => (
-                <div
-                  key={p.productId}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: '9px 0',
-                    borderBottom: i < data.topProducts.length - 1 ? '1px solid var(--border-rule)' : undefined,
-                  }}
-                >
-                  <span
-                    className="num font-display"
+      {/* Hàng 4 & 5: Nền phụ trong suốt Honey Bronze dưới cùng cho xếp hạng món, điểm bán & cảnh báo kho */}
+      <section className="bottom-cream-band" aria-label="Phân tích điểm bán và tồn kho thấp">
+        <Row gutter={[14, 14]}>
+          <Col xs={24} xl={14}>
+            <Card className="dash-card-lime" title="Món bán chạy nhất" style={{ height: '100%' }}>
+              {!data.topProducts.length ? (
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa bán món nào" />
+              ) : (
+                data.topProducts.map((p, i) => (
+                  <div
+                    key={p.productId}
                     style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 6,
-                      display: 'grid',
-                      placeItems: 'center',
-                      fontSize: 12.5,
-                      fontWeight: 700,
-                      flexShrink: 0,
-                      background:
-                        i === 0
-                          ? 'var(--brand-soft)'
-                          : i === 1
-                            ? 'var(--yellow-bg)'
-                            : i === 2
-                              ? 'var(--cyan-bg)'
-                              : 'var(--surface-subtle)',
-                      color:
-                        i === 0 ? 'var(--brand-dark)' : i === 1 ? 'var(--warn)' : i === 2 ? 'var(--info)' : 'var(--text-muted)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 12,
+                      padding: '8px 0',
+                      borderBottom: i < data.topProducts.length - 1 ? '1px solid var(--border-rule)' : undefined,
                     }}
                   >
-                    {i + 1}
-                  </span>
-                  <ProductThumb name={p.name} imageUrl={p.imageUrl} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
-                      <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {p.name}
-                      </span>
-                      <span className="num" style={{ whiteSpace: 'nowrap' }}>
-                        <b>{p.quantity}</b> {p.unit} · <span style={{ color: 'var(--text-muted)' }}>{money(p.revenue)}</span>
+                    <span
+                      className="num font-display"
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 7,
+                        display: 'grid',
+                        placeItems: 'center',
+                        fontSize: 12.5,
+                        fontWeight: 800,
+                        flexShrink: 0,
+                        background:
+                          i === 0
+                            ? 'var(--brand)'
+                            : i === 1
+                              ? 'var(--cobalt)'
+                              : i === 2
+                                ? 'var(--amber)'
+                                : i === 3
+                                  ? 'var(--lime)'
+                                  : 'var(--surface-subtle)',
+                        color:
+                          i === 1 ? '#ffffff' : i <= 3 ? 'var(--cta-ink)' : 'var(--text-muted)',
+                      }}
+                    >
+                      {i + 1}
+                    </span>
+                    <ProductThumb name={p.name} imageUrl={p.imageUrl} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+                        <span className="product-name-caps" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {p.name}
+                        </span>
+                        <span className="num" style={{ whiteSpace: 'nowrap' }}>
+                          <b>{p.quantity}</b> {p.unit} · <span style={{ color: 'var(--text-muted)' }}>{money(p.revenue)}</span>
+                        </span>
+                      </div>
+                      <ShareBar value={p.quantity} max={maxQty} color={shareColor(i)} />
+                    </div>
+                  </div>
+                ))
+              )}
+            </Card>
+          </Col>
+          <Col xs={24} xl={10}>
+            <Card className="dash-card-cobalt" title="Điểm bán nào bán nhiều?" style={{ height: '100%' }}>
+              {!data.byWarehouse.length ? (
+                <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có số liệu điểm bán" />
+              ) : (
+                data.byWarehouse.map((w, i) => (
+                  <div
+                    key={w.warehouseId}
+                    style={{
+                      padding: '9px 0',
+                      borderBottom: i < data.byWarehouse.length - 1 ? '1px solid var(--border-rule)' : undefined,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
+                      <span className="product-name-caps" style={{ minWidth: 0 }}>{w.name}</span>
+                      <span className="num" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                        <b className="font-display">{money(w.revenue)}</b> <span style={{ color: 'var(--text-muted)' }}>· {w.orders} đơn</span>
                       </span>
                     </div>
-                    <ShareBar value={p.quantity} max={maxQty} color={shareColor(i)} />
+                    <ShareBar value={w.revenue} max={maxWh} color={shareColor(i)} />
                   </div>
-                </div>
-              ))
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} xl={10}>
-          <Card className="card-tone-cyan" title={<span className="title-dot tone-cyan">Điểm bán nào bán nhiều?</span>} style={{ height: '100%' }}>
-            {!data.byWarehouse.length ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có số liệu điểm bán" />
-            ) : (
-              data.byWarehouse.map((w, i) => (
-                <div
-                  key={w.warehouseId}
-                  style={{
-                    padding: '9px 0',
-                    borderBottom: i < data.byWarehouse.length - 1 ? '1px solid var(--border-rule)' : undefined,
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-                    <span style={{ fontWeight: 600 }}>{w.name}</span>
-                    <span className="num">
-                      <b className="font-display">{money(w.revenue)}</b> <span style={{ color: 'var(--text-muted)' }}>· {w.orders} đơn</span>
-                    </span>
-                  </div>
-                  <ShareBar value={w.revenue} max={maxWh} color={shareColor(i)} />
-                </div>
-              ))
-            )}
-          </Card>
-        </Col>
-      </Row>
+                ))
+              )}
+            </Card>
+          </Col>
+        </Row>
 
-      {/* Hàng 5: Sắp hết hàng, gom theo điểm bán */}
-      <Card
-        className="card-tone-brand"
-        title={<span className="title-dot">Hàng còn ít tại điểm bán</span>}
-        style={{ marginTop: 16 }}
-        extra={<Link to="/inventory">Xem kho →</Link>}
-      >
-        {!data.lowStock.length ? (
-          <div style={{ color: 'var(--ok)', fontWeight: 600 }}>Các điểm bán đều còn đủ hàng.</div>
-        ) : (
-          <Row gutter={[16, 16]}>
-            {Object.entries(lowByPoint).map(([point, items]) => (
-              <Col xs={24} md={12} xl={8} key={point}>
-                <div className="neo-box" style={{ height: '100%' }}>
-                  <div
-                    className="font-display"
-                    style={{
-                      fontWeight: 700,
-                      marginBottom: 10,
-                      paddingBottom: 8,
-                      borderBottom: '1px solid var(--border-rule)',
-                    }}
-                  >
-                    {point}
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {/* Hàng 5: iOS Inset Grouped List cho hàng còn ít */}
+        <div style={{ marginTop: 18 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+            <h2 className="ios-group-header" style={{ margin: 0, fontSize: 17 }}>
+              Hàng còn ít tại điểm bán
+            </h2>
+            <Link to="/inventory" style={{ fontWeight: 600, fontSize: 13.5 }}>
+              Xem kho →
+            </Link>
+          </div>
+          {!data.lowStock.length ? (
+            <div className="ios-group">
+              <div className="ios-row" style={{ color: 'var(--ok)', fontWeight: 600 }}>
+                Các điểm bán đều còn đủ hàng.
+              </div>
+            </div>
+          ) : (
+            <Row gutter={[14, 14]}>
+              {Object.entries(lowByPoint).map(([point, items]) => (
+                <Col xs={24} md={12} xl={8} key={point}>
+                  <div className="ios-group-header">{point}</div>
+                  <div className="ios-group">
                     {items.map((l) => {
                       const empty = l.quantity <= 0;
                       return (
                         <Tooltip key={l.productId} title={`Cảnh báo khi còn ≤ ${l.threshold} ${l.unit}`}>
-                          <div
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: 8,
-                              padding: '7px 10px',
-                              borderRadius: 'var(--radius)',
-                              fontSize: 13,
-                              background: empty ? 'var(--danger-bg)' : 'var(--warn-bg)',
-                              color: empty ? 'var(--danger)' : 'var(--text)',
-                              border: `1px solid ${empty ? 'var(--danger-border)' : 'var(--warn-border)'}`,
-                            }}
-                          >
-                            <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <div className={`ios-row${empty ? '' : ' highlight'}`}>
+                            <span className="product-name-caps" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                               {l.name}
                             </span>
-                            <b
+                            <span
                               className="num"
                               style={{
                                 flexShrink: 0,
                                 whiteSpace: 'nowrap',
+                                fontWeight: 700,
+                                fontSize: 12.5,
+                                padding: '2px 9px',
+                                borderRadius: 'var(--radius-pill)',
+                                background: empty ? 'var(--danger-bg)' : 'var(--surface)',
+                                border: `1px solid ${empty ? 'var(--danger-border)' : 'var(--yellow-border)'}`,
                                 color: empty ? 'var(--danger)' : 'var(--warn)',
                               }}
                             >
-                              {empty ? 'HẾT' : `còn ${l.quantity} ${l.unit}`}
-                            </b>
+                              {empty ? 'HẾT' : `Còn ${l.quantity} ${l.unit}`}
+                            </span>
                           </div>
                         </Tooltip>
                       );
                     })}
                   </div>
-                </div>
-              </Col>
-            ))}
-          </Row>
-        )}
-      </Card>
+                </Col>
+              ))}
+            </Row>
+          )}
+        </div>
+      </section>
     </>
   );
 }

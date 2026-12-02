@@ -31,6 +31,7 @@ import type { Round, RoundBoard, RoundSummary, ScheduleView, SlotDef } from '../
 import ResponsiveTable from '../../components/ResponsiveTable';
 import { useRounds } from '../../hooks/queries';
 import { downloadFile } from '../../utils/files';
+import { locDisplayCode } from '../../utils/format';
 import { dayTitle, timeLeft, ZONE_LABEL } from '../AvailabilityPage';
 
 const BRAND = 'var(--brand)';
@@ -395,7 +396,7 @@ function AssignModal({
       onOk={save}
       okText="Lưu"
       confirmLoading={busy}
-      title={schedule && `${schedule.label} (${schedule.startTime}–${schedule.endTime}) · ${dd(schedule.date)} · ${wh?.code ?? ''}`}
+      title={schedule && `${schedule.label} (${schedule.startTime}–${schedule.endTime}) · ${dd(schedule.date)} · ${wh ? locDisplayCode(wh) : ''}`}
       destroyOnHidden
       width={520}
     >
@@ -444,7 +445,7 @@ function AssignModal({
                       {p.clash && (
                         <span style={{ color: 'var(--danger)' }}>
                           {' '}
-                          · trùng {p.clash.label} {board.warehouses.find((w) => w.id === p.clash!.warehouseId)?.code}
+                          · trùng {p.clash.label} {locDisplayCode(board.warehouses.find((w) => w.id === p.clash!.warehouseId))}
                         </span>
                       )}
                     </span>
@@ -543,7 +544,7 @@ function BoardTab({ round, summary }: { round: Round; summary: RoundSummary }) {
           <>
             Chưa có bảng xếp ca cho đợt này.
             <br />
-            Bảng gồm {round.dates.length} ngày × {board.warehouses.map((w) => w.code).join(', ')} × 7 khung giờ (Setup, Ca 1–5, Thu dọn).
+            Bảng gồm {round.dates.length} ngày × {board.warehouses.map((w) => locDisplayCode(w)).join(', ')} × 7 khung giờ (Setup, Ca 1–5, Thu dọn).
           </>
         }
       >
@@ -636,7 +637,7 @@ function BoardTab({ round, summary }: { round: Round; summary: RoundSummary }) {
           block
           value={whMobile ?? board.warehouses[0]?.id}
           onChange={(v) => setWhMobile(v as number)}
-          options={board.warehouses.map((w) => ({ value: w.id, label: w.code }))}
+          options={board.warehouses.map((w) => ({ value: w.id, label: locDisplayCode(w) }))}
         />
       )}
 

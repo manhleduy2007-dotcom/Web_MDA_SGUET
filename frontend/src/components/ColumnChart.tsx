@@ -30,11 +30,12 @@ function niceTicks(max: number, count = 4) {
 }
 
 /**
- * Biểu đồ cột Swiss Neo-Brutalist: cột hình chữ nhật sắc cạnh, đường lưới 1px, số tabular-nums.
+ * Biểu đồ cột chuẩn iOS-native & tabular-nums:
+ * Cột cao nhất nhấn Blaze Orange dịu (#dd6d31), cột khác dùng Baltic Blue (#33658a), hover Honey Bronze (#f6ae2d).
  */
 export default function ColumnChart({
   data,
-  height = 220,
+  height = 204,
   format,
   emptyText = 'Chưa có số liệu',
 }: {
@@ -58,7 +59,7 @@ export default function ColumnChart({
           display: 'grid',
           placeItems: 'center',
           color: 'var(--text-muted)',
-          border: '1px dashed var(--border-rule)',
+          border: '1px dashed var(--separator)',
           borderRadius: 'var(--radius)',
         }}
       >
@@ -70,7 +71,7 @@ export default function ColumnChart({
   const axisW = 46;
   const plotH = height - 28;
   return (
-    <div style={{ position: 'relative', height, userSelect: 'none' }} role="img" aria-label="Biểu đồ cột">
+    <div style={{ position: 'relative', height, userSelect: 'none' }} role="img" aria-label="Biểu đồ doanh thu theo cột">
       {/* Lưới + trục Y */}
       {ticks.map((t) => {
         const y = plotH - (t / top) * plotH;
@@ -94,24 +95,33 @@ export default function ColumnChart({
         );
       })}
 
-      {/* Cột cam ấm bo nhẹ đầu 4px */}
+      {/* Cột tương tác bằng button thật để hỗ trợ bàn phím */}
       <div style={{ position: 'absolute', left: axisW, right: 0, top: 0, height: plotH, display: 'flex' }}>
         {data.map((d, i) => {
-          const h = Math.max(d.value > 0 ? 3 : 0, (d.value / top) * plotH);
-          const showValue = d.value > 0 && (i === maxIdx || i === data.length - 1) && data.length > 1;
+          const h = Math.max(d.value > 0 ? 4 : 0, (d.value / top) * plotH);
+          const isPeak = i === maxIdx && d.value > 0;
+          const showValue = d.value > 0 && (isPeak || i === data.length - 1);
           const active = hover === i;
           return (
-            <div
+            <button
               key={d.key}
+              type="button"
+              className="chart-col-btn"
+              aria-label={`${d.title}: ${format(d.value)}${d.sub ? ` (${d.sub})` : ''}`}
+              aria-pressed={active}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
+              onFocus={() => setHover(i)}
+              onBlur={() => setHover(null)}
               onClick={() => setHover(active ? null : i)}
               style={{
                 flex: 1,
                 position: 'relative',
                 cursor: 'pointer',
-                background: active ? 'var(--brand-soft)' : undefined,
-                borderRadius: 6,
+                background: active ? 'var(--baltic-tint)' : 'transparent',
+                border: 0,
+                padding: 0,
+                borderRadius: 8,
               }}
             >
               {showValue && (
@@ -123,7 +133,7 @@ export default function ColumnChart({
                     left: 0,
                     right: 0,
                     textAlign: 'center',
-                    fontSize: 11,
+                    fontSize: 11.5,
                     fontWeight: 700,
                     color: 'var(--text)',
                   }}
@@ -137,15 +147,15 @@ export default function ColumnChart({
                   bottom: 0,
                   left: '50%',
                   transform: 'translateX(-50%)',
-                  width: 'min(22px, 64%)',
+                  width: 'min(26px, 64%)',
                   height: h,
-                  background: active ? 'var(--amber)' : 'var(--brand)',
-                  opacity: hover === null || active ? 1 : 0.45,
-                  borderRadius: '4px 4px 0 0',
-                  transition: 'opacity .14s, height .25s, background .14s',
+                  background: active ? 'var(--amber)' : isPeak ? 'var(--brand)' : 'var(--cobalt)',
+                  opacity: hover === null || active ? 1 : 0.42,
+                  borderRadius: '6px 6px 0 0',
+                  transition: 'opacity .14s ease, height .24s ease, background .14s ease',
                 }}
               />
-            </div>
+            </button>
           );
         })}
       </div>
@@ -163,26 +173,23 @@ export default function ColumnChart({
         ))}
       </div>
 
-      {/* Tooltip gọn nhẹ */}
+      {/* Tooltip dùng nền xanh nước biển trong suốt / chữ Baltic Blue */}
       {hover !== null && (
         <div
+          className="chart-tooltip"
           style={{
             position: 'absolute',
             top: 0,
             left: `calc(${axisW}px + (100% - ${axisW}px) * ${(hover + 0.5) / data.length})`,
             transform: `translateX(${hover / data.length > 0.7 ? '-100%' : hover / data.length < 0.3 ? '0' : '-50%'})`,
-            background: 'var(--surface)',
-            border: '1px solid var(--border-subtle)',
-            boxShadow: 'var(--shadow-pop)',
-            borderRadius: 'var(--radius)',
             padding: '8px 12px',
             pointerEvents: 'none',
             whiteSpace: 'nowrap',
             zIndex: 2,
           }}
         >
-          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-muted)' }}>{data[hover].title}</div>
-          <div className="num font-display" style={{ fontSize: 16, fontWeight: 700, color: 'var(--text)' }}>
+          <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-muted)' }}>{data[hover].title}</div>
+          <div className="num font-display" style={{ fontSize: 16, fontWeight: 700, color: 'var(--heading)' }}>
             {format(data[hover].value)}
           </div>
           {data[hover].sub && <div className="num" style={{ fontSize: 12, color: 'var(--text-muted)' }}>{data[hover].sub}</div>}

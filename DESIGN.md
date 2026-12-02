@@ -1,36 +1,32 @@
-# Hệ thống thiết kế – Mùa Đông Ấm (Framed Concrete Sheet)
+# Hệ thống thiết kế – Mùa Đông Ấm (iOS-Native × 5-Color Hierarchy)
 
-Tài liệu chuẩn cho giao diện **Mùa Đông Ấm**, áp dụng hướng dẫn chống mẫu template từ `design-taste-frontend` (`framed-sheet` + `app-screens.md`) cùng bảng màu cam – xám bê tông – xanh băng.
+Tài liệu chuẩn cho giao diện **Mùa Đông Ấm**, áp dụng hướng dẫn **iOS-Native (`unslop-anything/style/ios-native`)**, **Token Architecture (`design-system`)** 3 tầng (*Primitive → Semantic → Component*), và **Banner/Visual Art Direction (`banner-design`)**. **Mặc định hệ thống chạy ở Light Mode** (có công tắc chuyển Dark Mode).
 
-## 1. Kiến trúc & Phong cách (`Framed Sheet`)
+## 1. Kiến trúc & Phối màu 3 tầng (Đa sắc · Trong suốt · Phân tầng ưu tiên)
 
-- **Khung L xám `#EBEBEB` · Tờ giấy trắng `#ffffff`:** Sidebar và thanh trên dùng chung nền `#EBEBEB` phẳng, không đường kẻ ngăn cách; các nhóm điều hướng (`Trực bàn` cam `#EF7722`, `Lịch & Ca` xanh băng `#0BA6DF`, `Quản trị` vàng `#FAA533`) dùng dấu nhận diện và vạch chọn riêng để dễ định hướng; vùng thao tác nằm trên tấm giấy trắng `#ffffff` bo góc `14px`, viền mảnh `1px solid #d8d8d8` và **không đổ bóng trên thẻ tĩnh**.
-- **Nhận diện thương hiệu:** Biểu tượng **cây thông Noel cách điệu (`#EF7722` / `#FAA533`) kèm các bông tuyết nhỏ (`#0BA6DF`) xung quanh**, nền trong suốt dùng chung cho tab trình duyệt ([favicon.svg](file:///d:/SGUET/Web_MDA_SGUET/frontend/public/favicon.svg)) và logo trong ứng dụng ([Snowflake.tsx](file:///d:/SGUET/Web_MDA_SGUET/frontend/src/components/Snowflake.tsx)).
-- **Tiêu đề, lựa chọn & tránh dấu hiệu web AI (`app-screens.md` §14):**
-  - Không hộp icon trang trí trên KPI, không dải gradient trang trí, không đổ bóng mờ cho card.
-  - Đầu bảng và nhãn mục viết **chữ thường chuẩn câu (sentence-case)** dịu mắt, không tô nền đầu bảng và không kẻ sọc ngựa vằn; tiêu đề `<h1>` trong sheet dùng vạch đôi cam/xanh ở mép trái.
-  - Bộ chọn điểm bán (`/sell`), danh mục sản phẩm, phương thức thanh toán (`Chuyển khoản` xanh `#0BA6DF` · `Tiền mặt` cam `#EF7722`) và thẻ chỉ số dùng vạch/viền phân sắc để nhận diện nhanh và tránh thao tác nhầm.
-  - Thao tác thường dùng nút than đậm `#171717`; cam `#EF7722` (chữ đậm `#171717`, tương phản `6.26:1`) dành cho **nút chốt đơn / nhận ca trọng tâm** và biểu đồ chính.
-  - Thẻ trạng thái dùng nền nhạt + chữ đậm cùng tông (`#fff1e8`/`#8f3800`, `#e6f7fc`/`#065e82`, `#fff5e0`/`#7d4800`), tránh tag đặc chữ trắng.
+- **Light Mode mặc định ([`theme.tsx`](file:///d:/SGUET/Web_MDA_SGUET/frontend/src/hooks/theme.tsx)):** Khởi chạy luôn ở **Light Mode** (`'light'`), giữ nền trắng `#FFFFFF` tinh khiết ở phần thao tác chính và dùng các **lớp phủ xanh nước biển trong suốt (`#33658a` / `#86bbd8`)** thay cho nền cam/vàng nhạt để phân tầng sạch sẽ.
+- **Tầng nền phụ xanh nước biển trong suốt (`#86bbd8 @ 16%` · `#33658a @ 8%`):** Khối phụ dưới trang (`.bottom-cream-band`), chân giỏ hàng (`.cart-summary-band`), `.sticky-action`, nút `+ THÊM`, dải ca mở và thanh đáy bán hàng (`.pos-mobile-bar`) dùng sắc xanh biển nhạt trong suốt (tự động chuyển cam/vàng theo vị trí tại `/sell`) kết hợp viền `--sky-border`; còn thanh menu đáy (`.bottom-nav`) cùng sidebar/Drawer giữ cố định **màu sữa `--menu-bg: #fbf8f1`** với pill active **Baltic Blue `#33658a`** (chữ trắng `6.23:1`) trên mọi điểm bán.
+- **Thanh trên cùng Mobile & `/sell`:** Header mobile `< 992px` hiển thị trực tiếp **tên trang hiện tại viết hoa** (không icon, ẩn `.page-title` trùng bên dưới); `/sell` bỏ ô tìm kiếm để hiện trọn danh sách mặt hàng ngay trên nếp gấp.
+- **Nhận diện thương hiệu:** Biểu tượng **cây thông Noel cách điệu không nền** mang đủ cả 5 màu (tán **Palm Leaf `#758e4f`**, ngôi sao **Honey Bronze `#f6ae2d`**, viền sao & quả châu **Blaze Orange dịu `#dd6d31`**, bông tuyết **Sky Reflection `#86bbd8`**, gốc cây **Baltic Blue `#33658a`**) tại [favicon.svg](file:///d:/SGUET/Web_MDA_SGUET/frontend/public/favicon.svg) và [Snowflake.tsx](file:///d:/SGUET/Web_MDA_SGUET/frontend/src/components/Snowflake.tsx).
+- **Chuyển màu chỉ riêng trang `/sell` (`useSyncLocTheme` + `[data-loc]` + `LOC_ANTD`) & lưu vị trí cuối:** Việc đổi bảng màu theo điểm bán chỉ áp dụng trên màn hình bán hàng (`/sell`) và tự trả về Xanh nước biển (`ocean`) khi chuyển sang các trang khác; vị trí bán hàng cuối cùng người dùng chọn được giữ nguyên trong `localStorage` (`mda_sell_warehouse`) để khi quay lại `/sell` không bị đặt lại về `GD4`. Trên danh sách sản phẩm (`/sell`) có sẵn ô bấm nhanh **`QUYÊN GÓP →`** dẫn thẳng sang `/donations`.
+- **Menu màu sữa cố định trên mọi vị trí (`--menu-bg: #fbf8f1`):** Cả sidebar desktop (`.app-sider`), Drawer menu và thanh tab đáy mobile (`.bottom-nav`) giữ nền màu sữa ấm `#fbf8f1` (`#131d27` ở Dark Mode) cùng bảng màu mục/pill mặc định không đổi khi chuyển giữa `GD4`, `G3` và `HOLA`.
+- **3 bảng màu tại `/sell`:**
+  - **GD4 / Mặc định (`[data-loc='ocean']`):** Xanh nước biển chủ đạo (`#33658a` / `#86bbd8`) như hiện tại.
+  - **G3 (`[data-loc='g3']`):** Cam dịu chủ đạo (`#dd6d31` / `#b84d18`, nền khung `#fffaf7`, thanh giỏ & đáy trang cam nhạt).
+  - **HOLA (`[data-loc='hola']`):** Vàng chủ đạo (`#f6ae2d` / `#855600`, viết tắt `HOLA` cho Hoà Lạc, nền khung `#fffcf2`, thanh giỏ & đáy trang vàng nhạt).
 
-## 2. Hệ màu (`frontend/src/styles.css`)
+## 2. Bảng 5 màu CSS gốc & Vai trò theo độ ưu tiên
 
-| Biến | Giá trị | Vai trò | Tương phản |
-| --- | --- | --- | --- |
-| `--ground` | `#EBEBEB` | Khung nền ngoài, sidebar, header desktop | — |
-| `--surface` | `#ffffff` | Tờ giấy làm việc, thẻ phẳng, bảng | — |
-| `--surface-subtle` | `#f5f5f5` | Hover nhẹ, ô trung tính, nền fallback phụ | — |
-| `--text` | `#171717` | Chữ chính, nút thao tác chuẩn, chữ trên `#EF7722` / `#FAA533` / `#0BA6DF` | ≥ 6.2:1 trên màu nhấn, 18:1 trên trắng |
-| `--text-muted` | `#525252` | Nhãn cột bảng, mô tả phụ | 7.7:1 trên `#fff` |
-| `--text-faint` | `#6b6b6b` | Ghi chú nhỏ nhất | 4.5:1 trên `#EBEBEB` |
-| `--border-subtle` | `#e4e4e4` | Viền mảnh 1px cho khung & card | — |
-| `--border-control` | `#d0d0d0` | Viền ô nhập liệu và nút mặc định | — |
-| `--border-rule` | `#eeeeee` | Đường chia dòng 1px trong bảng, ledger, giỏ hàng | — |
-| `--brand` | `#EF7722` | CTA trọng tâm (chữ `#171717`), biểu đồ chính, vạch chọn | 6.26:1 với `#171717` |
-| `--amber` | `#FAA533` | Nhấn ấm, phụ kiện biểu đồ, cảnh báo ấm | 8.6:1 với `#171717` |
-| `--cyan` | `#0BA6DF` | Xanh băng phụ trợ: tiền mặt, trực tuyến, ca hỗ trợ | 6.7:1 với `#171717` |
+| Token / Tên màu | Mã Hex | Lớp trong suốt & chữ tương phản | Vai trò & Mức độ ưu tiên (WCAG ≥ 4.5:1) |
+| :--- | :--- | :--- | :--- |
+| `--blaze-orange` | `#dd6d31` | `rgba(221,109,49,0.11)` · chữ `#0f1821` (`5.38:1`) / chữ cam đậm `#b84d18` (`5.11:1` trên trắng) | **Ưu tiên CAO NHẤT (đã giảm bão hoà 72%):** CTA trọng tâm (`THANH TOÁN`, `VÀO CA`, `NHẬN CA`), Tiền mặt, điểm `G3` (`[data-loc='g3']`), cột đỉnh biểu đồ, nhóm `Trực bàn` |
+| `--baltic-blue` | `#33658a` | `rgba(51,101,138,0.08–0.14)` · chữ trắng `#ffffff` (`6.23:1`) | **Ưu tiên TRUNG–CAO & Ô nền phụ (`GD4`):** Tiêu đề chính `<h1>`, tiêu đề header/card/bảng, nút hệ thống, nút `+ THÊM`, pill active đáy & `Segmented`, nhóm `Quản trị` |
+| `--sky-reflection` | `#86bbd8` | `rgba(134,187,216,0.16–0.22)` · chữ `#0f1821` (`9.45:1`) / chữ trên nhạt `#1f536e` (`8.1:1`) | **Nền phụ chủ đạo (`GD4`) & Điều phối:** Lớp đáy/thanh dưới trong suốt (`.bottom-cream-band`, `.pos-mobile-bar`, `.cart-summary-band`), dải ca mở, nhóm `Lịch & Ca`, `Chuyển khoản`, Quỹ quyên góp |
+| `--honey-bronze` | `#f6ae2d` | `rgba(246,174,45,0.16)` · chữ `#181203` (`9.77:1`) / chữ vàng đậm `#855600` (`6.31:1` trên trắng) | **Nhấn nổi & Vị trí `HOLA` (`[data-loc='hola']`):** Vị trí Hoà Lạc (`HOLA`), tag `gold`, cảnh báo nhẹ, hạng #3, hover cột biểu đồ & ngôi sao logo |
+| `--palm-leaf` | `#758e4f` | `rgba(117,142,79,0.14)` · chữ `#0b131a` (`5.11:1`) / chữ trên nhạt `#47592d` | **Lãi, Đạt chuẩn & Sinh thái:** Ô Tiền lãi KPI, trạng thái `Đã nhận / Đang mở / Còn hàng`, viền card xếp hạng, tán cây thông |
 
-## 3. Chữ (Typography)
+## 3. Bộ 3 Font chuẩn tiếng Việt phân vai rõ & Uppercase có kiểm soát
 
-- **Font chính (nội dung, bảng, form, nút — `--font-sans`):** `'Segoe UI', 'Lucida Grande', 'Archivo', system-ui, sans-serif` (`14px`, line-height `1.55`, input mobile `16px`).
-- **Font phụ (tiêu đề trang, tên thương hiệu, chỉ số KPI & tiền — `--font-display`):** `'Archivo', 'Segoe UI', 'Lucida Grande', sans-serif` (`<h1>` `24px`, KPI `24–28px` `tabular-nums`, tiêu đề thẻ `15–16px`).
+- **Display (`--font-display`):** `'Barlow'` (`600; 700; 800`, `subset=vietnamese`) — Viết hoa toàn bộ (`--tracking-caps: 0.03em`, `--leading-caps: 1.24`) cho tiêu đề trang, header mobile, card/modal, tên điểm bán, nút danh mục, tên sản phẩm và nút CTA.
+- **UI/Body (`--font-sans`):** `'IBM Plex Sans'` (`400–700`, `subset=vietnamese`) — Đọc mượt ở kích thước nhỏ cho form, menu, chú thích và bảng.
+- **Mono (`--font-mono`, `.num`):** `'JetBrains Mono'` (`500–700`, `subset=vietnamese`) — Số liệu, đơn giá, tồn kho, mã ca `#ID` và phần trăm.

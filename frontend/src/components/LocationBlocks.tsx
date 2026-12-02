@@ -1,6 +1,7 @@
 import { AppstoreOutlined, HomeOutlined } from '@ant-design/icons';
 import { Col, Grid, Row } from 'antd';
 import type { ReactNode } from 'react';
+import type { LocTone } from '../utils/format';
 
 export type LocationKey = 'ALL' | number;
 
@@ -11,11 +12,12 @@ export interface LocationBlockItem {
   lines: ReactNode[];
   /** Nhãn trạng thái góc phải (VD: đang có ca mở) */
   badge?: ReactNode;
+  tone?: 'all' | LocTone;
 }
 
-const TONES = ['brand', 'cyan', 'amber'] as const;
+const TONES = ['brand', 'cyan', 'amber', 'palm'] as const;
 
-/** 1 ô địa điểm có thể bấm chọn (mỗi điểm có tông màu nhận diện riêng) */
+/** 1 ô địa điểm có thể bấm chọn (tông màu phân biệt theo 5 màu hệ thống) */
 export function LocationBlock({
   active,
   onClick,
@@ -29,11 +31,19 @@ export function LocationBlock({
   onClick: () => void;
   icon: ReactNode;
   item: LocationBlockItem;
-  tone?: 'all' | 'brand' | 'cyan' | 'amber';
+  tone?: 'all' | 'brand' | 'cyan' | 'amber' | 'palm';
 }) {
   const pillBg =
-    tone === 'cyan' ? 'var(--cyan)' : tone === 'amber' ? 'var(--amber)' : tone === 'all' ? 'var(--primary)' : 'var(--brand)';
-  const pillInk = tone === 'all' ? '#ffffff' : '#171717';
+    tone === 'cyan'
+      ? 'var(--sky-reflection)'
+      : tone === 'amber'
+        ? 'var(--honey-bronze)'
+        : tone === 'palm'
+          ? 'var(--palm-leaf)'
+          : tone === 'all'
+            ? 'var(--baltic-blue)'
+            : 'var(--blaze-orange)';
+  const pillInk = tone === 'all' ? '#ffffff' : tone === 'brand' ? '#0f1821' : 'var(--cta-ink)';
   return (
     <button
       type="button"
@@ -47,15 +57,18 @@ export function LocationBlock({
       </span>
       <span style={{ minWidth: 0, flex: 1, display: 'block' }}>
         <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15.5, color: 'var(--text)' }}>
+          <span className="loc-card-title">
             {item.title}
           </span>
           {active && (
             <span
               style={{
-                fontSize: 11,
+                fontFamily: 'var(--font-display)',
+                fontSize: 12,
                 fontWeight: 700,
-                padding: '1px 7px',
+                letterSpacing: 'var(--tracking-caps)',
+                textTransform: 'uppercase',
+                padding: '2px 8px',
                 background: pillBg,
                 color: pillInk,
                 borderRadius: 'var(--radius-sm)',
@@ -93,7 +106,7 @@ export default function LocationBlocks({
 }) {
   const screens = Grid.useBreakpoint();
   const toneFor = (it: LocationBlockItem, idx: number) =>
-    it.key === 'ALL' ? ('all' as const) : TONES[(idx - (items[0]?.key === 'ALL' ? 1 : 0)) % TONES.length];
+    it.tone ?? (it.key === 'ALL' ? ('all' as const) : TONES[(idx - (items[0]?.key === 'ALL' ? 1 : 0)) % TONES.length]);
   if (!screens.sm) {
     return (
       <div className="loc-strip">

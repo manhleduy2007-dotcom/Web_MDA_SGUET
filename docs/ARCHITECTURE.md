@@ -15,7 +15,7 @@
 
 ```text
 Web_MDA_SGUET/
-├── DESIGN.md                        # Quy chuẩn thiết kế Flat Design + Accessible
+├── DESIGN.md                        # Quy chuẩn thiết kế iOS-Native, 5 màu phân tầng, Light/Dark & đổi màu tại /sell
 ├── README.md                        # Hướng dẫn triển khai & tổng quan
 ├── docker-compose.yml               # Stack postgres:16-alpine + NestJS API + Nginx SPA
 ├── docs/                            # Tài liệu kỹ thuật, nghiệp vụ & roadmap
@@ -54,20 +54,21 @@ Web_MDA_SGUET/
 │           └── settings/            # Cấu hình 2 quỹ (SALES, DONATION) & quy trình bắt buộc bill
 └── frontend/
     └── src/
-        ├── main.tsx                 # Ant Design ConfigProvider (theme #b5203a, font Be Vietnam Pro, viVN)
+        ├── main.tsx                 # Ant Design ConfigProvider (LOC_ANTD theo điểm tại /sell, Light mặc định + Dark Mode, Barlow/IBM Plex Sans/JetBrains Mono, viVN)
         ├── App.tsx                  # Routes & RequireAuth (member vs admin)
-        ├── styles.css               # CSS variables, POS layout, mobile card, slot-chip, board-table, bottom-nav
+        ├── styles.css               # 3-layer CSS tokens (--menu-* màu sữa, [data-loc='ocean'|'g3'|'hola'], [data-theme='dark']), POS, mobile card, board-table, bottom-nav
         ├── api/
         │   ├── client.ts            # Axios instance, Bearer tokenStore, auto redirect 401, errorMessage()
         │   └── types.ts             # TypeScript interfaces đồng bộ với backend
         ├── hooks/
         │   ├── auth.tsx             # AuthProvider & useAuth()
         │   ├── live.ts              # useLiveEvents() – SSE tự reconnect & invalidate TanStack Query
-        │   └── queries.ts           # Shared React Query hooks (warehouses, products, stocks, shifts, roster...)
+        │   ├── queries.ts           # Shared React Query hooks (warehouses, products, stocks, shifts, roster...)
+        │   └── theme.tsx            # ThemeProvider, useTheme() (Light mặc định/Dark), useSyncLocTheme() riêng cho /sell
         ├── utils/
         │   ├── files.ts             # compressImage() (max 1600px JPEG 75%), uploadImage(), useAuthedImage(), downloadFile()
-        │   └── format.ts            # money(), dateTime(), time(), status maps, initials()
-        ├── components/              # AppLayout, PaymentModal, MyShiftsBell, LocationBlocks, ResponsiveTable, ReceiptsTab...
+        │   └── format.ts            # money(), dateTime(), time(), vnToday(), vnNowHm(), locDisplayCode() (HL→HOLA), locDisplayName(), locThemeOf(), status maps, initials()
+        ├── components/              # AppLayout (sider màu sữa & bottom-nav), Snowflake, PaymentModal, MyShiftsBell, LocationBlocks, ResponsiveTable, ReceiptsTab...
         └── pages/
             ├── ...                  # LoginPage, SellPage, OrdersPage, ShiftsPage, ShiftDetailPage, InventoryPage, DonationsPage, MyShiftsPage, AvailabilityPage, ProfilePage
             └── admin/               # DashboardPage, RosterPage, ReportsPage, BillsPage, ProductsPage, WarehousesPage, UsersPage, SettingsPage

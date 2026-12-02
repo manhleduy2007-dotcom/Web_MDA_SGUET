@@ -3,11 +3,15 @@ import { Alert, App, Divider, Form, Input, InputNumber, Modal, Select, Typograph
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { errorMessage, get, post } from '../api/client';
-import type { Discrepancy, ScheduleView, Shift } from '../api/types';
+import type { Discrepancy, ScheduleView, Shift, StockRow, UserRef, Warehouse } from '../api/types';
 import { useAuth } from '../hooks/auth';
 import { useStocks, useUserOptions, useWarehouses } from '../hooks/queries';
 import { dateTime, money, moneyInput } from '../utils/format';
 import StockCheckTable, { checksPayload, type CheckValues } from './StockCheckTable';
+
+const EMPTY_WAREHOUSES: Warehouse[] = [];
+const EMPTY_USERS: UserRef[] = [];
+const EMPTY_STOCKS: StockRow[] = [];
 
 export interface OpenShiftTarget {
   warehouseId?: number;
@@ -55,9 +59,12 @@ export default function OpenShiftModal({
   const schedule = target?.schedule;
   const watchedWh: number | undefined = Form.useWatch('warehouseId', form);
   const warehouseId = schedule?.warehouseId ?? target?.warehouseId ?? watchedWh;
-  const { data: warehouses = [] } = useWarehouses();
-  const { data: users = [] } = useUserOptions();
-  const { data: stocks = [] } = useStocks(open ? warehouseId : undefined);
+  const { data: warehousesData } = useWarehouses();
+  const { data: usersData } = useUserOptions();
+  const { data: stocksData } = useStocks(open ? warehouseId : undefined, open);
+  const warehouses = warehousesData ?? EMPTY_WAREHOUSES;
+  const users = usersData ?? EMPTY_USERS;
+  const stocks = stocksData ?? EMPTY_STOCKS;
   const [checks, setChecks] = useState<CheckValues>({});
 
   const { data: handover } = useQuery({
@@ -78,8 +85,12 @@ export default function OpenShiftModal({
   }, [handover, form]);
 
   useEffect(() => {
+    if (!open || !stocks.length) {
+      setChecks((prev) => (Object.keys(prev).length ? {} : prev));
+      return;
+    }
     setChecks(Object.fromEntries(stocks.map((s) => [s.productId, s.quantity])));
-  }, [stocks]);
+  }, [open, stocks]);
 
   const submit = async () => {
     const v = await form.validateFields();

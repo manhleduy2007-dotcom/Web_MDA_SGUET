@@ -7,7 +7,7 @@ import type { Paginated, Product, StockReceipt } from '../api/types';
 import { useAuth } from '../hooks/auth';
 import { useProducts, useStocks } from '../hooks/queries';
 import { fileUrl } from '../utils/files';
-import { dateTime, money, moneyInput } from '../utils/format';
+import { dateTime, locDisplayName, locToneOf, money, moneyInput, type LocTone } from '../utils/format';
 import QtyStepper from './QtyStepper';
 import ResponsiveTable from './ResponsiveTable';
 
@@ -76,6 +76,7 @@ function WarehouseBlock({
   title,
   subtitle,
   lines,
+  tone = 'cyan',
 }: {
   active: boolean;
   onClick: () => void;
@@ -83,24 +84,40 @@ function WarehouseBlock({
   title: string;
   subtitle?: string | null;
   lines: ReactNode[];
+  tone?: 'all' | LocTone;
 }) {
+  const pillBg =
+    tone === 'cyan'
+      ? 'var(--sky-reflection)'
+      : tone === 'amber'
+        ? 'var(--honey-bronze)'
+        : tone === 'palm'
+          ? 'var(--palm-leaf)'
+          : tone === 'all'
+            ? 'var(--baltic-blue)'
+            : 'var(--blaze-orange)';
+  const pillInk = tone === 'all' ? '#ffffff' : tone === 'brand' ? '#0f1821' : 'var(--cta-ink)';
   return (
-    <button type="button" aria-pressed={active} onClick={onClick} className={`loc-card${active ? ' active' : ''}`}>
+    <button type="button" aria-pressed={active} data-tone={tone} onClick={onClick} className={`loc-card${active ? ' active' : ''}`}>
       <span className="loc-icon-box" aria-hidden="true">
         {icon}
       </span>
       <span style={{ minWidth: 0, flex: 1, display: 'block' }}>
         <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 15.5, color: 'var(--text)' }}>{title}</span>
+          <span className="loc-card-title">{title}</span>
           {active && (
             <span
               style={{
-                fontSize: 11,
-                fontWeight: 600,
-                padding: '1px 7px',
-                background: 'var(--brand)',
-                color: '#171717',
+                fontFamily: 'var(--font-display)',
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: 'var(--tracking-caps)',
+                textTransform: 'uppercase',
+                padding: '2px 8px',
+                background: pillBg,
+                color: pillInk,
                 borderRadius: 'var(--radius-sm)',
+                whiteSpace: 'nowrap',
               }}
             >
               Đang chọn
@@ -360,6 +377,7 @@ export default function ReceiptsTab() {
             icon={<AppstoreOutlined />}
             title="Tất cả kho"
             subtitle="Tổng hợp"
+            tone="all"
             lines={[
               <>
                 <b>{all.receipts}</b> lần nhập · <b>{all.quantity}</b> món
@@ -375,8 +393,9 @@ export default function ReceiptsTab() {
               active={selected === w.warehouseId}
               onClick={() => pick(w.warehouseId)}
               icon={<HomeOutlined />}
-              title={w.name}
+              title={locDisplayName(w)}
               subtitle={w.address ?? (w.isSalesPoint ? 'Điểm bán' : 'Kho chứa')}
+              tone={locToneOf(w)}
               lines={[
                 <>
                   <b>{w.receipts}</b> lần nhập · <b>{w.quantity}</b> món

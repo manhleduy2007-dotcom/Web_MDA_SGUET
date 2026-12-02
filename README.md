@@ -13,7 +13,7 @@ Hệ thống thay cho Google Sheet trong sự kiện **Mùa Đông Ấm**: nhân
 ## Chức năng
 
 **Thành viên (MEMBER)** – tối ưu cho điện thoại, ít thao tác nhất
-- **Bán hàng kiểu Shopee**: lọc theo danh mục, chọn số lượng bằng nút − / +, bấm **Thêm vào giỏ** → giỏ hàng (icon có số lượng) → nhập tên người mua → *Chuyển khoản* hoặc *Tiền mặt* (tính sẵn tiền thừa).
+- **Bán hàng POS tối ưu 1 chạm**: chọn điểm bán rõ ràng (`GD4`, `G3`, `HOLA`) kèm **lưu lựa chọn điểm bán cuối** trong `localStorage` và **đổi bảng màu riêng cho trang `/sell`** (`G3` Cam dịu · `GD4` Xanh nước biển · `HOLA` Vàng); lọc theo danh mục, nút **+ Thêm** / stepper − / +, nút bấm nhanh **Quyên góp →** ngay trong danh sách sản phẩm dẫn thẳng sang `/donations` → giỏ hàng → *Chuyển khoản* hoặc *Tiền mặt* (tính sẵn tiền thừa).
 - **Xác nhận chuyển khoản “khớp cả ba mới giao hàng”**: (1) đơn đã ghi tự động, (2) **chụp bill** bằng camera điện thoại, (3) mở link quỹ và tích *Đã thấy tiền vào quỹ*. Nút *Xác nhận & giao hàng* khoá cho tới khi đủ.
 - **Vào ca 1 chạm**: trưởng ca mở ca (nhận tiền bàn giao, đếm hàng), thành viên bấm *Vào ca* là bán được.
 - **Kết ca**: đếm tiền mặt so với dự kiến, đối chiếu tổng chuyển khoản với quỹ, kiểm đếm hàng; cảnh báo đơn thiếu bill.
@@ -177,5 +177,5 @@ Xong thì đăng nhập web bằng các tài khoản đó để xem từng góc 
 
 ## Giao diện
 
-Quy tắc màu, chữ, vùng bấm, trợ năng: xem [DESIGN.md](DESIGN.md).
+Hệ thống chạy mặc định ở **Light Mode** (kèm công tắc chuyển **Dark Mode** ở thanh trên cùng), dùng **menu màu sữa** cố định mọi điểm bán và bộ 3 font tiếng Việt (`Barlow` / `IBM Plex Sans` / `JetBrains Mono`). Quy chuẩn chi tiết về màu sắc, typography, vùng bấm và trợ năng xem tại [DESIGN.md](DESIGN.md).
 Skill **UI UX Pro Max** (MIT) nằm sẵn ở `.claude/skills/ui-ux-pro-max` – Claude Code trong repo này tự dùng khi sửa giao diện.

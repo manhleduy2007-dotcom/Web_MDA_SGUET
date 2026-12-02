@@ -28,10 +28,11 @@ export const useProducts = (activeOnly = true) =>
     staleTime: 60_000,
   });
 
-export const useStocks = (warehouseId?: number) =>
+export const useStocks = (warehouseId?: number, enabled = true) =>
   useQuery({
     queryKey: ['stocks', warehouseId ?? 'all'],
     queryFn: () => get<StockRow[]>('/inventory/stocks', { warehouseId }),
+    enabled,
     refetchInterval: 30_000,
   });
 

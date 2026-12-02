@@ -14,21 +14,23 @@ import {
   IdcardOutlined,
   KeyOutlined,
   LogoutOutlined,
-  MenuOutlined,
+  MoonOutlined,
   ScheduleOutlined,
   SettingOutlined,
   ShoppingCartOutlined,
+  SunOutlined,
   TeamOutlined,
   UnorderedListOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
-import { Avatar, Badge, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, Tag, Tooltip } from 'antd';
-import { useState } from 'react';
+import { Avatar, Badge, Button, Drawer, Dropdown, Grid, Layout, Menu, Segmented, Space, Tag, Tooltip } from 'antd';
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/auth';
 import { useLiveEvents } from '../hooks/live';
 import { useRounds } from '../hooks/queries';
+import { useTheme, type ThemeMode } from '../hooks/theme';
 import { initials } from '../utils/format';
 import ChangePasswordModal from './ChangePasswordModal';
 import MyShiftsBell from './MyShiftsBell';
@@ -36,8 +38,28 @@ import Snowflake from './Snowflake';
 
 const { Header, Sider, Content } = Layout;
 
+const ROUTE_TITLES: Record<string, string> = {
+  '/sell': 'Bán hàng',
+  '/orders': 'Đơn hàng',
+  '/donations': 'Quyên góp',
+  '/shifts': 'Ca trực',
+  '/my-shifts': 'Ca của tôi',
+  '/availability': 'Lịch rảnh',
+  '/inventory': 'Kho hàng',
+  '/profile': 'Cá nhân',
+  '/dashboard': 'Tổng quan',
+  '/admin/roster': 'Lịch rảnh & xếp ca',
+  '/admin/reports': 'Báo cáo',
+  '/admin/bills': 'Bill chuyển khoản',
+  '/admin/products': 'Mặt hàng',
+  '/admin/warehouses': 'Kho / điểm bán',
+  '/admin/users': 'Nhân sự',
+  '/admin/settings': 'Cài đặt',
+};
+
 export default function AppLayout() {
   const { user, isAdmin, logout } = useAuth();
+  const { mode, resolvedTheme, setMode, toggle } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const screens = Grid.useBreakpoint();
@@ -126,11 +148,19 @@ export default function AppLayout() {
       .slice(0, location.pathname.startsWith('/admin') ? 2 : 1)
       .join('/');
 
+  const currentTitle = location.pathname.startsWith('/shifts/')
+    ? 'Chi tiết ca'
+    : (ROUTE_TITLES[selected] ?? 'Mùa Đông Ấm');
+
+  useEffect(() => {
+    document.title = `${currentTitle} · Mùa Đông Ấm`;
+  }, [currentTitle]);
+
   const menu = (
     <nav aria-label="Điều hướng chính">
       <Menu
         className="app-sider-menu"
-        theme="light"
+        theme={resolvedTheme === 'dark' ? 'dark' : 'light'}
         mode="inline"
         selectedKeys={[selected]}
         items={items}
@@ -166,13 +196,13 @@ export default function AppLayout() {
           icon={<CloseOutlined />}
           onClick={() => setDrawerOpen(false)}
           aria-label="Đóng menu"
-          style={{ minWidth: 40, minHeight: 40 }}
+          style={{ minWidth: 44, minHeight: 44 }}
         />
       )}
     </div>
   );
 
-  // Điện thoại: giữ 5 mục thanh dưới
+  // Điện thoại: 5 mục TabView chuẩn iOS trên nền kem đáy + nút Thêm mở Drawer đầy đủ
   const tabs = [
     ...(isAdmin ? [{ key: '/dashboard', icon: <DashboardOutlined />, label: 'Tổng quan' }] : []),
     { key: '/sell', icon: <ShoppingCartOutlined />, label: 'Bán hàng' },
@@ -191,14 +221,13 @@ export default function AppLayout() {
   ] as { key: string; icon: React.ReactNode; label: string; dot?: boolean }[];
   const inTabs = tabs.some((t) => t.key === selected);
 
-  const liveLabel =
-    live === 'online' ? 'Trực tuyến' : live === 'offline' ? 'Mất kết nối' : 'Đang kết nối';
+  const liveLabel = live === 'online' ? 'Trực tuyến' : live === 'offline' ? 'Mất kết nối' : 'Đang kết nối';
 
   return (
     <Layout className={isMobile ? 'app-frame has-bottom-nav' : 'app-frame'}>
       {!isMobile && (
         <Sider
-          width={228}
+          width={232}
           className="app-sider"
           style={{
             position: 'sticky',
@@ -215,53 +244,40 @@ export default function AppLayout() {
         placement="left"
         open={isMobile && drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        width={268}
+        width={276}
         styles={{
-          body: { padding: 0, background: 'var(--ground)' },
+          body: { padding: 0, background: 'var(--menu-bg)' },
           header: { display: 'none' },
         }}
       >
         {brand}
         {menu}
       </Drawer>
-      <Layout style={{ background: 'var(--ground)' }}>
+      <Layout style={{ background: 'var(--bg-grouped)' }}>
         <Header className="app-header">
           <Space size={isMobile ? 6 : 10} style={{ minWidth: 0 }}>
-            {isMobile && (
-              <Button
-                type="text"
-                icon={<MenuOutlined />}
-                onClick={() => setDrawerOpen(true)}
-                aria-label="Mở menu điều hướng"
-                style={{ minWidth: 40, minHeight: 40, flexShrink: 0 }}
-              />
-            )}
             {isMobile ? (
-              <span
-                className="app-brand-title"
-                style={{
-                  fontSize: 15,
-                  lineHeight: 1.2,
-                  whiteSpace: 'nowrap',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <Snowflake size={22} /> Mùa Đông Ấm
-              </span>
+              <span className="app-header-page-title">{currentTitle}</span>
             ) : (
-              <span className="app-mode-pill">
-                <span className="app-mode-org">SGUET</span>
-                <span className={`app-mode-tag ${isAdmin ? 'admin' : 'member'}`}>
-                  {isAdmin ? 'Điều hành sự kiện' : 'Bàn trực bán hàng'}
-                </span>
-              </span>
+              <span className="app-context-label">SGUET · {isAdmin ? 'Điều hành sự kiện' : 'Bàn trực bán hàng'}</span>
             )}
           </Space>
-          <Space size={isMobile ? 6 : 10} style={{ flexShrink: 0 }}>
+          <Space size={isMobile ? 2 : 8} style={{ flexShrink: 0 }}>
+            <Tooltip
+              open={isMobile ? false : undefined}
+              title={resolvedTheme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            >
+              <Button
+                type="text"
+                icon={resolvedTheme === 'dark' ? <SunOutlined /> : <MoonOutlined />}
+                onClick={toggle}
+                aria-label={resolvedTheme === 'dark' ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối'}
+                style={{ minWidth: 40, minHeight: 40 }}
+              />
+            </Tooltip>
             <MyShiftsBell />
             <Tooltip
+              open={isMobile ? false : undefined}
               title={
                 live === 'online'
                   ? 'Đang cập nhật trực tiếp'
@@ -289,6 +305,24 @@ export default function AppLayout() {
                     ),
                     onClick: () => navigate('/profile'),
                   },
+                  {
+                    key: 'theme',
+                    label: (
+                      <div onClick={(e) => e.stopPropagation()} style={{ padding: '2px 0' }}>
+                        <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 4 }}>Giao diện</div>
+                        <Segmented
+                          size="small"
+                          value={mode}
+                          onChange={(v) => setMode(v as ThemeMode)}
+                          options={[
+                            { label: 'Máy', value: 'system' },
+                            { label: 'Sáng', value: 'light' },
+                            { label: 'Tối', value: 'dark' },
+                          ]}
+                        />
+                      </div>
+                    ),
+                  },
                   { type: 'divider' },
                   {
                     key: 'pwd',
@@ -315,6 +349,7 @@ export default function AppLayout() {
                   alignItems: 'center',
                   gap: 8,
                   padding: '3px 6px',
+                  minHeight: 44,
                   border: '1px solid transparent',
                   background: 'transparent',
                   cursor: 'pointer',
@@ -327,18 +362,18 @@ export default function AppLayout() {
                   shape="square"
                   size={30}
                   style={{
-                    background: 'var(--primary)',
+                    background: 'var(--cobalt)',
                     color: '#ffffff',
-                    fontWeight: 600,
+                    fontWeight: 700,
                     fontFamily: 'var(--font-display)',
                     borderRadius: 'var(--radius-sm)',
                   }}
                 >
                   {user ? initials(user.fullName) : <UserOutlined />}
                 </Avatar>
-                {!isMobile && <span style={{ fontWeight: 500, fontSize: 13.5 }}>{user?.fullName}</span>}
+                {!isMobile && <span style={{ fontWeight: 600, fontSize: 13.5 }}>{user?.fullName}</span>}
                 {!isMobile && isAdmin && (
-                  <Tag color="orange" style={{ marginInlineEnd: 0 }}>
+                  <Tag color="gold" style={{ marginInlineEnd: 0 }}>
                     Admin
                   </Tag>
                 )}
@@ -362,7 +397,7 @@ export default function AppLayout() {
               onClick={() => navigate(t.key)}
               aria-current={selected === t.key ? 'page' : undefined}
             >
-              <Badge dot={!!t.dot} offset={[2, 2]} color="var(--warn)">
+              <Badge dot={!!t.dot} offset={[2, 2]} color="var(--brand)">
                 <span style={{ color: 'inherit' }}>{t.icon}</span>
               </Badge>
               <span>{t.label}</span>
