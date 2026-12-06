@@ -198,7 +198,7 @@ export default function MyShiftsBell() {
 
   const content = (
     <div style={{ width: screens.sm ? 320 : '100%' }}>
-      <Segmented
+      {user?.role !== 'ADMIN' && <Segmented
         block
         value={tab}
         onChange={(v) => setTab(v as typeof tab)}
@@ -207,7 +207,7 @@ export default function MyShiftsBell() {
           { value: 'shifts', label: `Ca sắp tới${upcoming.length ? ` (${upcoming.length})` : ''}` },
         ]}
         style={{ marginBottom: 8 }}
-      />
+      />}
       {pendingRound && (
         <Button block type="primary" icon={<FormOutlined />} style={{ marginBottom: 8 }} onClick={() => go('/availability')}>
           Báo lịch rảnh: {pendingRound.title}

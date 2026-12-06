@@ -67,8 +67,9 @@ export default function AppLayout() {
       : []),
     { key: "/sell", icon: <ShoppingCartOutlined />, label: "Bán hàng" },
     { key: "/orders", icon: <UnorderedListOutlined />, label: "Đơn hàng" },
-    { key: "/my-shifts", icon: <CarryOutOutlined />, label: "Ca của tôi" },
-    {
+    // Admin không đi trực ca → không cần "Ca của tôi", "Lịch rảnh"
+    ...(isAdmin ? [] : [{ key: "/my-shifts", icon: <CarryOutOutlined />, label: "Ca của tôi" }]),
+    ...(isAdmin ? [] : [{
       key: "/availability",
       icon: <FormOutlined />,
       label: (
@@ -84,11 +85,19 @@ export default function AppLayout() {
           )}
         </Space>
       ),
-    },
-    { key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" },
-    { key: "/inventory", icon: <HomeOutlined />, label: "Kho hàng" },
+    }]),
+    // Admin: kho hàng lên trước (việc chính là kiểm soát hàng)
+    ...(isAdmin
+      ? [
+          { key: "/inventory", icon: <HomeOutlined />, label: "Kho hàng" },
+          { key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" },
+        ]
+      : [
+          { key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" },
+          { key: "/inventory", icon: <HomeOutlined />, label: "Kho hàng" },
+        ]),
     { key: "/donations", icon: <GiftOutlined />, label: "Quyên góp" },
-    { key: "/profile", icon: <IdcardOutlined />, label: "Trang cá nhân" },
+    ...(isAdmin ? [] : [{ key: "/profile", icon: <IdcardOutlined />, label: "Trang cá nhân" }]),
     ...(isAdmin
       ? [
           {
@@ -99,7 +108,7 @@ export default function AppLayout() {
               {
                 key: "/admin/roster",
                 icon: <CalendarOutlined />,
-                label: "Lịch rảnh & xếp ca",
+                label: "Xếp lịch trực",
               },
               {
                 key: "/admin/reports",
@@ -177,8 +186,11 @@ export default function AppLayout() {
       ? [{ key: "/dashboard", icon: <DashboardOutlined />, label: "Tổng quan" }]
       : []),
     { key: "/sell", icon: <ShoppingCartOutlined />, label: "Bán hàng" },
+    ...(isAdmin
+      ? [{ key: "/inventory", icon: <HomeOutlined />, label: "Kho hàng" }]
+      : []),
     { key: "/orders", icon: <UnorderedListOutlined />, label: "Đơn hàng" },
-    { key: "/my-shifts", icon: <CarryOutOutlined />, label: "Ca của tôi" },
+    ...(isAdmin ? [] : [{ key: "/my-shifts", icon: <CarryOutOutlined />, label: "Ca của tôi" }]),
     ...(!isAdmin
       ? [
           {
@@ -256,7 +268,7 @@ export default function AppLayout() {
                 <Snowflake size={16} color="var(--glow)" /> Mùa Đông Ấm
               </Typography.Text>
             )}
-            {!isMobile && <NextShiftChip />}
+            {!isMobile && !isAdmin && <NextShiftChip />}
           </Space>
           <Space size={12}>
             <MyShiftsBell />
