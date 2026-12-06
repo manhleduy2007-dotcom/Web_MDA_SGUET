@@ -50,5 +50,12 @@ export function useCheckIn() {
 export const minutesLeft = (iso: string) => Math.max(0, Math.ceil(dayjs(iso).diff(dayjs(), 'second') / 60));
 export const hm = (iso: string) => dayjs(iso).format('HH:mm');
 
-/** Ca đang mở cửa sổ "vào ca" mà mình chưa vào */
-export const pendingCheckIn = (items: DutyItem[]) => items.find((d) => d.canCheckIn && !d.checkedIn);
+/**
+ * Ca cần hiện thẻ "Vào ca": đang trong khung vào ca, mình chưa vào, ca CHƯA hết giờ
+ * (ca đã hết giờ chỉ còn nút Vào ca nhỏ để bán nốt), và mình chưa đang trực ca khác.
+ */
+export const pendingCheckIn = (items: DutyItem[]) => {
+  const now = Date.now();
+  if (items.some((d) => d.selling && !d.inGrace)) return undefined;
+  return items.find((d) => d.canCheckIn && !d.checkedIn && now < new Date(d.endsAt).getTime());
+};

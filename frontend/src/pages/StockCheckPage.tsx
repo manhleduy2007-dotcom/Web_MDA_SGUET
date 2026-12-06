@@ -53,7 +53,15 @@ type Tab = 'start' | 'fill' | 'end';
 
 /** Ô số to có nút − / +, gõ được trên điện thoại */
 function Stepper({ value, onChange, disabled, suggested, label, plus }: { value?: number; onChange: (v: number | undefined) => void; disabled?: boolean; suggested?: boolean; label: string; plus?: boolean }) {
-  if (disabled) return <span className="dc-val">{value ?? '–'}</span>;
+  if (disabled)
+    return value === undefined ? (
+      <span className="dc-val empty">chưa ghi</span>
+    ) : (
+      <span className="dc-val">
+        {value}
+        <small>đã ghi</small>
+      </span>
+    );
   const v = value ?? 0;
   return (
     <span className="dc-stepper">
@@ -257,7 +265,10 @@ export default function StockCheckPage() {
           </small>
         </div>
       </header>
-      <div className="dc-ask">Mỗi món mang tới bao nhiêu?</div>
+      <div className="dc-ask">
+        Mỗi món mang tới bao nhiêu?
+        {!data.canEditDay && <span className="dc-lock">Chỉ xem – người có lịch trực ở điểm này hôm nay mới điền được</span>}
+      </div>
       <div className="dc-rows">
         {P.map((p) => (
           <CountRow
@@ -409,7 +420,10 @@ export default function StockCheckPage() {
                 </button>
               ))}
             </div>
-            <div className="dc-ask">{ASK[tab]}</div>
+            <div className="dc-ask">
+              {ASK[tab]}
+              {!s.canEdit && <span className="dc-lock">Chỉ xem – người trong {s.label} mới điền được</span>}
+            </div>
             <div className="dc-rows">
               {P.map((p) => {
                 const st = startOf(p.id);
@@ -517,7 +531,10 @@ export default function StockCheckPage() {
           <small>Ca cuối đếm tất cả hàng còn ở điểm (trên bàn + trong thùng).</small>
         </div>
       </header>
-      <div className="dc-ask">Mỗi món còn tổng cộng bao nhiêu?</div>
+      <div className="dc-ask">
+        Mỗi món còn tổng cộng bao nhiêu?
+        {!data.canEditDay && <span className="dc-lock">Chỉ xem – người có lịch trực ở điểm này hôm nay mới điền được</span>}
+      </div>
       <div className="dc-rows">
         {P.map((p) => {
           const c = endOf(p.id);
