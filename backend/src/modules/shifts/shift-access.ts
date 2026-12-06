@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { AuthUser, isAdmin } from '../../common/auth';
 import { vnToday } from '../../common/codes';
 import { Shift, ShiftMember, ShiftStatus } from '../../database/entities';
@@ -59,4 +59,14 @@ export async function resolveShiftById(em: EntityManager, shiftId: number | unde
   const isMember = await em.exists(ShiftMember, { where: { shiftId: shift.id, userId: user.id } });
   if (!isMember) throw new ForbiddenException('Bạn chưa vào ca trực này');
   return shift;
+}
+
+/** Người dùng có trong ca này không (trưởng ca hoặc thành viên) */
+export async function inShift(db: DataSource | EntityManager, shiftId: number, userId: number): Promise<boolean> {
+  const rows: unknown[] = await db.query(
+    `SELECT 1 FROM shifts s
+      WHERE s.id = $1 AND (s.lead_id = $2 OR EXISTS (SELECT 1 FROM shift_members m WHERE m.shift_id = s.id AND m.user_id = $2))`,
+    [shiftId, userId],
+  );
+  return rows.length > 0;
 }

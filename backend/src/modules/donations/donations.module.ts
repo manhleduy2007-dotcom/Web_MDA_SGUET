@@ -33,6 +33,7 @@ import { AuthUser, CurrentUser, isAdmin } from '../../common/auth';
 import { CODE_PREFIX, generateCode, isUniqueViolation } from '../../common/codes';
 import { EventsService } from '../../common/events';
 import { likePattern, paginate, PaginationQueryDto } from '../../common/http';
+import { inShift } from '../shifts/shift-access';
 import { Donation, DonationStatus, FundType, PaymentMethod, Shift, ShiftStatus } from '../../database/entities';
 import { BillsModule, BillsService } from '../bills/bills.module';
 import { SettingsModule, SettingsService } from '../settings/settings.module';
@@ -209,7 +210,7 @@ export class DonationsService {
     return this.detail(id);
   }
 
-  async list(q: DonationQueryDto) {
+  async list(q: DonationQueryDto, user: AuthUser) {
     const qb = this.ds
       .getRepository(Donation)
       .createQueryBuilder('d')
@@ -223,6 +224,10 @@ export class DonationsService {
     if (q.status) qb.andWhere('d.status = :st', { st: q.status });
     if (q.paymentMethod) qb.andWhere('d.paymentMethod = :pm', { pm: q.paymentMethod });
     if (q.shiftId) qb.andWhere('d.shiftId = :sid', { sid: q.shiftId });
+    // Nhân sự chỉ xem quyên góp mình ghi nhận (hoặc của ca mình có trong đó)
+    if (!isAdmin(user) && !(q.shiftId && (await inShift(this.ds, q.shiftId, user.id)))) {
+      qb.andWhere('d.createdById = :uid', { uid: user.id });
+    }
     if (q.from) qb.andWhere('d.createdAt >= :from', { from: q.from });
     if (q.to) qb.andWhere('d.createdAt <= :to', { to: q.to });
     if (q.search) qb.andWhere('(d.donorName ILIKE :s OR d.code ILIKE :s)', { s: likePattern(q.search.trim()) });
@@ -270,8 +275,8 @@ export class DonationsController {
   }
 
   @Get()
-  list(@Query() q: DonationQueryDto) {
-    return this.service.list(q);
+  list(@Query() q: DonationQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.list(q, user);
   }
 
   @Get(':id')

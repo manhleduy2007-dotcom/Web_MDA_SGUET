@@ -35,6 +35,12 @@ export class OrdersController {
     return this.service.list(q, user);
   }
 
+  /** Lịch sử bán của tôi (đơn + quyên góp), xếp theo ca */
+  @Get('my-history')
+  myHistory(@CurrentUser() user: AuthUser) {
+    return this.service.myHistory(user);
+  }
+
   @Get(':id')
   detail(@Param('id', ParseIntPipe) id: number) {
     return this.service.detail(id);

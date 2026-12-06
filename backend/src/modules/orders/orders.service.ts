@@ -26,7 +26,7 @@ import {
 import { BillsService } from '../bills/bills.module';
 import { normalizeLines, StockLedgerService } from '../inventory/stock-ledger.service';
 import { SettingsService } from '../settings/settings.module';
-import { resolveSellingShift } from '../shifts/shift-access';
+import { inShift, resolveSellingShift } from '../shifts/shift-access';
 import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderQueryDto } from './orders.dto';
 
 export interface SepayPayload {
@@ -39,6 +39,18 @@ export interface SepayPayload {
   transferType?: 'in' | 'out';
   transferAmount?: number;
   referenceCode?: string;
+}
+
+export interface MyShiftRef {
+  id: number;
+  warehouseId: number;
+  status: string;
+  openedAt: string;
+  closedAt: string | null;
+  label: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  date: string;
 }
 
 @Injectable()
@@ -145,13 +157,52 @@ export class OrdersService {
     if (q.shiftId) qb.andWhere('o.shiftId = :sid', { sid: q.shiftId });
     if (q.from) qb.andWhere('o.createdAt >= :from', { from: q.from });
     if (q.to) qb.andWhere('o.createdAt <= :to', { to: q.to });
-    if (q.mine) qb.andWhere('o.createdById = :uid', { uid: user.id });
+    // Nhân sự chỉ xem đơn mình bán; riêng trang chi tiết ca thì xem được đơn của ca mình có trong đó
+    const seeShift = q.shiftId && !isAdmin(user) && (await inShift(this.ds, q.shiftId, user.id));
+    if (q.mine || (!isAdmin(user) && !seeShift)) qb.andWhere('o.createdById = :uid', { uid: user.id });
     if (q.search) {
       qb.andWhere('(o.code ILIKE :s OR o.buyerName ILIKE :s OR o.buyerPhone ILIKE :s)', { s: likePattern(q.search.trim()) });
     }
     const [items, total] = await qb.skip((q.page - 1) * q.pageSize).take(q.pageSize).getManyAndCount();
     await this.attachBillIds(items);
     return paginate(items, total, q);
+  }
+
+  /**
+   * Lịch sử bán của chính mình: toàn bộ đơn + quyên góp mình ghi nhận, kèm thông tin ca
+   * (điểm, tên ca, giờ) để giao diện xếp thành khối Ngày → Ca.
+   */
+  async myHistory(user: AuthUser) {
+    const orders = await this.ds
+      .getRepository(Order)
+      .createQueryBuilder('o')
+      .leftJoinAndSelect('o.items', 'i')
+      .leftJoin('i.product', 'p')
+      .leftJoin('o.warehouse', 'w')
+      .addSelect(['p.id', 'p.name', 'p.unit', 'w.id', 'w.code', 'w.name'])
+      .where('o.createdById = :uid', { uid: user.id })
+      .orderBy('o.createdAt', 'DESC')
+      .addOrderBy('o.id', 'DESC')
+      .take(3000)
+      .getMany();
+    await this.attachBillIds(orders);
+    const donations = await this.ds.getRepository(Donation).find({
+      where: { createdById: user.id },
+      order: { createdAt: 'DESC', id: 'DESC' },
+      take: 2000,
+    });
+    const ids = [...new Set([...orders, ...donations].map((x) => x.shiftId).filter((x): x is number => !!x))];
+    const shifts: MyShiftRef[] = ids.length
+      ? await this.ds.query(
+          `SELECT s.id, s.warehouse_id AS "warehouseId", s.status, s.opened_at AS "openedAt", s.closed_at AS "closedAt",
+                  sc.label, sc.start_time AS "startTime", sc.end_time AS "endTime",
+                  to_char(COALESCE(sc.date, (s.opened_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), 'YYYY-MM-DD') AS date
+             FROM shifts s LEFT JOIN shift_schedules sc ON sc.id = s.schedule_id
+            WHERE s.id = ANY($1)`,
+          [ids],
+        )
+      : [];
+    return { shifts, orders, donations };
   }
 
   async detail(id: number) {

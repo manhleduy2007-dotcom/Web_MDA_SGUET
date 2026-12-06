@@ -55,13 +55,13 @@ export default function App() {
         <Route path="/orders" element={<Suspense fallback={<FullSpin />}><OrdersPage /></Suspense>} />
         <Route path="/shifts" element={<Suspense fallback={<FullSpin />}><ShiftsPage /></Suspense>} />
         <Route path="/shifts/:id" element={<Suspense fallback={<FullSpin />}><ShiftDetailPage /></Suspense>} />
-        <Route path="/inventory" element={<Suspense fallback={<FullSpin />}><InventoryPage /></Suspense>} />
         <Route path="/donations" element={<Suspense fallback={<FullSpin />}><DonationsPage /></Suspense>} />
         <Route path="/my-shifts" element={<Suspense fallback={<FullSpin />}><MyShiftsPage /></Suspense>} />
         <Route path="/availability" element={<Suspense fallback={<FullSpin />}><AvailabilityPage /></Suspense>} />
         <Route path="/profile" element={<Suspense fallback={<FullSpin />}><ProfilePage /></Suspense>} />
         {[
           ['/dashboard', <DashboardPage />],
+          ['/inventory', <InventoryPage />],
           ['/admin/products', <ProductsPage />],
           ['/admin/stock-sheet', <StockSheetPage />],
           ['/admin/warehouses', <WarehousesPage />],

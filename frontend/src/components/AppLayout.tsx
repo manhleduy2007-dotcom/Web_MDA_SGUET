@@ -95,10 +95,7 @@ export default function AppLayout() {
           { key: "/admin/stock-sheet", icon: <TableOutlined />, label: "Thống kê hàng hoá" },
           { key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" },
         ]
-      : [
-          { key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" },
-          { key: "/inventory", icon: <HomeOutlined />, label: "Kho hàng" },
-        ]),
+      : [{ key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" }]),
     { key: "/donations", icon: <GiftOutlined />, label: "Quyên góp" },
     ...(isAdmin ? [] : [{ key: "/profile", icon: <IdcardOutlined />, label: "Trang cá nhân" }]),
     ...(isAdmin

@@ -1929,3 +1929,83 @@ table.sheet.duty .sheet-ca span {
 .duty-gate-title { font-weight: 700; font-size: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .duty-gate-lead { font-size: 12px; font-weight: 600; color: #ad6800; background: #fff1b8; padding: 2px 8px; border-radius: 999px; }
 .duty-gate-note { margin: 10px 0 0; font-size: 12px; color: var(--text-muted, #666); }
+
+/* ---------- Đơn tôi đã bán (nhân sự): khối Ngày → Ca ---------- */
+.ms-total {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+}
+.ms-total > div {
+  background: #fff; border: 1px solid var(--border-soft); border-radius: 14px; padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+}
+.ms-total b { font-size: 18px; font-weight: 800; color: #1f1f23; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-total span { font-size: 12px; color: var(--text-muted); }
+@media (max-width: 640px) { .ms-total { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.ms-day { margin-top: 18px; }
+.ms-day-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 8px; flex-wrap: wrap; }
+.ms-day-head h3 { margin: 0; font-size: 16px; font-weight: 800; }
+.ms-day-head span { font-size: 13px; color: var(--text-muted); }
+.ms-day-head b { color: var(--brand); }
+
+.ms-shift {
+  background: #fff; border: 1px solid var(--border-soft); border-left: 5px solid #52a447;
+  border-radius: 14px; margin-bottom: 10px; overflow: hidden;
+}
+.ms-shift-head {
+  all: unset; box-sizing: border-box; cursor: pointer; width: 100%;
+  display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 10px;
+  padding: 12px 14px 6px;
+}
+.ms-shift-head:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.ms-pt {
+  font-weight: 800; font-size: 13px; padding: 4px 10px; border-radius: 999px;
+  background: var(--brand-soft); color: var(--brand-dark); border: 1px solid #f3c2cb; white-space: nowrap;
+}
+.ms-title { display: flex; flex-direction: column; min-width: 0; }
+.ms-title b { font-size: 15px; }
+.ms-title small, .ms-money small { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+.ms-money { display: flex; flex-direction: column; align-items: flex-end; font-weight: 800; font-size: 17px; color: #1f1f23; }
+.ms-caret { color: var(--text-muted); transition: transform .2s; }
+.ms-shift.open .ms-caret { transform: rotate(180deg); }
+.ms-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 12px; }
+.ms-chips span {
+  font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #f5f0ed; border: 1px solid var(--border-line); color: #3d3d42;
+}
+.ms-chips .don { background: #f0f7ff; border-color: #bcd9f5; color: #0b4f8a; }
+.ms-chips .warn { background: #fffbe6; border-color: #ffe58f; color: #874d00; font-weight: 700; }
+.ms-chips .muted { color: var(--text-muted); }
+
+.ms-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--border-line); }
+.ms-list li {
+  display: grid; grid-template-columns: 48px 1fr auto auto; align-items: center; gap: 10px;
+  padding: 9px 14px; border-bottom: 1px solid var(--border-line);
+}
+.ms-list li:last-child { border-bottom: 0; }
+.ms-list li.don { background: #f8fbff; }
+.ms-list li.cancel { opacity: .55; }
+.ms-list li.cancel .ms-amt { text-decoration: line-through; }
+.ms-time { font-variant-numeric: tabular-nums; font-weight: 700; color: #3d3d42; }
+.ms-main { display: flex; flex-direction: column; min-width: 0; }
+.ms-main small { font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+.ms-main small.danger { color: #a8071a; }
+.ms-amt { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; white-space: nowrap; }
+.ms-amt small { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+.ms-act { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+@media (max-width: 640px) {
+  .ms-shift-head { grid-template-columns: auto 1fr auto; }
+  .ms-caret { display: none; }
+  .ms-list li { grid-template-columns: 42px 1fr auto; }
+  .ms-act { grid-column: 2 / -1; justify-content: flex-start; }
+}
+
+/* ---------- Kiểm hàng theo ca ---------- */
+.sc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sc-table th, .sc-table td { padding: 8px 6px; border-bottom: 1px solid var(--border-line); text-align: right; font-variant-numeric: tabular-nums; }
+.sc-table th:first-child, .sc-table td:first-child { text-align: left; }
+.sc-table th { white-space: nowrap; font-size: 12px; color: var(--text-muted); font-weight: 700; background: #f7f2ef; }
+.sc-table td small { color: var(--text-muted); font-size: 11px; }
+.sc-table .sold { color: #a8071a; }
+.sc-table .end { font-weight: 800; }
+.sc-table tr.out td { background: #fff1f0; }
+.sc-table tfoot td { font-weight: 800; border-top: 2px solid var(--border-soft); border-bottom: 0; }

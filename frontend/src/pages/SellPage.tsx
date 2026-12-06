@@ -29,6 +29,7 @@ import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import QtyStepper from '../components/QtyStepper';
 import { useAuth } from '../hooks/auth';
 import { useCurrentShifts, useMyDuty, useStocks, useWarehouses } from '../hooks/queries';
+import StockCheck from '../components/StockCheck';
 import { hm, minutesLeft, SELL_WH_EVENT, SELL_WH_KEY, useCheckIn } from '../hooks/duty';
 import { fileUrl, newRequestId } from '../utils/files';
 import { money, moneyInput } from '../utils/format';
@@ -390,6 +391,9 @@ export default function SellPage() {
             placeholder="Chọn điểm bán"
             options={salesPoints.map((w) => ({ value: w.id, label: w.name }))}
           />
+        </Col>
+        <Col>
+          <StockCheck warehouseId={warehouseId} warehouseName={salesPoints.find((w) => w.id === warehouseId)?.name} />
         </Col>
         {isMobile && (
           <Col>

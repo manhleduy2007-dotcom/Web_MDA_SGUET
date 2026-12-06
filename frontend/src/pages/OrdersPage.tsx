@@ -8,11 +8,18 @@ import type { Order, OrderStatus, Paginated, PaymentMethod } from '../api/types'
 import BillImage from '../components/BillImage';
 import PaymentModal from '../components/PaymentModal';
 import { useAuth } from '../hooks/auth';
+import MySalesPage from './MySalesPage';
 import LocationBlocks, { type LocationKey } from '../components/LocationBlocks';
 import { useOverview } from '../hooks/queries';
 import { dateTime, money, ORDER_STATUS, PAYMENT_METHOD } from '../utils/format';
 
 export default function OrdersPage() {
+  const { isAdmin } = useAuth();
+  // Nhân sự chỉ xem lịch sử đơn mình bán (theo ngày → ca); admin xem toàn bộ
+  return isAdmin ? <AllOrdersPage /> : <MySalesPage />;
+}
+
+function AllOrdersPage() {
   const { user, isAdmin } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
