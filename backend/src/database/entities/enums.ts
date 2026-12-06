@@ -52,7 +52,7 @@ export enum FundType {
   DONATION = 'DONATION',
 }
 
-/** Khu vực trực: nội thành (G3, GD4, Xuân Thuỷ) hoặc Hoà Lạc */
+/** Khu vực trực: nội thành (Xuân Thuỷ: G3, GD4) hoặc Hoà Lạc */
 export enum Zone {
   CITY = 'CITY',
   HOA_LAC = 'HOA_LAC',

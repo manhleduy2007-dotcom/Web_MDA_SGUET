@@ -1,6 +1,6 @@
 import { ClockCircleOutlined, EnvironmentOutlined, FormOutlined, ScheduleOutlined, StarFilled } from '@ant-design/icons';
 import { Button } from 'antd';
-import dayjs from 'dayjs';
+import dayjs from '../utils/dayjs';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { MyShift, Round } from '../api/types';

@@ -11,13 +11,12 @@ import { Product, Role, User, Warehouse } from './entities';
 const WAREHOUSES: Partial<Warehouse>[] = [
   { code: 'GD4', name: 'GD4 – Phòng trực giảng 106 tòa B', isSalesPoint: true },
   { code: 'G3', name: 'G3 – Văn phòng Đoàn', isSalesPoint: true },
-  { code: 'XT', name: 'Kho Xuân Thuỷ', isSalesPoint: false },
   { code: 'HL', name: 'Kho Hoà Lạc', isSalesPoint: true, zone: 'HOA_LAC' as const },
 ];
 
 /**
  * Mặt hàng Mùa Đông Ấm 2026 (theo bản kế hoạch).
- *  - Xuân Thuỷ (G3, GD4): cả 9 món
+ *  - Xuân Thuỷ = G3 + GD4: cả 9 món
  *  - Hoà Lạc: Lego, Tranh số hoá, Crinkle, Su kem, Bỏng ngô
  * Điểm nào bán món nào do việc NHẬP / CHUYỂN KHO quyết định: món chưa từng về điểm đó thì không hiện ở trang Bán hàng.
  *

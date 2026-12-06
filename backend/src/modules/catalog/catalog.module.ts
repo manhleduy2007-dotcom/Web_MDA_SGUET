@@ -61,7 +61,7 @@ class CreateWarehouseDto {
   @IsBoolean()
   isActive?: boolean;
 
-  /** CITY = nội thành (G3, GD4, Xuân Thuỷ), HOA_LAC = Hoà Lạc */
+  /** CITY = nội thành (Xuân Thuỷ: G3, GD4), HOA_LAC = Hoà Lạc */
   @IsOptional()
   @IsIn(['CITY', 'HOA_LAC'])
   zone?: 'CITY' | 'HOA_LAC';

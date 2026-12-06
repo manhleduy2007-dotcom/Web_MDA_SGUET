@@ -15,7 +15,8 @@
     "seed:prod": "node dist/database/seed.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "simulate": "node scripts/simulate-event.mjs",
-    "db:reset": "npm run typeorm -- schema:drop && npm run migration:run && npm run seed && node -r dotenv/config -e \"require('fs').rmSync(process.env.UPLOAD_DIR||'uploads',{recursive:true,force:true});console.log('✔ Đã xoá ảnh bill / file tải lên')\""
+    "db:reset": "npm run typeorm -- schema:drop && npm run migration:run && npm run seed && node -r dotenv/config -e \"require('fs').rmSync(process.env.UPLOAD_DIR||'uploads',{recursive:true,force:true});console.log('✔ Đã xoá ảnh bill / file tải lên')\"",
+    "demo:data": "node scripts/demo-data.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",

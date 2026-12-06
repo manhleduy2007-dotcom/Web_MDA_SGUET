@@ -98,7 +98,8 @@ export class InventoryService {
       .leftJoin('m.warehouse', 'w')
       .leftJoin('m.createdBy', 'u')
       .addSelect(['p.id', 'p.sku', 'p.name', 'p.unit', 'w.id', 'w.name', 'u.id', 'u.fullName'])
-      .orderBy('m.id', 'DESC');
+      .orderBy('m.createdAt', 'DESC')
+      .addOrderBy('m.id', 'DESC');
     if (q.warehouseId) qb.andWhere('m.warehouseId = :wid', { wid: q.warehouseId });
     if (q.productId) qb.andWhere('m.productId = :pid', { pid: q.productId });
     if (q.type) qb.andWhere('m.type = :type', { type: q.type });

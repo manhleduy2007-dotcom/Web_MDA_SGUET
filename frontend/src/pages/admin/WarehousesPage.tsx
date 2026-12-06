@@ -76,7 +76,7 @@ export default function WarehousesPage() {
             <Input maxLength={255} />
           </Form.Item>
           <Form.Item name="zone" label="Khu vực" extra="Quyết định nhân sự khoá nào được xếp trực ở đây">
-            <Select options={[{ value: 'CITY', label: 'Nội thành (G3 · GD4 · Xuân Thuỷ)' }, { value: 'HOA_LAC', label: 'Hoà Lạc' }]} />
+            <Select options={[{ value: 'CITY', label: 'Xuân Thuỷ (G3 · GD4)' }, { value: 'HOA_LAC', label: 'Hoà Lạc' }]} />
           </Form.Item>
           <Form.Item name="isSalesPoint" label="Là điểm bán (mở ca trực được)" valuePropName="checked">
             <Switch />

@@ -218,7 +218,8 @@ export class DonationsService {
       .leftJoin('d.shift', 's')
       .leftJoin('s.warehouse', 'w')
       .addSelect(['u.id', 'u.fullName', 'cu.id', 'cu.fullName', 's.id', 'w.id', 'w.name'])
-      .orderBy('d.id', 'DESC');
+      .orderBy('d.createdAt', 'DESC')
+      .addOrderBy('d.id', 'DESC');
     if (q.status) qb.andWhere('d.status = :st', { st: q.status });
     if (q.paymentMethod) qb.andWhere('d.paymentMethod = :pm', { pm: q.paymentMethod });
     if (q.shiftId) qb.andWhere('d.shiftId = :sid', { sid: q.shiftId });

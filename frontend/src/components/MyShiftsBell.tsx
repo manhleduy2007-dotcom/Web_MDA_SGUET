@@ -1,7 +1,7 @@
 import { BellOutlined, CalendarOutlined, FormOutlined, StarFilled } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { App, Badge, Button, Drawer, Empty, Grid, Popover, Segmented, Space, Tag } from 'antd';
-import dayjs from 'dayjs';
+import dayjs from '../utils/dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { post } from '../api/client';
 import { useNavigate } from 'react-router-dom';

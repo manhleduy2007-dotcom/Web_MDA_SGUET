@@ -1,5 +1,5 @@
 import { ClockCircleOutlined, StarFilled } from '@ant-design/icons';
-import dayjs from 'dayjs';
+import dayjs from '../utils/dayjs';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMyShifts } from '../hooks/queries';

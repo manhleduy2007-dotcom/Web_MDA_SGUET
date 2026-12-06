@@ -31,6 +31,7 @@ import { useAuth } from '../hooks/auth';
 import { useCurrentShifts, useMySchedules, useStocks, useWarehouses } from '../hooks/queries';
 import { fileUrl, newRequestId } from '../utils/files';
 import { money, moneyInput } from '../utils/format';
+import { vnNowHm, vnToday } from '../utils/dayjs';
 
 const WH_KEY = 'mda_sell_warehouse';
 const ALL = '__all__';
@@ -94,8 +95,9 @@ export default function SellPage() {
   const [autoPicked, setAutoPicked] = useState(false);
   useEffect(() => {
     if (!shiftsLoaded || !schedulesLoaded || !salesPoints.length) return;
-    const today = new Date().toLocaleDateString('en-CA');
-    const nowHm = new Date().toTimeString().slice(0, 5);
+    // Luôn theo giờ VN (máy người dùng có thể đặt sai múi giờ)
+    const today = vnToday();
+    const nowHm = vnNowHm();
     const mySchedule = mySchedules
       .filter((s) => s.date === today && s.endTime > nowHm && s.shift?.status !== 'CLOSED')
       .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];

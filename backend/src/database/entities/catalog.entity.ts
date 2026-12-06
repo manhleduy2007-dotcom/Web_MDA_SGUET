@@ -10,7 +10,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-/** Kho / điểm bán (GD4, VNU, Xuân Thuỷ, Hoà Lạc...) */
+/** Kho / điểm bán (G3, GD4, Hoà Lạc...) */
 @Entity('warehouses')
 export class Warehouse {
   @PrimaryGeneratedColumn()

@@ -37,7 +37,7 @@ import {
   Typography,
   Grid,
 } from 'antd';
-import dayjs, { type Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from '../../utils/dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { del, errorMessage, get, patch, post } from '../../api/client';
 import type { Round, RoundBoard, RoundSummary, ScheduleView, SlotDef } from '../../api/types';

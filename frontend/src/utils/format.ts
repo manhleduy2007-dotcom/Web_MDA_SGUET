@@ -1,4 +1,4 @@
-import dayjs from 'dayjs';
+import dayjs from './dayjs';
 import type { MovementType, OrderStatus, PaymentMethod, TransferStatus } from '../api/types';
 
 const vnd = new Intl.NumberFormat('vi-VN');

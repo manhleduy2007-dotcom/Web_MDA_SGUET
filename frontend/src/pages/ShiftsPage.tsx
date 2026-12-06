@@ -31,7 +31,7 @@ import {
   TimePicker,
   Typography,
 } from 'antd';
-import dayjs, { type Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from '../utils/dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { del, errorMessage, get, patch, post } from '../api/client';

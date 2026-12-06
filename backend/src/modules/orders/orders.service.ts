@@ -136,7 +136,8 @@ export class OrdersService {
       .leftJoin('o.createdBy', 'cu')
       .leftJoin('o.confirmedBy', 'fu')
       .addSelect(['p.id', 'p.name', 'p.unit', 'w.id', 'w.name', 'cu.id', 'cu.fullName', 'fu.id', 'fu.fullName'])
-      .orderBy('o.id', 'DESC');
+      .orderBy('o.createdAt', 'DESC')
+      .addOrderBy('o.id', 'DESC');
 
     if (q.status) qb.andWhere('o.status = :status', { status: q.status });
     if (q.paymentMethod) qb.andWhere('o.paymentMethod = :pm', { pm: q.paymentMethod });

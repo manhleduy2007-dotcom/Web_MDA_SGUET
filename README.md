@@ -174,6 +174,40 @@ Kịch bản chạy ~10 giây, in ✔/✘ từng bước:
 
 Xong thì đăng nhập web bằng các tài khoản đó để xem từng góc nhìn.
 
+### Dữ liệu demo 1 tuần (để trình bày)
+
+```bash
+cd backend
+npm run demo:data          # backend phải đang chạy; đã đổi mật khẩu admin thì thêm: -- --password <mật khẩu>
+```
+
+Tạo qua API thật rồi lùi ngày giờ: ~38 nhân sự (mật khẩu `123456`), 7 ngày bán ở G3/GD4 (Hoà Lạc 4 ngày) – mỗi ngày 5 ca, ~560 đơn
+(chuyển khoản có ảnh "BILL DEMO", tiền mặt, vài đơn huỷ), quyên góp, nhập hàng từng điểm + chuyển kho G3 ↔ GD4 khi sắp hết, vài ca lệch tiền/hàng,
+lịch 2 ngày tới đã công bố, 2 yêu cầu đổi ca đang chờ, 1 đợt báo lịch rảnh tuần sau. Tự tạo `nhansu` / `nhansu123` nếu chưa có, xếp vào vài ca và **mở sẵn "Ca demo" ở G3** để bán thử ngay.
+Chỉ chạy trên DB chưa có đơn hàng. Nếu Cài đặt chưa có số tài khoản, lệnh điền số tài khoản THỬ – nhớ thay trước khi dùng thật.
+**Dùng thật: `npm run db:reset` để xoá sạch.**
+
+### Mở cho người khác xem tạm qua internet (demo, chưa có tên miền)
+
+Web vẫn chạy trên laptop; ngrok cấp một đường link `https://….ngrok-free.dev` cố định cho tài khoản.
+
+```bash
+# Lần đầu: cài ngrok + gắn tài khoản (đăng ký miễn phí ở dashboard.ngrok.com, lấy authtoken)
+brew install ngrok
+ngrok config add-authtoken <AUTHTOKEN>
+
+# Mỗi lần demo – 3 terminal (+ 1 lệnh giữ máy không ngủ)
+cd backend && npm run start:dev        # 1. backend :3000
+cd frontend && npm run demo            # 2. bản build gọn :4173 (proxy /api → :3000)
+ngrok http 4173                        # 3. copy dòng "Forwarding https://….ngrok-free.dev"
+caffeinate -dis                        # giữ Mac không ngủ (Ctrl+C khi xong)
+```
+
+- Không dùng `cloudflared tunnel --url` (Quick Tunnel): không hỗ trợ SSE nên tồn kho/đơn/thông báo sẽ không tự cập nhật.
+- Lần đầu mở link, ngrok (gói miễn phí) hiện trang cảnh báo – bấm **Visit Site** một lần.
+- Gói miễn phí: 1 GB/tháng – đủ cho demo vài chục người (mỗi lượt tải lần đầu ~0.6 MB).
+- **Đổi mật khẩu `admin` trước khi gửi link** – link là công khai.
+
 ### Xoá sạch dữ liệu (trước khi dùng thật)
 
 ```bash

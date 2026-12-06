@@ -1,7 +1,7 @@
 import { CheckOutlined, CloseOutlined, StarFilled, SwapOutlined, TeamOutlined, UserSwitchOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Empty, Input, Modal, Radio, Select, Space, Spin, Tag, Typography } from 'antd';
-import dayjs from 'dayjs';
+import dayjs from '../utils/dayjs';
 import { useMemo, useState } from 'react';
 import { errorMessage, get, post } from '../api/client';
 import type { MyShift, SwapCandidate, SwapRow } from '../api/types';
