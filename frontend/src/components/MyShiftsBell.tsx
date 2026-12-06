@@ -139,15 +139,16 @@ export default function MyShiftsBell() {
   );
   const today = upcoming.filter((s) => dayjs(s.date).isSame(dayjs(), 'day'));
 
-  // Popup nhắc ca hôm nay: mỗi ngày 1 lần, và nhắc thêm khi sắp tới giờ nhận ca
+  // Popup nhắc ca hôm nay (mỗi ca 1 lần/ngày) — chỉ cho ca CHƯA tới giờ.
+  // Tới giờ (10 phút trước ca) thì thẻ to "Đã đến ca trực của bạn" (DutyGate) lo phần "Vào ca".
   useEffect(() => {
     if (!user || !today.length) return;
     const key = `${SEEN_KEY}:${user.id}:${dayjs().format('YYYY-MM-DD')}`;
     const seen = new Set((storage.get(key) ?? '').split(',').filter(Boolean));
     for (const s of today) {
       const start = dayjs(`${s.date} ${s.startTime}`);
-      const soon = !s.shift && dayjs().isAfter(start.subtract(15, 'minute'));
-      const id = `${s.id}${soon ? ':soon' : ''}`;
+      if (s.kind === 'SHIFT' && dayjs().isAfter(start.subtract(10, 'minute'))) continue;
+      const id = String(s.id);
       if (seen.has(id)) continue;
       seen.add(id);
       const isLead = s.lead?.id === user.id;
@@ -155,7 +156,7 @@ export default function MyShiftsBell() {
         key: `shift-${id}`,
         duration: 0,
         icon: <CalendarOutlined style={{ color: 'var(--brand)' }} />,
-        message: soon ? `Đến giờ nhận ${s.label}!` : `Hôm nay bạn có ca trực`,
+        message: 'Hôm nay bạn có ca trực',
         description: (
           <>
             <b>
@@ -165,8 +166,11 @@ export default function MyShiftsBell() {
             {isLead && (
               <>
                 <br />
-                ⭐ Bạn là <b>trưởng ca</b> – nhớ kiểm hàng, nhận tiền bàn giao khi nhận ca.
+                ⭐ Bạn là <b>trưởng ca</b>.
               </>
+            )}
+            {s.kind === 'SHIFT' && (
+              <div style={{ marginTop: 4, fontSize: 13 }}>Tới giờ sẽ hiện nút “Vào ca” — vào ca xong mới bán được.</div>
             )}
             {!!s.members.length && (
               <div style={{ color: '#666', marginTop: 4, fontSize: 13 }}>
@@ -185,7 +189,7 @@ export default function MyShiftsBell() {
     storage.set(key, [...seen].join(','));
   }, [today, user, notification, navigate]);
 
-  // Kiểm tra lại mỗi phút để nhắc "đến giờ nhận ca"
+  // Làm mới lịch mỗi phút
   useEffect(() => {
     const t = setInterval(() => refetch(), 60_000);
     return () => clearInterval(t);

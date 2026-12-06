@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { get } from '../api/client';
 import type {
   AppNotification,
+  DutyItem,
   LocationOverview,
   MyShift,
   Product,
@@ -40,6 +41,15 @@ export const useCurrentShifts = () =>
     queryKey: ['shifts', 'current'],
     queryFn: () => get<Shift[]>('/shifts/current'),
     refetchInterval: 60_000,
+  });
+
+/** Ca trực của tôi hôm nay + trạng thái được bán (admin: luôn rỗng) */
+export const useMyDuty = (enabled = true) =>
+  useQuery({
+    queryKey: ['duty', 'me'],
+    queryFn: () => get<DutyItem[]>('/duty/me'),
+    refetchInterval: 30_000,
+    enabled,
   });
 
 export const useUserOptions = () =>

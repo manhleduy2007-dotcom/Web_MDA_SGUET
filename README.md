@@ -201,6 +201,14 @@ Script tự: cài Docker, thêm swap nếu RAM nhỏ, tạo `.env` (mật khẩu
 
 `TRUST_PROXY=2` (Caddy → nginx → API) để giới hạn đăng nhập tính theo IP thật của từng người, không gộp cả CLB.
 
+### Thống kê hàng hoá (nhập hàng theo ngày, giống sheet năm trước)
+
+Admin → **Thống kê hàng hoá**: 30 ngày trải sẵn từ *Ngày bắt đầu sự kiện* (chọn ở góc trên). Mỗi ngày 3 dòng:
+**Hàng nhập** (gõ số, rời ô là tự lưu) · **Hàng bán** (tự lấy từ đơn) · **Hàng tồn** (cuối ngày, tự tính); cột **Tiền nhập** = số lượng × giá vốn
+(khai giá vốn ở *Mặt hàng*), cột **Ghi chú**. Chọn G3 / GD4 / Hoà Lạc để nhập; *Tổng các điểm* chỉ xem.
+Sửa số đã nhập → web tạo phiếu nhập phần chênh lệch (Lịch sử kho vẫn đầy đủ). Không nhập được ngày tương lai,
+không giảm được dưới số đã bán.
+
 ### Dữ liệu demo 1 tuần (để trình bày)
 
 ```bash

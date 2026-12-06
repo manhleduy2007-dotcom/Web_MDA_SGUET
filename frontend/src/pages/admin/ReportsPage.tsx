@@ -223,7 +223,7 @@ export default function ReportsPage() {
                     expandable={{ expandedRowRender: (s) => <ItemsMini items={s.items} /> }}
                     columns={[
                       { title: 'Ca', dataIndex: 'shiftId', render: (id) => <Link to={`/shifts/${id}`}>#{id}</Link> },
-                      { title: 'Mở ca', dataIndex: 'openedAt', render: dateTime },
+                      { title: 'Vào ca lúc', dataIndex: 'openedAt', render: dateTime },
                       { title: 'Điểm bán', dataIndex: 'warehouseName' },
                       { title: 'Trưởng ca', dataIndex: 'leadName' },
                       { title: 'Đơn', dataIndex: 'orders', align: 'right' },

@@ -393,19 +393,26 @@ async function main() {
   check('Nhập hàng vào GD4 và G3', stockBefore[KHAN.id] >= 12, `GD4: ${KHAN.name} còn ${stockBefore[KHAN.id]}`);
 
   // Lịch hôm nay: GD4 Ca1 & Ca2 lấy đội hình 29/12, G3 Ca1 lấy đội hình 31/12
-  // Mỗi lần chạy dùng khung giờ còn trống trong ngày (chạy lại nhiều lần vẫn được)
-  const TIMES = ['08:00', '10:00', '12:00', '14:00', '16:00', '19:00', '20:00', '21:00', '22:00', '23:00', '06:00', '05:00', '04:00', '03:00', '02:00', '01:00'];
+  // Ca tự chạy theo giờ thật: chỉ bán được trong giờ ca (+15 phút) → xếp ca thử quanh "bây giờ" (giờ VN).
+  // Mỗi lần chạy lấy phút bắt đầu còn trống (chạy lại nhiều lần vẫn được).
+  const vnMin = () => {
+    const [h, m] = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }).split(':').map(Number);
+    return h * 60 + m;
+  };
+  const hhmm = (x) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
   const used = {};
   for (const code of ['GD4', 'G3']) used[code] = new Set((await A.get(`/schedules?from=${today}&to=${today}&warehouseId=${WH[code].id}`)).map((s) => s.startTime));
-  const mk = async (code, lead, mem) => {
-    const start = TIMES.find((t) => !used[code].has(t));
-    if (!start) throw new Error(`Hết khung giờ trống hôm nay ở ${code} – chạy lại vào ngày mai hoặc trên DB mới`);
-    used[code].add(start);
-    const end = start === '23:00' ? '23:59' : `${String(Number(start.slice(0, 2)) + 1).padStart(2, '0')}:00`;
-    return A.post('/schedules', { date: today, warehouseId: WH[code].id, label: `Ca thử ${start.slice(0, 2)}h`, startTime: start, endTime: end, leadId: U[lead].id, memberIds: mem.map((n) => U[n].id) });
+  const NOW = vnMin();
+  if (NOW > 22 * 60 + 30) throw new Error('Sau 22h30 không đủ chỗ xếp ca thử trong ngày – chạy lại vào sáng mai');
+  const mk = async (code, lead, mem, offset = 0) => {
+    let start = Math.max(0, NOW - 5 + offset);
+    while (used[code].has(hhmm(start))) start--;
+    used[code].add(hhmm(start));
+    const end = Math.min(start + 40, 23 * 60 + 59);
+    return A.post('/schedules', { date: today, warehouseId: WH[code].id, label: `Ca thử ${hhmm(start)}`, startTime: hhmm(start), endTime: hhmm(end), leadId: U[lead].id, memberIds: mem.map((n) => U[n].id) });
   };
   const scGD4a = await mk('GD4', 'Nguyễn Đức Mạnh', ['Phạm Ngọc Mai']);
-  const scGD4b = await mk('GD4', 'Nguyễn Lê Dũng', ['Đỗ Hoàng Đạt']);
+  const scGD4b = await mk('GD4', 'Nguyễn Lê Dũng', ['Đỗ Hoàng Đạt'], 41);
   const scG3 = await mk('G3', 'Nguyễn Hoàng Hà Anh', ['Nguyễn Xuân Mạnh']);
   info(`GD4: ${scGD4a.startTime}, ${scGD4b.startTime} · G3: ${scG3.startTime}`);
   check('Xếp lịch hôm nay (GD4 2 ca liên tiếp · G3 1 ca)', scGD4a?.id && scGD4b?.id && scG3?.id);

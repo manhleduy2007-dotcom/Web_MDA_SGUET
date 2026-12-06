@@ -1,9 +1,5 @@
 import {
   ArrowLeftOutlined,
-  CheckCircleOutlined,
-  ExportOutlined,
-  LoginOutlined,
-  WarningOutlined,
   CheckOutlined,
 } from "@ant-design/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,9 +11,6 @@ import {
   Col,
   Descriptions,
   Divider,
-  Input,
-  InputNumber,
-  Modal,
   Result,
   Row,
   Select,
@@ -27,237 +20,27 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { errorMessage, get, post, put } from "../api/client";
+import { errorMessage, get, put } from "../api/client";
 import type {
-  AppSettings,
-  Discrepancy,
   ItemStat,
   Order,
   Paginated,
   Shift,
   StockCheck,
 } from "../api/types";
-import StockCheckTable, {
-  checksPayload,
-  type CheckValues,
-} from "../components/StockCheckTable";
 import { useAuth } from "../hooks/auth";
-import { useStocks, useUserOptions } from "../hooks/queries";
+import { useUserOptions } from "../hooks/queries";
 import {
   dateTime,
   money,
-  moneyInput,
   ORDER_STATUS,
   PAYMENT_METHOD,
   time,
 } from "../utils/format";
-import { DiscrepancyAlert } from "./ShiftsPage";
 import ResponsiveTable from "../components/ResponsiveTable";
 
-function CloseShiftModal({
-  shift,
-  open,
-  onClose,
-}: {
-  shift: Shift;
-  open: boolean;
-  onClose: () => void;
-}) {
-  const { message, modal } = App.useApp();
-  const qc = useQueryClient();
-  const { data: allStocks = [] } = useStocks(open ? shift.warehouseId : undefined);
-  const stocks = useMemo(() => allStocks.filter((s) => s.stocked), [allStocks]);
-  const [checks, setChecks] = useState<CheckValues>({});
-  const [cash, setCash] = useState<number | null>(null);
-  const [transfer, setTransfer] = useState<number | null>(null);
-  const [note, setNote] = useState("");
-  const { data: settings } = useQuery({
-    queryKey: ["settings"],
-    queryFn: () => get<AppSettings>("/settings"),
-    enabled: open,
-  });
-  const salesFund = settings?.funds.SALES;
-  const transferExpected = shift.summary?.transferSales ?? 0;
-  const [loading, setLoading] = useState(false);
-  const expected = shift.summary?.expectedCash ?? 0;
-
-  useEffect(() => {
-    if (open)
-      setChecks(
-        Object.fromEntries(stocks.map((s) => [s.productId, s.quantity])),
-      );
-  }, [stocks, open]);
-
-  const submit = async () => {
-    if (cash === null) return message.warning("Nhập số tiền mặt đếm được");
-    setLoading(true);
-    try {
-      const res = await post<{ discrepancies: Discrepancy[] }>(
-        `/shifts/${shift.id}/close`,
-        {
-          closingCashCounted: cash,
-          closingTransferCounted: transfer ?? undefined,
-          closingNote: note.trim() || undefined,
-          stockChecks: checksPayload(checks),
-        },
-      );
-      qc.invalidateQueries({ queryKey: ["shifts"] });
-      qc.invalidateQueries({ queryKey: ["shift", shift.id] });
-      onClose();
-      const diff = cash - expected;
-      if (res.discrepancies.length || diff !== 0) {
-        modal.warning({
-          title: "Kết ca có chênh lệch",
-          content: (
-            <Space direction="vertical">
-              {diff !== 0 && (
-                <b className="stat-diff-neg">Tiền mặt lệch {money(diff)}</b>
-              )}
-              <DiscrepancyAlert
-                items={res.discrepancies}
-                title="Hàng tồn lệch"
-              />
-              <span>Hãy ghi chú và báo lên group nhân sự.</span>
-            </Space>
-          ),
-        });
-      } else {
-        message.success("Đã kết ca – mọi thứ khớp!");
-      }
-    } catch (e) {
-      message.error(errorMessage(e));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <Modal
-      title={`Kết ca #${shift.id}`}
-      open={open}
-      onCancel={onClose}
-      onOk={submit}
-      okText="Kết ca"
-      confirmLoading={loading}
-      width={640}
-      destroyOnHidden
-    >
-      <Space direction="vertical" style={{ width: "100%" }}>
-        <Descriptions size="small" column={1} bordered>
-          <Descriptions.Item label="Tiền mặt dự kiến">
-            <b>{money(expected)}</b>
-            <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-              = bàn giao {money(shift.summary?.openingCash)} + bán{" "}
-              {money(shift.summary?.cashSales)} + quyên góp{" "}
-              {money(shift.summary?.cashDonations)}
-            </div>
-          </Descriptions.Item>
-        </Descriptions>
-        <Typography.Text strong>
-          Tiền mặt đếm thực tế{" "}
-          <Typography.Text type="danger">*</Typography.Text>
-        </Typography.Text>
-        <InputNumber
-          size="large"
-          aria-label="Tiền mặt đếm thực tế"
-          style={{ width: "100%" }}
-          placeholder="Đếm tiền trong hộp rồi nhập"
-          min={0}
-          step={10000}
-          value={cash}
-          onChange={setCash}
-          inputMode="numeric"
-          {...moneyInput}
-          addonAfter="đ"
-        />
-        {cash !== null && (
-          <Typography.Text
-            strong
-            className={
-              cash - expected === 0 ? "stat-diff-pos" : "stat-diff-neg"
-            }
-          >
-            {cash - expected === 0 ? (
-              <>
-                <CheckCircleOutlined aria-hidden /> Khớp
-              </>
-            ) : (
-              <>
-                <WarningOutlined aria-hidden /> Lệch {money(cash - expected)}
-              </>
-            )}
-          </Typography.Text>
-        )}
-        <Divider orientation="left" plain>
-          Đối chiếu chuyển khoản ({shift.summary?.transferOrders ?? 0} đơn ·{" "}
-          {money(transferExpected)})
-        </Divider>
-        {!!shift.summary?.transferMissingBills && (
-          <Typography.Text type="warning">
-            <WarningOutlined aria-hidden /> {shift.summary.transferMissingBills}{" "}
-            đơn chuyển khoản chưa có ảnh bill
-          </Typography.Text>
-        )}
-        {salesFund?.fundLink && (
-          <Button
-            icon={<ExportOutlined />}
-            href={salesFund.fundLink}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Mở {salesFund.displayName} để kiểm tra
-          </Button>
-        )}
-        <Typography.Text strong>
-          Tổng chuyển khoản của ca thấy trên quỹ{" "}
-          <Typography.Text type="secondary">(không bắt buộc)</Typography.Text>
-        </Typography.Text>
-        <InputNumber
-          aria-label="Tổng chuyển khoản của ca thấy trên quỹ"
-          style={{ width: "100%" }}
-          placeholder="Hỏi người giữ quỹ rồi nhập"
-          min={0}
-          step={10000}
-          value={transfer}
-          onChange={setTransfer}
-          inputMode="numeric"
-          {...moneyInput}
-          addonAfter="đ"
-        />
-        {transfer !== null && (
-          <Typography.Text
-            strong
-            className={
-              transfer - transferExpected === 0
-                ? "stat-diff-pos"
-                : "stat-diff-neg"
-            }
-          >
-            {transfer - transferExpected === 0 ? (
-              <>
-                <CheckCircleOutlined aria-hidden /> Khớp với hệ thống
-              </>
-            ) : (
-              `Lệch ${money(transfer - transferExpected)} so với hệ thống`
-            )}
-          </Typography.Text>
-        )}
-        <Input.TextArea
-          placeholder="Ghi chú quan trọng (nếu có)"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          maxLength={1000}
-        />
-        <Divider orientation="left" plain>
-          Kiểm đếm hàng cuối ca
-        </Divider>
-        <StockCheckTable rows={stocks} values={checks} onChange={setChecks} />
-      </Space>
-    </Modal>
-  );
-}
 
 function ItemsTable({ items }: { items: ItemStat[] }) {
   return (
@@ -338,7 +121,6 @@ export default function ShiftDetailPage() {
   const { message } = App.useApp();
   const qc = useQueryClient();
   const { data: users = [] } = useUserOptions();
-  const [closeOpen, setCloseOpen] = useState(false);
   const [memberIds, setMemberIds] = useState<number[] | null>(null);
 
   const {
@@ -361,17 +143,6 @@ export default function ShiftDetailPage() {
     !!shift &&
     shift.status === "OPEN" &&
     (isAdmin || shift.leadId === user?.id);
-  const isMember = !!shift?.members.some((m) => m.userId === user?.id);
-  const join = async () => {
-    try {
-      await post(`/shifts/${id}/join`);
-      message.success("Đã vào ca");
-      qc.invalidateQueries({ queryKey: ["shift", id] });
-      qc.invalidateQueries({ queryKey: ["shifts"] });
-    } catch (e) {
-      message.error(errorMessage(e));
-    }
-  };
   const opening = useMemo(
     () => shift?.stockChecks?.filter((c) => c.phase === "OPENING") ?? [],
     [shift],
@@ -418,10 +189,10 @@ export default function ShiftDetailPage() {
         ) : (
           <Tag>Đã kết</Tag>
         )}
-        {shift.status === "OPEN" && !isMember && (
-          <Button type="primary" icon={<LoginOutlined />} onClick={join}>
-            Vào ca
-          </Button>
+        {shift.status === "OPEN" && (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            Ca tự kết thúc theo giờ (bán nốt thêm 15 phút)
+          </Typography.Text>
         )}
       </Space>
 
@@ -490,18 +261,6 @@ export default function ShiftDetailPage() {
         <Col xs={24} lg={12}>
           <Card
             title="Thông tin ca"
-            extra={
-              canManage && (
-                <Button
-                  type="primary"
-                  danger
-                  icon={<CheckCircleOutlined />}
-                  onClick={() => setCloseOpen(true)}
-                >
-                  Kết ca
-                </Button>
-              )
-            }
           >
             <Descriptions column={1} size="small">
               <Descriptions.Item label="Trưởng ca">
@@ -600,14 +359,12 @@ export default function ShiftDetailPage() {
           <Card title="Đã bán trong ca" style={{ marginBottom: 16 }}>
             <ItemsTable items={s.items} />
           </Card>
-          <Card title="Kiểm đếm đầu ca" style={{ marginBottom: 16 }}>
-            {opening.length ? (
+          {opening.length > 0 && (
+            <Card title="Kiểm đếm đầu ca" style={{ marginBottom: 16 }}>
               <ChecksTable checks={opening} />
-            ) : (
-              <Typography.Text type="secondary">Không có</Typography.Text>
-            )}
-          </Card>
-          {shift.status === "CLOSED" && (
+            </Card>
+          )}
+          {shift.status === "CLOSED" && closing.length > 0 && (
             <Card title="Kiểm đếm cuối ca">
               {closing.length ? (
                 <ChecksTable checks={closing} />
@@ -701,13 +458,6 @@ export default function ShiftDetailPage() {
         />
       </Card>
 
-      {canManage && (
-        <CloseShiftModal
-          shift={shift}
-          open={closeOpen}
-          onClose={() => setCloseOpen(false)}
-        />
-      )}
     </>
   );
 }

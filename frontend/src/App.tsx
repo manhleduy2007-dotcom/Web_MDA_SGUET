@@ -13,6 +13,7 @@ const InventoryPage = lazy(() => import('./pages/InventoryPage'));
 const DonationsPage = lazy(() => import('./pages/DonationsPage'));
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
 const ProductsPage = lazy(() => import('./pages/admin/ProductsPage'));
+const StockSheetPage = lazy(() => import('./pages/admin/StockSheetPage'));
 const WarehousesPage = lazy(() => import('./pages/admin/WarehousesPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
@@ -62,6 +63,7 @@ export default function App() {
         {[
           ['/dashboard', <DashboardPage />],
           ['/admin/products', <ProductsPage />],
+          ['/admin/stock-sheet', <StockSheetPage />],
           ['/admin/warehouses', <WarehousesPage />],
           ['/admin/users', <UsersPage />],
           ['/admin/settings', <SettingsPage />],

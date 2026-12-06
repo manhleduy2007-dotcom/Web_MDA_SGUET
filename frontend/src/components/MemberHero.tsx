@@ -1,9 +1,11 @@
-import { ClockCircleOutlined, EnvironmentOutlined, FormOutlined, ScheduleOutlined, StarFilled } from '@ant-design/icons';
+import { ClockCircleOutlined, EnvironmentOutlined, FormOutlined, LoginOutlined, ScheduleOutlined, StarFilled } from '@ant-design/icons';
 import { Button } from 'antd';
 import dayjs from '../utils/dayjs';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { MyShift, Round } from '../api/types';
+import { pendingCheckIn, useCheckIn } from '../hooks/duty';
+import { useMyDuty } from '../hooks/queries';
 
 /** "còn 2 ngày" / "còn 3 giờ 20 phút" / "đang diễn ra" */
 function until(s: MyShift) {
@@ -43,6 +45,9 @@ export default function MemberHero({
   pendingRound?: Round;
 }) {
   const navigate = useNavigate();
+  const { data: duty = [] } = useMyDuty();
+  const { checkIn, busyId } = useCheckIn();
+  const pending = pendingCheckIn(duty);
   const [enter] = useState(() => {
     const first = !entered;
     entered = true;
@@ -80,10 +85,23 @@ export default function MemberHero({
           <p className="member-hero-lead">Bạn chưa có ca nào sắp tới. Cảm ơn bạn đã đồng hành cùng các em!</p>
         )}
         <div className="member-hero-actions">
-          {today && next?.kind !== 'SUPPORT' && (
-            <Button type="primary" size="large" icon={<ScheduleOutlined />} onClick={() => navigate('/shifts')}>
-              {next?.shift ? 'Vào ca' : 'Nhận ca'}
+          {pending ? (
+            <Button
+              type="primary"
+              size="large"
+              icon={<LoginOutlined />}
+              loading={busyId === pending.scheduleId}
+              onClick={async () => (await checkIn(pending.scheduleId)) && navigate('/sell')}
+            >
+              Vào ca
             </Button>
+          ) : (
+            today &&
+            next?.kind !== 'SUPPORT' && (
+              <Button type="primary" size="large" icon={<ScheduleOutlined />} onClick={() => navigate('/shifts')}>
+                Lịch trực hôm nay
+              </Button>
+            )
           )}
           {pendingRound && (
             <Button size="large" className="btn-glow" icon={<FormOutlined />} onClick={() => navigate('/availability')}>

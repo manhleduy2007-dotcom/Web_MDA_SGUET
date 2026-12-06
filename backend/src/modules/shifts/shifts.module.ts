@@ -46,6 +46,7 @@ import { InventoryModule } from '../inventory/inventory.module';
 import { StockLedgerService } from '../inventory/stock-ledger.service';
 import { EventsService } from '../../common/events';
 import { vnToday } from '../../common/codes';
+import { DutyController, DutyService } from './duty';
 
 // ---------------- DTO ----------------
 
@@ -525,8 +526,8 @@ export class ShiftsController {
 
 @Module({
   imports: [InventoryModule],
-  controllers: [ShiftsController],
-  providers: [ShiftsService],
+  controllers: [ShiftsController, DutyController],
+  providers: [ShiftsService, DutyService],
   exports: [ShiftsService],
 })
 export class ShiftsModule {}

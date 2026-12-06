@@ -37,6 +37,7 @@ import {
   ReceiveTransferDto,
   TransferQueryDto,
 } from './inventory.dto';
+import { DailySheetController, DailySheetService } from './daily-sheet';
 import { normalizeLines, StockLedgerService } from './stock-ledger.service';
 
 class StockQueryDto {
@@ -454,8 +455,8 @@ export class InventoryController {
 
 @Module({
   imports: [TypeOrmModule.forFeature([StockMovement, StockReceipt, StockTransfer])],
-  controllers: [InventoryController],
-  providers: [InventoryService, StockLedgerService],
+  controllers: [InventoryController, DailySheetController],
+  providers: [InventoryService, StockLedgerService, DailySheetService],
   exports: [StockLedgerService, InventoryService],
 })
 export class InventoryModule {}

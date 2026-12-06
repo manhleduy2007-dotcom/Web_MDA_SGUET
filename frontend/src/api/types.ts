@@ -560,3 +560,24 @@ export interface Profile {
   createdAt: string;
   stats: { upcomingShifts: number; shiftsWorked: number; ordersSold: number; salesAmount: number; donationsReceived: number };
 }
+
+/** Ca trực của tôi hôm nay (GET /duty/me) */
+export interface DutyItem {
+  scheduleId: number;
+  label: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  warehouse: { id: number; code: string; name: string };
+  isLead: boolean;
+  leadName: string | null;
+  memberNames: string[];
+  shiftId: number | null;
+  checkedIn: boolean;
+  canCheckIn: boolean;
+  selling: boolean;
+  inGrace: boolean;
+  startsAt: string;
+  endsAt: string;
+  sellUntil: string;
+}

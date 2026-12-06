@@ -9,7 +9,7 @@
  *  - ~38 nhân sự (S12–S14 nội thành, S15 Hoà Lạc), mật khẩu 123456
  *  - 7 ngày gần nhất: G3 + GD4 mỗi ngày 5 ca, Hoà Lạc 4 ngày; hôm nay chỉ các ca đã qua giờ
  *  - Nhập hàng vào G3, GD4, Hoà Lạc; mỗi sáng món nào sắp hết thì chuyển kho G3 ↔ GD4 (nếu bên kia dư) hoặc nhập thêm
- *  - Mở sẵn "Ca demo" hôm nay ở G3 cho tài khoản nhansu (tự tạo nhansu / nhansu123 nếu chưa có) để bán thử ngay
+ *  - Xếp sẵn "Ca demo" hôm nay ở G3 cho tài khoản nhansu (đăng nhập là hiện thẻ "Vào ca") (tự tạo nhansu / nhansu123 nếu chưa có) để bán thử ngay
  *  - Đơn chuyển khoản (có bill) / tiền mặt, vài đơn huỷ, quyên góp, vài ca lệch tiền / lệch hàng
  *  - Lịch đã công bố cho 2 ngày tới, 2 yêu cầu đổi ca đang chờ, 1 đợt báo lịch rảnh tuần sau đang mở
  *  - Tài khoản "nhansu" (nếu có) được xếp vào vài ca để demo phía nhân sự
@@ -314,6 +314,8 @@ async function main() {
           memberIds: [U[mate].id],
         }).catch((e) => (log(`  ${C.y}· Bỏ qua ${code} ${slot.label} ${fmt(date)}: ${e.message}${C.x}`), null));
         if (!sc) continue;
+        // Ca chỉ bán được trong giờ ca (+15 phút) → lúc tạo dữ liệu tạm cho lịch phủ cả ngày, xong trả lại giờ thật
+        await db.query(`UPDATE shift_schedules SET start_time = '00:00', end_time = '23:59' WHERE id = $1`, [sc.id]);
         await warp(tsc, await dbNow(), at(addDays(date, -2), '20:10'), at(addDays(date, -2), '20:20'));
 
         const realStart = await dbNow();
@@ -402,7 +404,7 @@ async function main() {
           stockChecks: items.map((p) => ({ productId: p.id, actualQty: Math.max(0, (after[p.id] ?? 0) - (p.id === stockOff ? 1 : 0)) })),
         });
         await warp(realStart, await dbNow(), at(date, slot.s), new Date(at(date, slot.e).getTime() - 4 * 60e3));
-        if (date !== today) await db.query('UPDATE shift_schedules SET date = $1 WHERE id = $2', [date, sc.id]);
+        await db.query('UPDATE shift_schedules SET date = $1, start_time = $2, end_time = $3 WHERE id = $4', [date, slot.s, slot.e, sc.id]);
       }
     }
     log(`  ✔ ${fmt(date)}${isToday ? ' (hôm nay)' : ''}: ${slots.length} ca × ${points.join(', ')}`);
@@ -455,9 +457,7 @@ async function main() {
   if (U.__nhansu) {
     const hh = String(Math.min(vnHour(), 22)).padStart(2, '0');
     const sc = await A.post('/schedules', { date: today, warehouseId: WH.G3.id, label: 'Ca demo', startTime: `${hh}:05`, endTime: '23:59', leadId: U.__nhansu.id, memberIds: [U['Phạm Ngọc Mai'].id] });
-    const ho = await as('__nhansu').get(`/shifts/handover?warehouseId=${WH.G3.id}`);
-    await as('__nhansu').post('/shifts', { warehouseId: WH.G3.id, scheduleId: sc.id, openingCash: ho.suggestedOpeningCash || 500_000 });
-    log(`  ✔ Đã mở "Ca demo" ở G3 (${hh}:05–23:59): nhansu là trưởng ca, phamngocmai là thành viên – vào Bán hàng → G3 là bán được`);
+    log(`  ✔ Đã xếp "Ca demo" ở G3 (${sc.startTime}–23:59): nhansu là trưởng ca, phamngocmai là thành viên – đăng nhập nhansu sẽ hiện thẻ "Đã đến ca trực", bấm Vào ca là bán được`);
   }
 
   // Thông báo của các ngày cũ coi như đã đọc (chuông không bị dồn hàng trăm thông báo)

@@ -53,11 +53,13 @@ export function useLiveEvents(enabled: boolean): LiveStatus {
           qc.invalidateQueries({ queryKey: ['bills'] });
           break;
         case 'shift':
+          qc.invalidateQueries({ queryKey: ['duty'] });
           qc.invalidateQueries({ queryKey: ['shifts'] });
           qc.invalidateQueries({ queryKey: ['shift', e.id] });
           qc.invalidateQueries({ queryKey: ['schedules'] });
           break;
         case 'schedule':
+          qc.invalidateQueries({ queryKey: ['duty'] });
           qc.invalidateQueries({ queryKey: ['schedules'] });
           qc.invalidateQueries({ queryKey: ['shifts'] });
           qc.invalidateQueries({ queryKey: ['roster'] });

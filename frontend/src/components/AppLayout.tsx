@@ -20,6 +20,7 @@ import {
   TeamOutlined,
   UnorderedListOutlined,
   UserOutlined,
+  TableOutlined,
 } from "@ant-design/icons";
 import {
   Avatar,
@@ -46,6 +47,7 @@ import ChangePasswordModal from "./ChangePasswordModal";
 import MyShiftsBell from "./MyShiftsBell";
 import Snowflake from "./Snowflake";
 import NextShiftChip from "./NextShiftChip";
+import DutyGate from "./DutyGate";
 
 const { Header, Sider, Content } = Layout;
 
@@ -90,6 +92,7 @@ export default function AppLayout() {
     ...(isAdmin
       ? [
           { key: "/inventory", icon: <HomeOutlined />, label: "Kho hàng" },
+          { key: "/admin/stock-sheet", icon: <TableOutlined />, label: "Thống kê hàng hoá" },
           { key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" },
         ]
       : [
@@ -353,6 +356,7 @@ export default function AppLayout() {
           }}
         >
           <Outlet />
+          <DutyGate />
         </Content>
       </Layout>
       {isMobile && (

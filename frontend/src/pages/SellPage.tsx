@@ -28,12 +28,13 @@ import type { Order, PaymentMethod, StockRow } from '../api/types';
 import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import QtyStepper from '../components/QtyStepper';
 import { useAuth } from '../hooks/auth';
-import { useCurrentShifts, useMySchedules, useStocks, useWarehouses } from '../hooks/queries';
+import { useCurrentShifts, useMyDuty, useStocks, useWarehouses } from '../hooks/queries';
+import { hm, minutesLeft, SELL_WH_EVENT, SELL_WH_KEY, useCheckIn } from '../hooks/duty';
 import { fileUrl, newRequestId } from '../utils/files';
 import { money, moneyInput } from '../utils/format';
-import { vnNowHm, vnToday } from '../utils/dayjs';
+import dayjs from '../utils/dayjs';
 
-const WH_KEY = 'mda_sell_warehouse';
+const WH_KEY = SELL_WH_KEY;
 const ALL = '__all__';
 const TINTS = ['#fde2e4', '#fff1b8', '#d9f7be', '#bae7ff', '#efdbff', '#ffd8bf'];
 
@@ -79,7 +80,7 @@ function ProductThumb({ s, size = 64 }: { s: StockRow; size?: number }) {
 }
 
 export default function SellPage() {
-  const { user, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
   const isMobile = !Grid.useBreakpoint().lg;
@@ -89,29 +90,32 @@ export default function SellPage() {
   const salesPoints = useMemo(() => warehouses.filter((w) => w.isSalesPoint), [warehouses]);
 
   const [warehouseId, setWarehouseId] = useState<number | undefined>(readSaved);
-  const { data: mySchedules = [], isSuccess: schedulesLoaded } = useMySchedules(!!user);
+  // Ca trực của tôi hôm nay theo lịch đã xếp — quyết định có được bán hay không
+  const { data: duty = [], isSuccess: dutyLoaded } = useMyDuty(!isAdmin);
+  const { checkIn, busyId } = useCheckIn();
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
 
-  // Tự chọn điểm bán: ca mình đang trực → điểm có lịch trực của mình hôm nay → điểm đang có ca mở → điểm đầu tiên
+  // Tự chọn điểm bán: ca đang bán / sắp vào → điểm có ca mở → điểm đầu tiên
   const [autoPicked, setAutoPicked] = useState(false);
   useEffect(() => {
-    if (!shiftsLoaded || !schedulesLoaded || !salesPoints.length) return;
-    // Luôn theo giờ VN (máy người dùng có thể đặt sai múi giờ)
-    const today = vnToday();
-    const nowHm = vnNowHm();
-    const mySchedule = mySchedules
-      .filter((s) => s.date === today && s.endTime > nowHm && s.shift?.status !== 'CLOSED')
-      .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
-    const myShift =
-      shifts.find((s) => s.members.some((m) => m.userId === user?.id)) ??
-      (mySchedule ? { warehouseId: mySchedule.warehouseId } : undefined);
+    if (!shiftsLoaded || (!isAdmin && !dutyLoaded) || !salesPoints.length || autoPicked) return;
+    // Ưu tiên: ca đang trong giờ → ca tới giờ chưa vào → ca đang bán nốt → ca khác hôm nay
+    const mine =
+      duty.find((d) => d.selling && !d.inGrace) ?? duty.find((d) => d.canCheckIn && !d.checkedIn) ?? duty.find((d) => d.selling) ?? duty[0];
     const valid = warehouseId && salesPoints.some((w) => w.id === warehouseId);
-    if (myShift && myShift.warehouseId !== warehouseId && !autoPicked) {
-      setWarehouseId(myShift.warehouseId);
-    } else if (!valid || (!autoPicked && !shifts.some((s) => s.warehouseId === warehouseId) && shifts.length)) {
-      setWarehouseId(shifts.find((s) => salesPoints.some((w) => w.id === s.warehouseId))?.warehouseId ?? salesPoints[0].id);
-    }
+    if (mine) setWarehouseId(mine.warehouse.id);
+    else if (!valid) setWarehouseId(shifts.find((s) => salesPoints.some((w) => w.id === s.warehouseId))?.warehouseId ?? salesPoints[0].id);
     setAutoPicked(true);
-  }, [shiftsLoaded, schedulesLoaded, mySchedules, shifts, salesPoints, warehouseId, user?.id, autoPicked]);
+  }, [shiftsLoaded, dutyLoaded, duty, shifts, salesPoints, warehouseId, isAdmin, autoPicked]);
+  useEffect(() => {
+    const onPick = (e: Event) => setWarehouseId((e as CustomEvent<number>).detail);
+    window.addEventListener(SELL_WH_EVENT, onPick);
+    return () => window.removeEventListener(SELL_WH_EVENT, onPick);
+  }, []);
   useEffect(() => {
     try {
       if (warehouseId) localStorage.setItem(WH_KEY, String(warehouseId));
@@ -120,12 +124,12 @@ export default function SellPage() {
     }
   }, [warehouseId]);
 
-  const shift = shifts.find((s) => s.warehouseId === warehouseId);
-  const inShift = !!shift?.members.some((m) => m.userId === user?.id);
-  // Chỉ người có tên trong lịch của ca này mới vào ca được (backend cũng chặn)
-  const inSchedule = !!shift && mySchedules.some((sc) => sc.shift?.id === shift.id);
-  const canSell = isAdmin || inShift;
-  const [joining, setJoining] = useState(false);
+  const here = duty.filter((d) => d.warehouse.id === warehouseId);
+  const sellingItem = here.find((d) => d.selling);
+  const checkInItem = here.find((d) => d.canCheckIn && !d.checkedIn);
+  const nextItem = here.find((d) => !d.selling && !d.canCheckIn && minutesLeft(d.startsAt) > 0);
+  const openHere = shifts.filter((s) => s.warehouseId === warehouseId);
+  const canSell = isAdmin || !!sellingItem;
 
   const { data: allStocks = [], isLoading } = useStocks(warehouseId);
   // Mỗi điểm chỉ bán những món đã nhập/chuyển về điểm đó (Hoà Lạc không hiện hàng chỉ bán ở Xuân Thuỷ)
@@ -188,19 +192,6 @@ export default function SellPage() {
     return s.name.toLowerCase().includes(q) || s.sku.toLowerCase().includes(q);
   });
 
-  const joinShift = async () => {
-    if (!shift) return;
-    setJoining(true);
-    try {
-      await post(`/shifts/${shift.id}/join`);
-      message.success(`Đã vào ca #${shift.id}`);
-      qc.invalidateQueries({ queryKey: ['shifts'] });
-    } catch (e) {
-      message.error(errorMessage(e));
-    } finally {
-      setJoining(false);
-    }
-  };
 
   const addToCart = (s: StockRow) => {
     const want = picks[s.productId] ?? 1;
@@ -268,44 +259,72 @@ export default function SellPage() {
     }
   };
 
-  const shiftBanner = !shift ? (
-    <Alert
-      type={isAdmin ? 'info' : 'warning'}
-      showIcon
-      style={{ marginBottom: 12 }}
-      message={isAdmin ? 'Điểm bán chưa mở ca – admin vẫn bán được (đơn không gắn ca).' : 'Điểm bán này chưa mở ca trực.'}
-      action={<Link to="/shifts">Mở ca</Link>}
-    />
-  ) : !inShift && !isAdmin && !inSchedule ? (
-    <Alert
-      type="info"
-      showIcon
-      style={{ marginBottom: 12 }}
-      message={`Ca #${shift.id} đang mở ở đây (trưởng ca ${shift.lead.fullName})`}
-      description="Bạn không có tên trong ca này nên chưa bán được ở điểm này. Kiểm tra ca của bạn, hoặc nhờ trưởng ca / admin thêm bạn vào ca."
-      action={<Link to="/my-shifts">Ca của tôi</Link>}
-    />
-  ) : !inShift && !isAdmin ? (
+  const shiftBanner = isAdmin ? (
+    <div style={{ marginBottom: 12 }}>
+      {openHere.length ? (
+        openHere.map((s) => (
+          <Tag key={s.id} color="green">
+            Ca #{s.id} đang trực · TC {s.lead.fullName}
+          </Tag>
+        ))
+      ) : (
+        <Tag>Chưa có ai vào ca ở đây – admin vẫn bán được (đơn không gắn ca)</Tag>
+      )}
+    </div>
+  ) : sellingItem ? (
+    sellingItem.inGrace ? (
+      <Alert
+        type="warning"
+        showIcon
+        style={{ marginBottom: 12 }}
+        message={`${sellingItem.label} đã hết giờ lúc ${sellingItem.endTime} — còn ${minutesLeft(sellingItem.sellUntil)} phút để bán nốt`}
+        description={`Sau ${hm(sellingItem.sellUntil)} quyền bán của ca này sẽ khoá. Ca sau vào ca là bán tiếp được.`}
+      />
+    ) : (
+      <div style={{ marginBottom: 12 }}>
+        <Tag color="green">
+          Đang trực {sellingItem.label} · {sellingItem.startTime}–{sellingItem.endTime}
+        </Tag>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {sellingItem.leadName ? `Trưởng ca ${sellingItem.leadName} · ` : ''}tự kết thúc lúc {sellingItem.endTime}
+        </Typography.Text>
+      </div>
+    )
+  ) : checkInItem ? (
     <Card style={{ marginBottom: 12, borderColor: 'var(--brand)' }} styles={{ body: { padding: 14 } }}>
       <Row align="middle" gutter={[12, 12]}>
         <Col flex="auto">
-          <div style={{ fontWeight: 600 }}>Ca #{shift.id} đang mở tại đây</div>
-          <Typography.Text type="secondary">Trưởng ca: {shift.lead.fullName} · {shift.members.length} người</Typography.Text>
+          <div style={{ fontWeight: 600 }}>
+            Đã đến {checkInItem.label} của bạn ({checkInItem.startTime}–{checkInItem.endTime})
+          </div>
+          <Typography.Text type="secondary">Bấm "Vào ca" để bắt đầu bán hàng.</Typography.Text>
         </Col>
         <Col>
-          <Button type="primary" size="large" icon={<LoginOutlined />} loading={joining} onClick={joinShift}>
+          <Button
+            type="primary"
+            size="large"
+            icon={<LoginOutlined />}
+            loading={busyId === checkInItem.scheduleId}
+            onClick={() => checkIn(checkInItem.scheduleId)}
+          >
             Vào ca
           </Button>
         </Col>
       </Row>
     </Card>
   ) : (
-    <div style={{ marginBottom: 12 }}>
-      <Tag color="green">Đang trực ca #{shift.id}</Tag>
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        Trưởng ca {shift.lead.fullName}
-      </Typography.Text>
-    </div>
+    <Alert
+      type="info"
+      showIcon
+      style={{ marginBottom: 12 }}
+      message={
+        nextItem
+          ? `${nextItem.label} của bạn bắt đầu lúc ${nextItem.startTime} — mở vào ca từ ${dayjs(nextItem.startsAt).subtract(10, 'minute').format('HH:mm')}`
+          : 'Bây giờ bạn không có ca trực ở điểm bán này'
+      }
+      description={nextItem ? 'Tới giờ sẽ có thông báo "Vào ca", vào ca xong là bán được.' : 'Chỉ người có tên trong ca đang diễn ra mới bán được.'}
+      action={<Link to="/shifts">Lịch hôm nay</Link>}
+    />
   );
 
   const cartPanel = (
