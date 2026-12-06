@@ -1,4 +1,4 @@
-import { CheckCircleFilled, DownOutlined, ExclamationCircleFilled, InfoCircleOutlined, SaveOutlined, StarFilled } from '@ant-design/icons';
+import { CheckCircleFilled, DownOutlined, ExclamationCircleFilled, SaveOutlined, StarFilled } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, DatePicker, Empty, Input, Segmented, Skeleton, Tag, Typography } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
@@ -49,32 +49,72 @@ interface Draft {
 }
 const EMPTY: Draft = { start: {}, fill: {}, end: {} };
 
-/** Ô nhập số gọn, gõ số trên điện thoại */
-function NumIn({ value, onChange, disabled, suggested, label }: { value?: number; onChange: (v: number | undefined) => void; disabled?: boolean; suggested?: boolean; label: string }) {
+type Tab = 'start' | 'fill' | 'end';
+
+/** Ô số to có nút − / +, gõ được trên điện thoại */
+function Stepper({ value, onChange, disabled, suggested, label, plus }: { value?: number; onChange: (v: number | undefined) => void; disabled?: boolean; suggested?: boolean; label: string; plus?: boolean }) {
+  if (disabled) return <span className="dc-val">{value ?? '–'}</span>;
+  const v = value ?? 0;
   return (
-    <input
-      className={`dc-in${suggested ? ' sugg' : ''}`}
-      type="number"
-      inputMode="numeric"
-      min={0}
-      aria-label={label}
-      value={value ?? ''}
-      disabled={disabled}
-      onChange={(e) => onChange(e.target.value === '' ? undefined : Math.max(0, Math.floor(Number(e.target.value))))}
-      onFocus={(e) => e.target.select()}
-    />
+    <span className="dc-stepper">
+      <button type="button" aria-label={`Bớt ${label}`} disabled={v <= 0} onClick={() => onChange(Math.max(0, v - 1))}>
+        −
+      </button>
+      <input
+        className={suggested ? 'sugg' : ''}
+        type="number"
+        inputMode="numeric"
+        min={0}
+        aria-label={label}
+        placeholder={plus ? '0' : ''}
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value === '' ? undefined : Math.max(0, Math.floor(Number(e.target.value))))}
+        onFocus={(e) => e.target.select()}
+      />
+      <button type="button" aria-label={`Thêm ${label}`} onClick={() => onChange(v + 1)}>
+        +
+      </button>
+    </span>
   );
 }
 
-function Diff({ d }: { d?: number }) {
-  if (d === undefined) return <span className="dc-na">–</span>;
-  if (d === 0)
-    return (
-      <span className="dc-ok" title="Khớp">
-        ✓
-      </span>
-    );
-  return <span className="dc-bad">{d > 0 ? `+${d}` : `−${-d}`}</span>;
+/** Một món = một dòng: tên + dòng số tính sẵn bên dưới, ô nhập bên phải, nhãn lệch nếu có */
+function CountRow(props: {
+  name: string;
+  unit: string;
+  meta?: React.ReactNode;
+  value?: number;
+  diff?: number;
+  suggested?: boolean;
+  disabled?: boolean;
+  plus?: boolean;
+  onChange: (v: number | undefined) => void;
+}) {
+  const { name, unit, meta, value, diff, suggested, disabled, plus, onChange } = props;
+  return (
+    <div className={`dc-row${diff ? ' bad' : diff === 0 ? ' ok' : ''}`}>
+      <div className="dc-row-main">
+        <div className="dc-row-name">
+          {name} <small>{unit}</small>
+        </div>
+        {meta && <div className="dc-row-meta">{meta}</div>}
+        {diff !== undefined && (
+          <div className={`dc-row-diff ${diff ? 'bad' : 'ok'}`}>
+            {diff === 0 ? (
+              <>
+                <CheckCircleFilled /> Khớp
+              </>
+            ) : (
+              <>
+                <ExclamationCircleFilled /> {diff > 0 ? `Dư ${diff}` : `Thiếu ${-diff}`}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      <Stepper label={name} value={value} suggested={suggested} disabled={disabled} plus={plus} onChange={onChange} />
+    </div>
+  );
 }
 
 const has = (m: Num) => Object.keys(m).length > 0;
@@ -121,6 +161,7 @@ export default function StockCheckPage() {
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [dayEnd, setDayEnd] = useState<Num>({});
   const [open, setOpen] = useState<Record<number, boolean>>({});
+  const [tabs, setTabs] = useState<Record<number, Tab>>({});
   const [saving, setSaving] = useState<string | null>(null);
 
   // Đổi điểm / ngày → bỏ nháp
@@ -129,6 +170,7 @@ export default function StockCheckPage() {
     setDrafts({});
     setDayEnd({});
     setOpen({});
+    setTabs({});
   }, [warehouseId, date]);
 
   const save = async (what: string, url: string, body: object, clear: () => void) => {
@@ -153,8 +195,7 @@ export default function StockCheckPage() {
         Kiểm hàng {data && data.date !== data.today ? `ngày ${dayjs(data.date).format('DD/MM')}` : 'hôm nay'}
       </Typography.Title>
       <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-        Giống sheet năm trước: đầu ngày ghi hàng mang tới → mỗi ca đếm hàng bày lên bàn, fill thêm, đếm còn lại → cuối ngày đếm tổng. Web tự tính “phải
-        còn” theo đơn đã bán, ô lệch hiện màu đỏ.
+        Làm lần lượt từ trên xuống. Web tự tính số “phải còn” theo đơn đã bán – bạn chỉ cần đếm và nhập.
       </Typography.Text>
       <div className="dc-toolbar">
         <Segmented
@@ -208,7 +249,7 @@ export default function StockCheckPage() {
       <header className="dc-head">
         <span className="dc-step">1</span>
         <div className="dc-title">
-          <b>Đầu ngày · hàng mang tới điểm</b>
+          <b>Đầu ngày · hàng mang tới</b>
           <small>
             {data.support.length
               ? `Đội setup: ${data.support.map((s) => `${s.names.join(', ')} (${s.startTime})`).join(' · ')}`
@@ -216,48 +257,29 @@ export default function StockCheckPage() {
           </small>
         </div>
       </header>
-      <div className="dc-scroll">
-        <table className="dc-table">
-          <thead>
-            <tr>
-              <th>Món</th>
-              <th>Tồn hôm qua</th>
-              <th className="in">Mang tới hôm nay</th>
-              <th>Tổng đầu ngày</th>
-            </tr>
-          </thead>
-          <tbody>
-            {P.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  {p.name} <small>{p.unit}</small>
-                </td>
-                <td>{d.prev[p.id] ?? 0}</td>
-                <td className="in">
-                  <NumIn
-                    label={`Mang tới ${p.name}`}
-                    value={recv[p.id] ?? d.received[p.id]}
-                    disabled={!data.canEditDay}
-                    onChange={(v) => setRecv((r) => ({ ...r, [p.id]: v ?? 0 }))}
-                  />
-                </td>
-                <td className="strong">{totalStart(p.id)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td>Tổng</td>
-              <td>{P.reduce((s, p) => s + (d.prev[p.id] ?? 0), 0)}</td>
-              <td className="in">{P.reduce((s, p) => s + (recv[p.id] ?? d.received[p.id] ?? 0), 0)}</td>
-              <td className="strong">{P.reduce((s, p) => s + totalStart(p.id), 0)}</td>
-            </tr>
-          </tfoot>
-        </table>
+      <div className="dc-ask">Mỗi món mang tới bao nhiêu?</div>
+      <div className="dc-rows">
+        {P.map((p) => (
+          <CountRow
+            key={p.id}
+            name={p.name}
+            unit={p.unit}
+            meta={
+              <>
+                Tồn hôm qua <b>{d.prev[p.id] ?? 0}</b> → đầu ngày <b>{totalStart(p.id)}</b>
+              </>
+            }
+            value={recv[p.id] ?? d.received[p.id]}
+            disabled={!data.canEditDay}
+            onChange={(v) => setRecv((r) => ({ ...r, [p.id]: v ?? 0 }))}
+          />
+        ))}
       </div>
-      {data.canEditDay && (
-        <footer className="dc-foot">
-          <span>{recvDirty ? 'Chưa lưu' : ''}</span>
+      <footer className="dc-foot">
+        <span>
+          Tổng đầu ngày <b>{P.reduce((s, p) => s + totalStart(p.id), 0)}</b> món{recvDirty ? ' · chưa lưu' : ''}
+        </span>
+        {data.canEditDay && (
           <Button
             type="primary"
             icon={<SaveOutlined />}
@@ -272,14 +294,14 @@ export default function StockCheckPage() {
               )
             }
           >
-            Lưu hàng đầu ngày
+            Lưu
           </Button>
-        </footer>
-      )}
+        )}
+      </footer>
     </section>
   );
 
-  // ---------- ② ③ ④ từng ca ----------
+  // ---------- ② ③ ④ từng ca: 3 bước, mỗi bước chỉ hỏi 1 con số ----------
   const shiftCard = (s: ShiftBlock, idx: number) => {
     const dr = drafts[s.scheduleId] ?? EMPTY;
     const setDr = (f: (x: Draft) => Draft) => setDrafts((all) => ({ ...all, [s.scheduleId]: f(all[s.scheduleId] ?? EMPTY) }));
@@ -297,10 +319,16 @@ export default function StockCheckPage() {
       return e === undefined || x === undefined ? undefined : e - x;
     };
     const dirty = has(dr.start) || has(dr.fill) || has(dr.end) || dr.note !== undefined;
-    const savedBad = P.filter((p) => s.end[p.id] !== undefined && (s.start[p.id] ?? s.suggestedStart[p.id]) !== undefined && s.end[p.id] !== (s.start[p.id] ?? s.suggestedStart[p.id] ?? 0) + (s.fill[p.id] ?? 0) - (s.sold[p.id] ?? 0)).length;
+    const savedBad = P.filter((p) => {
+      const st = s.start[p.id] ?? s.suggestedStart[p.id];
+      return s.end[p.id] !== undefined && st !== undefined && s.end[p.id] !== st + (s.fill[p.id] ?? 0) - (s.sold[p.id] ?? 0);
+    }).length;
     const state = !has(s.start) && !has(s.end) ? 'none' : !has(s.end) ? 'started' : savedBad ? 'bad' : 'ok';
     const isOpen = open[s.scheduleId] ?? (s.status === 'now' || (s.mine && s.status === 'past' && !has(s.end)));
     const soldTotal = Object.values(s.sold).reduce((a, b) => a + b, 0);
+    const endsSoon = s.status === 'now' && dayjs(`${data.date} ${s.endTime}`).diff(dayjs(), 'minute') <= 15;
+    const autoTab: Tab = !has(s.start) && s.status !== 'past' ? 'start' : s.status === 'past' || endsSoon || has(s.end) ? 'end' : 'fill';
+    const tab = tabs[s.scheduleId] ?? autoTab;
 
     const doSave = () =>
       save(
@@ -317,6 +345,12 @@ export default function StockCheckPage() {
         },
         () => setDrafts((all) => ({ ...all, [s.scheduleId]: EMPTY })),
       );
+
+    const ASK: Record<Tab, string> = {
+      start: 'Đếm hàng bày lên bàn lúc vào ca – mỗi món bao nhiêu?',
+      fill: 'Mang thêm hàng từ thùng lên bàn thì ghi vào đây (cộng dồn cả ca).',
+      end: 'Hết ca: đếm hàng còn trên bàn – mỗi món còn bao nhiêu?',
+    };
 
     return (
       <section key={s.scheduleId} id={`dc-s${s.scheduleId}`} className={`dc-card shift dcs-${s.status}${s.mine ? ' mine' : ''}`}>
@@ -354,88 +388,103 @@ export default function StockCheckPage() {
         </button>
         {isOpen && (
           <>
-            <p className="dc-swipe">Vuốt ngang bảng để xem “Phải còn”, “Đếm cuối ca” và “Lệch” →</p>
-            <div className="dc-scroll">
-              <table className="dc-table">
-                <thead>
-                  <tr>
-                    <th>Món</th>
-                    <th className="in" title="Đếm số hàng bày lên bàn lúc vào ca">
-                      Bày đầu ca
-                    </th>
-                    <th className="in" title="Mang thêm hàng lên bàn trong ca">
-                      Fill thêm
-                    </th>
-                    <th title="Bày đầu ca + Fill">Tổng ca</th>
-                    <th title="Theo các đơn bán trên web trong ca này">Đã bán</th>
-                    <th title="Tổng ca − Đã bán">Phải còn</th>
-                    <th className="in" title="Đếm hàng còn trên bàn lúc hết ca">
-                      Đếm cuối ca
-                    </th>
-                    <th>Lệch</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {P.map((p) => {
-                    const st = startOf(p.id);
-                    const df = diffOf(p.id);
-                    return (
-                      <tr key={p.id} className={df ? 'bad' : ''}>
-                        <td>
-                          {p.name} <small>{p.unit}</small>
-                        </td>
-                        <td className="in">
-                          <NumIn
-                            label={`Bày đầu ca ${p.name}`}
-                            value={st}
-                            suggested={isSugg(p.id)}
-                            disabled={!s.canEdit}
-                            onChange={(v) => setDr((x) => ({ ...x, start: { ...x.start, [p.id]: v ?? 0 } }))}
-                          />
-                        </td>
-                        <td className="in">
-                          <NumIn
-                            label={`Fill ${p.name}`}
-                            value={fillOf(p.id)}
-                            disabled={!s.canEdit}
-                            onChange={(v) => setDr((x) => ({ ...x, fill: { ...x.fill, [p.id]: v ?? 0 } }))}
-                          />
-                        </td>
-                        <td>{st === undefined ? '–' : st + (fillOf(p.id) ?? 0)}</td>
-                        <td className="sold">{s.sold[p.id] ? `−${s.sold[p.id]}` : 0}</td>
-                        <td className="strong">{expectOf(p.id) ?? '–'}</td>
-                        <td className="in">
-                          <NumIn
-                            label={`Đếm cuối ca ${p.name}`}
-                            value={endOf(p.id)}
-                            disabled={!s.canEdit}
-                            onChange={(v) => setDr((x) => ({ ...x, end: { ...x.end, [p.id]: v ?? 0 } }))}
-                          />
-                        </td>
-                        <td>
-                          <Diff d={df} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="dc-tabs" role="tablist">
+              {(
+                [
+                  ['start', '① Đầu ca', has(s.start)],
+                  ['fill', '② Fill thêm', has(s.fill)],
+                  ['end', '③ Cuối ca', has(s.end)],
+                ] as [Tab, string, boolean][]
+              ).map(([k, label, done]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === k}
+                  className={tab === k ? 'on' : ''}
+                  onClick={() => setTabs((t) => ({ ...t, [s.scheduleId]: k }))}
+                >
+                  {label}
+                  {done && <CheckCircleFilled className="tick" />}
+                </button>
+              ))}
             </div>
-            {P.some((p) => isSugg(p.id)) && s.canEdit && (
-              <p className="dc-hint">
-                <InfoCircleOutlined /> Số in nghiêng ở “Bày đầu ca” lấy từ đếm cuối ca trước – đếm lại trên bàn, đúng thì giữ nguyên, bấm Lưu.
-              </p>
+            <div className="dc-ask">{ASK[tab]}</div>
+            <div className="dc-rows">
+              {P.map((p) => {
+                const st = startOf(p.id);
+                const fl = fillOf(p.id) ?? 0;
+                const sold = s.sold[p.id] ?? 0;
+                const exp = expectOf(p.id);
+                if (tab === 'start')
+                  return (
+                    <CountRow
+                      key={p.id}
+                      name={p.name}
+                      unit={p.unit}
+                      meta={isSugg(p.id) ? <>Ca trước còn <b>{s.suggestedStart[p.id]}</b> – đếm lại, đúng thì giữ</> : sold ? <>Đã bán {sold}</> : null}
+                      value={st}
+                      suggested={isSugg(p.id)}
+                      disabled={!s.canEdit}
+                      onChange={(v) => setDr((x) => ({ ...x, start: { ...x.start, [p.id]: v ?? 0 } }))}
+                    />
+                  );
+                if (tab === 'fill')
+                  return (
+                    <CountRow
+                      key={p.id}
+                      name={p.name}
+                      unit={p.unit}
+                      meta={
+                        st === undefined ? (
+                          <>Chưa ghi đầu ca</>
+                        ) : (
+                          <>
+                            Bày {st}
+                            {fl ? ` + fill ${fl}` : ''} · đã bán {sold} · <b>trên bàn còn {exp}</b>
+                          </>
+                        )
+                      }
+                      value={fillOf(p.id)}
+                      plus
+                      disabled={!s.canEdit}
+                      onChange={(v) => setDr((x) => ({ ...x, fill: { ...x.fill, [p.id]: v ?? 0 } }))}
+                    />
+                  );
+                return (
+                  <CountRow
+                    key={p.id}
+                    name={p.name}
+                    unit={p.unit}
+                    meta={
+                      exp === undefined ? (
+                        <>Chưa ghi đầu ca</>
+                      ) : (
+                        <>
+                          Phải còn <b>{exp}</b> <span className="dc-calc">({st}{fl ? ` + ${fl}` : ''} − bán {sold})</span>
+                        </>
+                      )
+                    }
+                    value={endOf(p.id)}
+                    diff={diffOf(p.id)}
+                    disabled={!s.canEdit}
+                    onChange={(v) => setDr((x) => ({ ...x, end: { ...x.end, [p.id]: v ?? 0 } }))}
+                  />
+                );
+              })}
+            </div>
+            {(tab === 'end' || s.note || dr.note !== undefined) && (
+              <div className="dc-note">
+                <Input.TextArea
+                  placeholder={s.canEdit ? 'Ghi chú nếu lệch (lý do…) – không bắt buộc' : 'Không có ghi chú'}
+                  value={dr.note ?? s.note}
+                  disabled={!s.canEdit}
+                  autoSize={{ minRows: 1, maxRows: 3 }}
+                  maxLength={300}
+                  onChange={(e) => setDr((x) => ({ ...x, note: e.target.value }))}
+                />
+              </div>
             )}
-            <div className="dc-note">
-              <Input.TextArea
-                placeholder={s.canEdit ? 'Ghi chú (lệch hàng, lý do…) – không bắt buộc' : 'Không có ghi chú'}
-                value={dr.note ?? s.note}
-                disabled={!s.canEdit}
-                autoSize={{ minRows: 1, maxRows: 3 }}
-                maxLength={300}
-                onChange={(e) => setDr((x) => ({ ...x, note: e.target.value }))}
-              />
-            </div>
             <footer className="dc-foot">
               <span>{dirty ? 'Chưa lưu' : s.updatedAt ? `Lưu lúc ${time(s.updatedAt)}${s.updatedBy ? ` · ${s.updatedBy}` : ''}` : ''}</span>
               {s.canEdit && (
@@ -446,7 +495,7 @@ export default function StockCheckPage() {
                   loading={saving === `s${s.scheduleId}`}
                   onClick={doSave}
                 >
-                  Lưu {s.label}
+                  Lưu
                 </Button>
               )}
             </footer>
@@ -458,54 +507,42 @@ export default function StockCheckPage() {
 
   // ---------- ⑤ Cuối ngày ----------
   const endDirty = has(dayEnd);
-  const anyOther = P.some((p) => d.other[p.id]);
   const endOf = (pid: number) => dayEnd[pid] ?? d.endCount[pid];
   const endCard = (
     <section id="dc-end" className="dc-card dayend">
       <header className="dc-head">
         <span className="dc-step">{data.shifts.length + 2}</span>
         <div className="dc-title">
-          <b>Cuối ngày · đếm tổng hàng còn lại ở điểm</b>
-          <small>Ca cuối cùng đếm tất cả hàng còn (trên bàn + trong thùng), so với số web tính.</small>
+          <b>Cuối ngày · đếm tổng hàng còn</b>
+          <small>Ca cuối đếm tất cả hàng còn ở điểm (trên bàn + trong thùng).</small>
         </div>
       </header>
-      <div className="dc-scroll">
-        <table className="dc-table">
-          <thead>
-            <tr>
-              <th>Món</th>
-              <th>Tổng đầu ngày</th>
-              <th>Đã bán cả ngày</th>
-              {anyOther && <th title="Chuyển kho / điều chỉnh trong ngày">Chuyển kho</th>}
-              <th>Phải còn</th>
-              <th className="in">Đếm cuối ngày</th>
-              <th>Lệch</th>
-            </tr>
-          </thead>
-          <tbody>
-            {P.map((p) => {
-              const c = endOf(p.id);
-              const df = c === undefined ? undefined : c - (d.system[p.id] ?? 0);
-              return (
-                <tr key={p.id} className={df ? 'bad' : ''}>
-                  <td>
-                    {p.name} <small>{p.unit}</small>
-                  </td>
-                  <td>{(d.prev[p.id] ?? 0) + (d.received[p.id] ?? 0)}</td>
-                  <td className="sold">{d.sold[p.id] ? `−${d.sold[p.id]}` : 0}</td>
-                  {anyOther && <td>{d.other[p.id] ? (d.other[p.id] > 0 ? `+${d.other[p.id]}` : `−${-d.other[p.id]}`) : '–'}</td>}
-                  <td className="strong">{d.system[p.id] ?? 0}</td>
-                  <td className="in">
-                    <NumIn label={`Đếm cuối ngày ${p.name}`} value={c} disabled={!data.canEditDay} onChange={(v) => setDayEnd((x) => ({ ...x, [p.id]: v ?? 0 }))} />
-                  </td>
-                  <td>
-                    <Diff d={df} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="dc-ask">Mỗi món còn tổng cộng bao nhiêu?</div>
+      <div className="dc-rows">
+        {P.map((p) => {
+          const c = endOf(p.id);
+          const other = d.other[p.id] ?? 0;
+          return (
+            <CountRow
+              key={p.id}
+              name={p.name}
+              unit={p.unit}
+              meta={
+                <>
+                  Phải còn <b>{d.system[p.id] ?? 0}</b>{' '}
+                  <span className="dc-calc">
+                    (đầu ngày {(d.prev[p.id] ?? 0) + (d.received[p.id] ?? 0)} − bán {d.sold[p.id] ?? 0}
+                    {other ? ` ${other > 0 ? '+' : '−'} chuyển ${Math.abs(other)}` : ''})
+                  </span>
+                </>
+              }
+              value={c}
+              diff={c === undefined ? undefined : c - (d.system[p.id] ?? 0)}
+              disabled={!data.canEditDay}
+              onChange={(v) => setDayEnd((x) => ({ ...x, [p.id]: v ?? 0 }))}
+            />
+          );
+        })}
       </div>
       <footer className="dc-foot">
         <span>{endDirty ? 'Chưa lưu' : d.endAt ? `Lưu lúc ${time(d.endAt)}${d.endBy ? ` · ${d.endBy}` : ''}` : ''}</span>
@@ -524,7 +561,7 @@ export default function StockCheckPage() {
               )
             }
           >
-            Lưu cuối ngày
+            Lưu
           </Button>
         )}
       </footer>
