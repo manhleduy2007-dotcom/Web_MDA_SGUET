@@ -14,8 +14,10 @@ async function bootstrap() {
     Logger.warn('JWT_SECRET nên dài tối thiểu 32 ký tự ngẫu nhiên khi chạy production', 'Bootstrap');
   }
 
-  // Cần khi chạy sau reverse proxy (Render, Railway, Nginx) để rate-limit đúng IP
-  app.set('trust proxy', 1);
+  // Số lớp reverse proxy phía trước (để rate-limit theo IP THẬT của người dùng):
+  //  - 1: chỉ nginx (docker compose thường, Render, Railway)
+  //  - 2: Caddy (HTTPS) → nginx → API (docker-compose.prod.yml)
+  app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));
   // cross-origin: cho phép frontend ở domain khác hiển thị ảnh sản phẩm / QR quỹ
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 

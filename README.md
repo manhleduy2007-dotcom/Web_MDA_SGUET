@@ -174,6 +174,33 @@ Kịch bản chạy ~10 giây, in ✔/✘ từng bước:
 
 Xong thì đăng nhập web bằng các tài khoản đó để xem từng góc nhìn.
 
+### Đưa lên tên miền thật (VPS + HTTPS)
+
+Chạy 24/7 trên một VPS, có HTTPS tự động (Caddy + Let's Encrypt), sao lưu mỗi tối.
+
+**Chuẩn bị**
+1. **Tên miền** – vd `muadongam.id.vn` (.id.vn miễn phí/rẻ cho công dân 18–23 tuổi, đăng ký bằng CCCD + eKYC tại nhà đăng ký .vn).
+2. **VPS** Ubuntu 22.04/24.04, ≥ 1 vCPU, 1–2 GB RAM, ~20 GB SSD (VPS Việt Nam ~50–150k/tháng, thuê theo tháng).
+3. Trong trang quản lý tên miền: bản ghi **A** `@` → **IP của VPS**.
+
+**Cài (1 lần, trên VPS)**
+```bash
+git clone https://github.com/manhleduy2007-dotcom/Web_MDA_SGUET.git
+cd Web_MDA_SGUET && sudo bash deploy/setup.sh   # hỏi tên miền + mật khẩu admin
+```
+Script tự: cài Docker, thêm swap nếu RAM nhỏ, tạo `.env` (mật khẩu DB/JWT ngẫu nhiên), build & chạy
+(`db` · `api` · `web` · `caddy`), tạo admin + 3 kho + mặt hàng, hẹn sao lưu 23:30 mỗi tối (giữ 14 bản tại `/var/backups/mda`).
+
+**Hằng ngày**
+| Việc | Lệnh (trên VPS, trong thư mục Web_MDA_SGUET) |
+|---|---|
+| Cập nhật code mới (sau khi `git push`) | `sudo bash deploy/update.sh` (tự sao lưu trước) |
+| Sao lưu ngay | `sudo bash deploy/backup.sh` |
+| Xem log backend | `docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f api` |
+| Khôi phục DB | `gunzip -c /var/backups/mda/db-…sql.gz \| docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T db psql -U postgres mda_sguet` |
+
+`TRUST_PROXY=2` (Caddy → nginx → API) để giới hạn đăng nhập tính theo IP thật của từng người, không gộp cả CLB.
+
 ### Dữ liệu demo 1 tuần (để trình bày)
 
 ```bash

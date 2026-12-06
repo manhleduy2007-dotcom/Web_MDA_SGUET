@@ -1,0 +1,40 @@
+# Chạy trên máy chủ thật có tên miền + HTTPS:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# (deploy/setup.sh làm hết việc này)
+services:
+  db:
+    # Giới hạn log để ổ đĩa VPS nhỏ không bị đầy
+    logging: &logs
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  api:
+    logging: *logs
+    environment:
+      CORS_ORIGINS: https://${DOMAIN:?Cần đặt DOMAIN trong .env}
+      TRUST_PROXY: 2
+
+  web:
+    logging: *logs
+    # Không mở cổng 8080 ra ngoài – mọi truy cập đi qua Caddy (HTTPS)
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [web]
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logs
+
+volumes:
+  caddy_data:
+  caddy_config:
