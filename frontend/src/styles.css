@@ -1378,3 +1378,73 @@ td.sheet-support {
 .sheet-support-item.filled {
   padding: 6px 6px;
 }
+
+/* ---- Bảng xếp ca: chữ đậm, to, đen như sheet (ghi đè cỡ chữ cũ) ---- */
+table.sheet {
+  font-size: 14.5px;
+  font-family: 'Be Vietnam Pro', Arial, sans-serif;
+  color: #000;
+}
+table.sheet th,
+table.sheet td {
+  border-color: #9e9e9e;
+  padding: 6px 8px;
+}
+.sheet-date {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  padding: 12px 6px !important;
+}
+.sheet-support-h {
+  font-size: 17px;
+  font-weight: 800;
+}
+.sheet-support-h span {
+  font-size: 15px;
+  font-weight: 800;
+}
+.sheet-wh {
+  font-size: 14px;
+  font-weight: 600;
+  color: #000;
+}
+.sheet-ca {
+  font-size: 17px;
+  font-weight: 800;
+  color: #0b2606;
+  line-height: 1.25;
+}
+.sheet-ca span {
+  font-size: 15px;
+  font-weight: 800;
+}
+.sheet-cell {
+  height: 34px;
+  color: #000;
+  font-weight: 500;
+}
+.sheet-cell.lead {
+  font-weight: 600;
+}
+.sheet-add {
+  font-size: 13px;
+  color: #8c8c8c;
+  font-weight: 400;
+}
+.sheet-support-item {
+  font-size: 14px;
+  padding: 7px 8px;
+}
+.sheet-support-item.filled {
+  color: #000;
+  font-weight: 500;
+  padding: 7px 8px;
+}
+.sheet-support-empty {
+  font-size: 13px;
+  padding: 7px 8px;
+}
+.sheet-ca span {
+  white-space: nowrap;
+}
