@@ -2,7 +2,6 @@ import {
   CalendarOutlined,
   CarryOutOutlined,
   EnvironmentOutlined,
-  GiftOutlined,
   IdcardOutlined,
   KeyOutlined,
   LogoutOutlined,
@@ -21,7 +20,7 @@ import { get } from '../api/client';
 import type { Profile } from '../api/types';
 import ChangePasswordModal from '../components/ChangePasswordModal';
 import { useAuth } from '../hooks/auth';
-import { initials, money } from '../utils/format';
+import { initials } from '../utils/format';
 
 const ZONE: Record<string, string> = { CITY: 'Nội thành (G3 · GD4)', HOA_LAC: 'Hoà Lạc' };
 
@@ -91,11 +90,8 @@ export default function ProfilePage() {
           <Col xs={12} md={6}>
             <Stat icon={<CarryOutOutlined />} value={p.stats.shiftsWorked} label="Ca đã trực" />
           </Col>
-          <Col xs={12} md={6}>
-            <Stat icon={<ShoppingOutlined />} value={p.stats.ordersSold} label="Đơn đã bán" sub={p.stats.salesAmount ? money(p.stats.salesAmount) : undefined} />
-          </Col>
-          <Col xs={12} md={6}>
-            <Stat icon={<GiftOutlined />} value={p.stats.donationsReceived} label="Lượt quyên góp đã nhận" />
+          <Col xs={24} md={12}>
+            <Stat icon={<ShoppingOutlined />} value={p.stats.ordersSold} label="Đơn đã bán" sub="Bấm để xem lịch sử từng đơn" onClick={() => navigate('/orders')} />
           </Col>
         </Row>
       )}

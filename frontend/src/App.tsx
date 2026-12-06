@@ -7,6 +7,7 @@ import LoginPage from './pages/LoginPage';
 
 const SellPage = lazy(() => import('./pages/SellPage'));
 const OrdersPage = lazy(() => import('./pages/OrdersPage'));
+const StockCheckPage = lazy(() => import('./pages/StockCheckPage'));
 const ShiftsPage = lazy(() => import('./pages/ShiftsPage'));
 const ShiftDetailPage = lazy(() => import('./pages/ShiftDetailPage'));
 const InventoryPage = lazy(() => import('./pages/InventoryPage'));
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="/orders" element={<Suspense fallback={<FullSpin />}><OrdersPage /></Suspense>} />
         <Route path="/shifts" element={<Suspense fallback={<FullSpin />}><ShiftsPage /></Suspense>} />
         <Route path="/shifts/:id" element={<Suspense fallback={<FullSpin />}><ShiftDetailPage /></Suspense>} />
+        <Route path="/stock-check" element={<Suspense fallback={<FullSpin />}><StockCheckPage /></Suspense>} />
         <Route path="/donations" element={<Suspense fallback={<FullSpin />}><DonationsPage /></Suspense>} />
         <Route path="/my-shifts" element={<Suspense fallback={<FullSpin />}><MyShiftsPage /></Suspense>} />
         <Route path="/availability" element={<Suspense fallback={<FullSpin />}><AvailabilityPage /></Suspense>} />

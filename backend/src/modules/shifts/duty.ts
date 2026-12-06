@@ -17,9 +17,7 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
-  ParseIntPipe,
   Post,
-  Query,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Type } from 'class-transformer';
@@ -56,6 +54,9 @@ export interface DutyItem {
   memberNames: string[];
   shiftId: number | null;
   checkedIn: boolean;
+  /** Ca đã ghi "hàng bày đầu ca" / "đếm cuối ca" ở trang Kiểm hàng chưa */
+  startCounted: boolean;
+  endCounted: boolean;
   /** now trong [giờ ca − EARLY_MIN, giờ kết thúc + GRACE_MIN) */
   canCheckIn: boolean;
   /** đã vào ca và còn trong giờ được bán */
@@ -127,13 +128,17 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
       members: string[] | null;
       shift_id: number | null;
       checked_in: boolean;
+      start_counted: boolean;
+      end_counted: boolean;
     }[] = await this.ds.query(
       `SELECT sc.id, sc.label, to_char(sc.date, 'YYYY-MM-DD') AS date, sc.start_time, sc.end_time,
               w.id AS wid, w.code AS wcode, w.name AS wname, sc.lead_id, lu.full_name AS lead_name,
               (SELECT array_agg(u.full_name ORDER BY u.full_name) FROM shift_schedule_members m JOIN users u ON u.id = m.user_id
                 WHERE m.schedule_id = sc.id) AS members,
               s.id AS shift_id,
-              EXISTS (SELECT 1 FROM shift_members sm WHERE sm.shift_id = s.id AND sm.user_id = $2) AS checked_in
+              EXISTS (SELECT 1 FROM shift_members sm WHERE sm.shift_id = s.id AND sm.user_id = $2) AS checked_in,
+              EXISTS (SELECT 1 FROM table_counts t WHERE t.schedule_id = sc.id AND t.start_qty IS NOT NULL) AS start_counted,
+              EXISTS (SELECT 1 FROM table_counts t WHERE t.schedule_id = sc.id AND t.end_qty IS NOT NULL) AS end_counted
          FROM shift_schedules sc
          JOIN warehouses w ON w.id = sc.warehouse_id
          LEFT JOIN users lu ON lu.id = sc.lead_id
@@ -161,6 +166,8 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
         memberNames: r.members ?? [],
         shiftId: r.shift_id,
         checkedIn: r.checked_in,
+        startCounted: r.start_counted,
+        endCounted: r.end_counted,
         canCheckIn,
         selling: r.checked_in && now < sellUntil,
         inGrace: now >= endsAt && now < sellUntil,
@@ -208,71 +215,6 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
     this.events.emit({ type: 'schedule' });
     return { shiftId: shift.id, warehouseId: shift.warehouseId, sellUntil: sellUntil.toISOString() };
   }
-
-  /**
-   * Kiểm hàng tại điểm bán theo ca: đầu ca có bao nhiêu → bán bao nhiêu → nhập/chuyển thêm → còn lại.
-   * Tính ngược từ tồn hiện tại và sổ kho, nên không cần ai đếm tay.
-   * Ca được chọn: ca hôm nay gần nhất ở điểm này mà mình có tên (admin: ca hôm nay gần nhất);
-   * chưa có ca nào → tính từ 0h hôm nay.
-   */
-  async stockCheck(warehouseId: number, user: AuthUser) {
-    const today = vnToday();
-    const [shift]: StockShift[] = await this.ds.query(
-      `SELECT s.id, s.status, s.opened_at AS "openedAt", s.closed_at AS "closedAt",
-              sc.label, sc.start_time AS "startTime", sc.end_time AS "endTime"
-         FROM shifts s LEFT JOIN shift_schedules sc ON sc.id = s.schedule_id
-        WHERE s.warehouse_id = $1
-          AND (s.opened_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $2::date
-          AND ($3::boolean OR s.lead_id = $4 OR EXISTS (SELECT 1 FROM shift_members m WHERE m.shift_id = s.id AND m.user_id = $4))
-        ORDER BY (s.status = 'OPEN') DESC, s.opened_at DESC
-        LIMIT 1`,
-      [warehouseId, today, isAdmin(user), user.id],
-    );
-    const since = shift ? new Date(shift.openedAt) : new Date(`${today}T00:00:00+07:00`);
-    const until = shift?.closedAt ? new Date(shift.closedAt) : null;
-    const rows: StockRow[] = await this.ds.query(
-      `SELECT p.id AS "productId", p.name, p.unit, st.quantity AS cur,
-              COALESCE(SUM(m.quantity) FILTER (WHERE m.created_at >= $2), 0)::int AS "afterSince",
-              COALESCE(SUM(m.quantity) FILTER (WHERE $3::timestamptz IS NOT NULL AND m.created_at >= $3), 0)::int AS "afterUntil",
-              COALESCE(SUM(m.quantity) FILTER (WHERE m.created_at >= $2 AND ($3::timestamptz IS NULL OR m.created_at < $3)
-                                                 AND m.type IN ('SALE', 'SALE_CANCEL')), 0)::int AS "saleNet"
-         FROM stocks st
-         JOIN products p ON p.id = st.product_id
-         LEFT JOIN stock_movements m ON m.warehouse_id = st.warehouse_id AND m.product_id = st.product_id AND m.created_at >= $2
-        WHERE st.warehouse_id = $1
-        GROUP BY p.id, p.name, p.unit, st.quantity
-        ORDER BY p.name`,
-      [warehouseId, since, until],
-    );
-    const items = rows
-      .map((r) => {
-        const start = r.cur - r.afterSince;
-        const end = r.cur - r.afterUntil;
-        const sold = -r.saleNet;
-        return { productId: r.productId, name: r.name, unit: r.unit, start, sold, other: end - start + sold, end };
-      })
-      .filter((r) => r.start || r.end || r.sold || r.other);
-    return { shift: shift ?? null, since: since.toISOString(), until: until?.toISOString() ?? null, items };
-  }
-}
-
-interface StockShift {
-  id: number;
-  status: ShiftStatus;
-  openedAt: string;
-  closedAt: string | null;
-  label: string | null;
-  startTime: string | null;
-  endTime: string | null;
-}
-interface StockRow {
-  productId: number;
-  name: string;
-  unit: string;
-  cur: number;
-  afterSince: number;
-  afterUntil: number;
-  saleNet: number;
 }
 
 @Controller('duty')
@@ -282,12 +224,6 @@ export class DutyController {
   @Get('me')
   mine(@CurrentUser() user: AuthUser) {
     return this.service.mine(user);
-  }
-
-  /** Kiểm hàng theo ca tại một điểm bán: đầu ca / đã bán / nhập-chuyển / còn lại */
-  @Get('stock')
-  stock(@Query('warehouseId', ParseIntPipe) warehouseId: number, @CurrentUser() user: AuthUser) {
-    return this.service.stockCheck(warehouseId, user);
   }
 
   @Post('check-in')

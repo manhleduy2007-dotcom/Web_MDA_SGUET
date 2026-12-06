@@ -453,10 +453,12 @@ export class InventoryController {
   }
 }
 
+import { DayCheckController, DayCheckService } from './day-check';
+
 @Module({
   imports: [TypeOrmModule.forFeature([StockMovement, StockReceipt, StockTransfer])],
-  controllers: [InventoryController, DailySheetController],
-  providers: [InventoryService, StockLedgerService, DailySheetService],
+  controllers: [InventoryController, DailySheetController, DayCheckController],
+  providers: [InventoryService, StockLedgerService, DailySheetService, DayCheckService],
   exports: [StockLedgerService, InventoryService],
 })
 export class InventoryModule {}

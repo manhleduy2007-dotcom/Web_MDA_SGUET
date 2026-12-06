@@ -1,4 +1,4 @@
-import { DeleteOutlined, LoginOutlined, ShoppingCartOutlined } from '@ant-design/icons';
+import { AuditOutlined, DeleteOutlined, LoginOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -29,7 +29,6 @@ import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import QtyStepper from '../components/QtyStepper';
 import { useAuth } from '../hooks/auth';
 import { useCurrentShifts, useMyDuty, useStocks, useWarehouses } from '../hooks/queries';
-import StockCheck from '../components/StockCheck';
 import { hm, minutesLeft, SELL_WH_EVENT, SELL_WH_KEY, useCheckIn } from '../hooks/duty';
 import { fileUrl, newRequestId } from '../utils/files';
 import { money, moneyInput } from '../utils/format';
@@ -393,7 +392,11 @@ export default function SellPage() {
           />
         </Col>
         <Col>
-          <StockCheck warehouseId={warehouseId} warehouseName={salesPoints.find((w) => w.id === warehouseId)?.name} />
+          <Link to={warehouseId ? `/stock-check?w=${warehouseId}` : '/stock-check'}>
+            <Button size="large" icon={<AuditOutlined />}>
+              Kiểm hàng
+            </Button>
+          </Link>
         </Col>
         {isMobile && (
           <Col>
@@ -405,6 +408,38 @@ export default function SellPage() {
       </Row>
 
       {shiftBanner}
+      {sellingItem && !sellingItem.startCounted && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="Đầu ca: đếm hàng bày lên bàn"
+          description="Ghi số lượng từng món đang bày trên bàn vào trang Kiểm hàng (cột “Bày đầu ca”)."
+          action={
+            <Link to={`/stock-check?w=${sellingItem.warehouse.id}`}>
+              <Button type="primary" size="small">
+                Ghi ngay
+              </Button>
+            </Link>
+          }
+        />
+      )}
+      {sellingItem && sellingItem.startCounted && !sellingItem.endCounted && minutesLeft(sellingItem.endsAt) <= 10 && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={sellingItem.inGrace ? 'Đã hết giờ ca: đếm hàng còn trên bàn' : `Còn ${minutesLeft(sellingItem.endsAt)} phút hết ca: chuẩn bị đếm hàng còn trên bàn`}
+          description="Ghi vào trang Kiểm hàng (cột “Đếm cuối ca”) để ca sau nhận đúng số hàng."
+          action={
+            <Link to={`/stock-check?w=${sellingItem.warehouse.id}`}>
+              <Button type="primary" size="small">
+                Đếm cuối ca
+              </Button>
+            </Link>
+          }
+        />
+      )}
 
       <Row gutter={16}>
         <Col xs={24} lg={15} xl={16}>

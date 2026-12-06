@@ -1,4 +1,5 @@
 import {
+  AuditOutlined,
   AppstoreOutlined,
   BankOutlined,
   BarChartOutlined,
@@ -68,6 +69,8 @@ export default function AppLayout() {
       ? [{ key: "/dashboard", icon: <DashboardOutlined />, label: "Tổng quan" }]
       : []),
     { key: "/sell", icon: <ShoppingCartOutlined />, label: "Bán hàng" },
+    // Nhân sự: kiểm hàng đầu ngày / từng ca / cuối ngày ngay dưới Bán hàng
+    ...(isAdmin ? [] : [{ key: "/stock-check", icon: <AuditOutlined />, label: "Kiểm hàng" }]),
     { key: "/orders", icon: <UnorderedListOutlined />, label: "Đơn hàng" },
     // Admin không đi trực ca → không cần "Ca của tôi", "Lịch rảnh"
     ...(isAdmin ? [] : [{ key: "/my-shifts", icon: <CarryOutOutlined />, label: "Ca của tôi" }]),
@@ -93,6 +96,7 @@ export default function AppLayout() {
       ? [
           { key: "/inventory", icon: <HomeOutlined />, label: "Kho hàng" },
           { key: "/admin/stock-sheet", icon: <TableOutlined />, label: "Thống kê hàng hoá" },
+          { key: "/stock-check", icon: <AuditOutlined />, label: "Kiểm hàng các ca" },
           { key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" },
         ]
       : [{ key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" }]),
@@ -188,19 +192,10 @@ export default function AppLayout() {
     { key: "/sell", icon: <ShoppingCartOutlined />, label: "Bán hàng" },
     ...(isAdmin
       ? [{ key: "/inventory", icon: <HomeOutlined />, label: "Kho hàng" }]
-      : []),
+      : [{ key: "/stock-check", icon: <AuditOutlined />, label: "Kiểm hàng" }]),
     { key: "/orders", icon: <UnorderedListOutlined />, label: "Đơn hàng" },
     ...(isAdmin ? [] : [{ key: "/my-shifts", icon: <CarryOutOutlined />, label: "Ca của tôi" }]),
-    ...(!isAdmin
-      ? [
-          {
-            key: "/availability",
-            icon: <FormOutlined />,
-            label: "Lịch rảnh",
-            dot: availPending,
-          },
-        ]
-      : []),
+    // Lịch rảnh nằm trong "Thêm" (chấm vàng trên "Thêm" khi đang có đợt cần báo)
   ] as { key: string; icon: React.ReactNode; label: string; dot?: boolean }[];
   const inTabs = tabs.some((t) => t.key === selected);
 
@@ -377,7 +372,9 @@ export default function AppLayout() {
             className={!inTabs ? "active" : undefined}
             onClick={() => setDrawerOpen(true)}
           >
-            <EllipsisOutlined />
+            <Badge dot={!isAdmin && availPending} offset={[2, 2]} color="#faad14">
+              <EllipsisOutlined />
+            </Badge>
             Thêm
           </button>
         </nav>

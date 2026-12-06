@@ -162,22 +162,14 @@ export default function MySalesPage() {
         <Empty description="Bạn chưa bán đơn nào" style={{ marginTop: 48 }} />
       ) : (
         <>
-          <div className="ms-total">
+          <div className="ms-total two">
             <div>
               <b>{new Set(shown.map((b) => b.key)).size}</b>
               <span>ca đã bán</span>
             </div>
             <div>
               <b>{total.count}</b>
-              <span>đơn</span>
-            </div>
-            <div>
-              <b>{money(total.revenue)}</b>
-              <span>tiền bán</span>
-            </div>
-            <div>
-              <b>{money(total.donAmount)}</b>
-              <span>quyên góp ({total.donCount})</span>
+              <span>đơn đã bán</span>
             </div>
           </div>
 
@@ -213,7 +205,7 @@ export default function MySalesPage() {
                 <header className="ms-day-head">
                   <h3>{dayTitle(date)}</h3>
                   <span>
-                    {list.length} ca · {d.count} đơn · <b>{money(d.revenue)}</b>
+                    {list.length} ca · {d.count} đơn
                   </span>
                 </header>
                 {list.map((b) => {
@@ -237,22 +229,17 @@ export default function MySalesPage() {
                           )}
                         </span>
                         <span className="ms-money">
-                          {money(s.revenue)}
-                          <small>{s.count} đơn</small>
+                          {s.count} đơn
+                          {s.donCount > 0 && <small>{s.donCount} quyên góp</small>}
                         </span>
                         <DownOutlined className="ms-caret" />
                       </button>
-                      <div className="ms-chips">
-                        <span>Tiền mặt {money(s.cash)}</span>
-                        <span>Chuyển khoản {money(s.transfer)}</span>
-                        {s.donCount > 0 && (
-                          <span className="don">
-                            <GiftOutlined /> Quyên góp {s.donCount} · {money(s.donAmount)}
-                          </span>
-                        )}
-                        {s.pending > 0 && <span className="warn">Chờ xác nhận {s.pending}</span>}
-                        {s.cancelled > 0 && <span className="muted">Huỷ {s.cancelled}</span>}
-                      </div>
+                      {(s.pending > 0 || s.cancelled > 0) && (
+                        <div className="ms-chips">
+                          {s.pending > 0 && <span className="warn">Chờ xác nhận {s.pending}</span>}
+                          {s.cancelled > 0 && <span className="muted">Huỷ {s.cancelled}</span>}
+                        </div>
+                      )}
                       {open && (
                         <ul className="ms-list">
                           {b.orders.map((o) => (

@@ -102,7 +102,7 @@ export default function DutyGate() {
           Để sau
         </Button>
         <p className="duty-gate-note">
-          Ca tự kết thúc theo giờ. Hết giờ bạn vẫn bán nốt được 15 phút (đến {hm(item.sellUntil)}).
+          Vào ca xong nhớ mở <b>Kiểm hàng</b> đếm hàng bày lên bàn. Ca tự kết thúc theo giờ, hết giờ vẫn bán nốt được 15 phút (đến {hm(item.sellUntil)}).
         </p>
       </div>
     </Modal>
