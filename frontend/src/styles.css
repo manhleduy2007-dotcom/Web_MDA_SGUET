@@ -2242,3 +2242,6 @@ table.sheet.duty .sheet-ca span {
 .ms-money small.me { color: #237804; font-weight: 700; }
 .ms-total > div.me { background: #f0fbe9; border-color: #b7eb8f; }
 .ms-total > div.me b { color: #237804; }
+/* Thanh dưới 6 nút: chữ không xuống dòng, nút "Thêm" hẹp hơn */
+.bottom-nav button { min-width: 0; padding: 0 1px; white-space: nowrap; font-size: clamp(10px, 2.9vw, 12px); }
+.bottom-nav button:last-child { flex: 0.75; }

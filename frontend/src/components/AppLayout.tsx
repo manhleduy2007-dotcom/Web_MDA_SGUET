@@ -192,6 +192,7 @@ export default function AppLayout() {
       : [{ key: "/stock-check", icon: <AuditOutlined />, label: "Kiểm hàng" }]),
     { key: "/orders", icon: <UnorderedListOutlined />, label: "Đơn hàng" },
     ...(isAdmin ? [] : [{ key: "/my-shifts", icon: <CarryOutOutlined />, label: "Lịch trực", dot: availPending }]),
+    ...(isAdmin ? [] : [{ key: "/donations", icon: <GiftOutlined />, label: "Quyên góp" }]),
   ] as { key: string; icon: React.ReactNode; label: string; dot?: boolean }[];
   const inTabs = tabs.some((t) => t.key === selected);
 
