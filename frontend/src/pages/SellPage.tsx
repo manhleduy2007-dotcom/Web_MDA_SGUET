@@ -383,13 +383,13 @@ export default function SellPage() {
 
   return (
     <>
-      <Row gutter={[12, 12]} align="middle" style={{ marginBottom: 12 }}>
-        <Col flex="auto">
+      <Row gutter={[8, 8]} align="middle" style={{ marginBottom: 12 }} wrap>
+        <Col flex={isMobile ? '0 0 100%' : 'auto'}>
           <Typography.Title level={4} style={{ margin: 0 }}>
             Bán hàng
           </Typography.Title>
         </Col>
-        <Col xs={20} sm={12} md={8}>
+        <Col flex={isMobile ? '1 1 0' : undefined} xs={isMobile ? undefined : 20} sm={isMobile ? undefined : 12} md={8} style={{ minWidth: 0 }}>
           <Select
             style={{ width: '100%' }}
             size="large"
@@ -401,8 +401,9 @@ export default function SellPage() {
         </Col>
         <Col>
           <Link to={warehouseId ? `/stock-check?w=${warehouseId}` : '/stock-check'}>
-            <Button size="large" icon={<AuditOutlined />}>
-              Kiểm hàng
+            {/* Điện thoại: chỉ icon để ô chọn điểm + Kiểm hàng + giỏ nằm chung 1 hàng */}
+            <Button size="large" icon={<AuditOutlined />} aria-label="Kiểm hàng" title="Kiểm hàng">
+              {isMobile ? null : 'Kiểm hàng'}
             </Button>
           </Link>
         </Col>

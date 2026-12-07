@@ -117,8 +117,8 @@ export default function DonationsPage() {
             <>
               <div className="m-card-head">
                 <div style={{ minWidth: 0 }}>
-                  <Typography.Text code>{d.code}</Typography.Text>
-                  <div style={{ fontWeight: 600, marginTop: 2 }}>
+                  {isAdmin && <Typography.Text code>{d.code}</Typography.Text>}
+                  <div style={{ fontWeight: 600, marginTop: isAdmin ? 2 : 0 }}>
                     {d.donorName || 'Ẩn danh'}
                     {d.donorPhone && <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}> · {d.donorPhone}</span>}
                   </div>

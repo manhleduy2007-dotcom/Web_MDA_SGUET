@@ -42,6 +42,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/auth";
 import { useRounds } from "../hooks/queries";
 import { initials } from "../utils/format";
+import { useKeyboardOpen } from "../hooks/keyboard";
 import { useLiveEvents } from "../hooks/live";
 import ChangePasswordModal from "./ChangePasswordModal";
 import MyShiftsBell from "./MyShiftsBell";
@@ -60,6 +61,8 @@ export default function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [pwdOpen, setPwdOpen] = useState(false);
   const live = useLiveEvents(!!user);
+  // Đang gõ (bàn phím mở) → ẩn thanh dưới như app Shopee, tránh thanh lơ lửng giữa màn hình trên iPhone
+  const keyboardOpen = useKeyboardOpen();
   const { data: rounds = [] } = useRounds(!!user && !isAdmin);
   const availPending = rounds.some((r) => !r.locked && !r.mySubmittedAt);
 
@@ -199,7 +202,7 @@ export default function AppLayout() {
   return (
     <Layout
       style={{ minHeight: "100vh" }}
-      className={isMobile ? "has-bottom-nav" : undefined}
+      className={isMobile ? `has-bottom-nav${keyboardOpen ? " kb-open" : ""}` : undefined}
     >
       {!isMobile && (
         <Sider
@@ -349,7 +352,7 @@ export default function AppLayout() {
         </Content>
       </Layout>
       {isMobile && (
-        <nav className="bottom-nav" aria-label="Điều hướng chính">
+        <nav className={`bottom-nav${keyboardOpen ? " kb-hidden" : ""}`} aria-label="Điều hướng chính" aria-hidden={keyboardOpen || undefined}>
           {tabs.map((t) => (
             <button
               key={t.key}

@@ -2259,3 +2259,18 @@ table.sheet.duty .sheet-ca span {
 .ts-list small { font-size: 12px; color: #874d00; }
 .ts-warn { margin: 0 0 12px; font-size: 13px; color: #a8071a; text-align: left; }
 .ts-more { display: flex; justify-content: space-between; margin-top: 6px; }
+
+/* Thanh dưới luôn dính đáy (giống app): lớp riêng để iPhone không kéo theo khi cuộn, ẩn khi bàn phím mở */
+.bottom-nav {
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  will-change: transform;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.bottom-nav.kb-hidden { transform: translate3d(0, 110%, 0); opacity: 0; pointer-events: none; }
+/* Thanh giỏ hàng / thanh hành động dính đáy cũng hạ xuống sát đáy khi bàn phím mở */
+.kb-open .pos-mobile-bar, .kb-open .sticky-action { bottom: 0 !important; }
+html, body { overscroll-behavior-y: none; }
+@media (prefers-reduced-motion: reduce) { .bottom-nav { transition: none; } }
