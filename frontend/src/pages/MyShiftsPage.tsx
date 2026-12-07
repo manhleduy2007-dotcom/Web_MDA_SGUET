@@ -1,3 +1,4 @@
+import ScheduleTabs from '../components/ScheduleTabs';
 import { CheckOutlined, CloseOutlined, StarFilled, SwapOutlined, TeamOutlined, UserSwitchOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Empty, Input, Modal, Radio, Select, Space, Spin, Tag, Typography } from 'antd';
@@ -226,6 +227,7 @@ export default function MyShiftsPage() {
 
   return (
     <div style={{ maxWidth: 760, margin: '0 auto' }}>
+      <ScheduleTabs />
       <MemberHero fullName={user?.fullName} next={upcoming[0]} upcomingCount={upcoming.length} pendingRound={pendingRound} />
       <Typography.Text type="secondary" style={{ fontSize: 13, display: 'block', margin: '12px 2px' }}>
         Không đi được? Nhắn nhóm trực, rồi bấm <b>Đổi ca</b> – người kia bấm Nhận là xong, không cần admin duyệt.

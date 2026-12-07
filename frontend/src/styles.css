@@ -2214,3 +2214,21 @@ table.sheet.duty .sheet-ca span {
   .ov-table th.g { width: 72px; min-width: 72px; max-width: 72px; }
   .ov-table td.l, .ov-table thead th.l { left: 72px; min-width: 92px; }
 }
+
+/* Lịch trực: 1 mục, 3 tab */
+.sched-tabs {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px;
+  background: #fff; border: 1px solid var(--border-soft); border-radius: 14px; margin-bottom: 14px;
+}
+.sched-tabs button {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 8px; border-radius: 10px; font-size: 14px; font-weight: 700; color: #4a4a50; text-align: center; position: relative;
+}
+.sched-tabs button:hover { background: #faf5f3; }
+.sched-tabs button.on { background: var(--brand); color: #fff; box-shadow: 0 2px 8px rgba(181, 32, 58, .25); }
+.sched-tabs button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.sched-tabs .ant-badge { position: absolute; top: 6px; right: 8px; }
+@media (max-width: 640px) {
+  .sched-tabs button { flex-direction: column; gap: 2px; font-size: 12px; padding: 8px 4px; line-height: 1.2; }
+  .sched-tabs button .anticon { font-size: 18px; }
+}

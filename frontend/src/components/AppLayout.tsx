@@ -5,7 +5,6 @@ import {
   BarChartOutlined,
   CalendarOutlined,
   CarryOutOutlined,
-  FormOutlined,
   DashboardOutlined,
   FileImageOutlined,
   GiftOutlined,
@@ -72,25 +71,21 @@ export default function AppLayout() {
     // Nhân sự: kiểm hàng đầu ngày / từng ca / cuối ngày ngay dưới Bán hàng
     ...(isAdmin ? [] : [{ key: "/stock-check", icon: <AuditOutlined />, label: "Kiểm hàng" }]),
     { key: "/orders", icon: <UnorderedListOutlined />, label: "Đơn hàng" },
-    // Admin không đi trực ca → không cần "Ca của tôi", "Lịch rảnh"
-    ...(isAdmin ? [] : [{ key: "/my-shifts", icon: <CarryOutOutlined />, label: "Ca của tôi" }]),
-    ...(isAdmin ? [] : [{
-      key: "/availability",
-      icon: <FormOutlined />,
-      label: (
-        <Space size={6}>
-          Lịch rảnh
-          {availPending && (
-            <Badge
-              color="#faad14"
-              text={
-                <span style={{ color: "var(--warn)", fontSize: 12 }}>cần báo</span>
-              }
-            />
-          )}
-        </Space>
-      ),
-    }]),
+    // Nhân sự: 1 mục "Lịch trực" gộp Ca của tôi · Lịch trực mọi người · Báo lịch rảnh (tab ở đầu trang)
+    ...(isAdmin
+      ? []
+      : [
+          {
+            key: "/my-shifts",
+            icon: <CarryOutOutlined />,
+            label: (
+              <Space size={6}>
+                Lịch trực
+                {availPending && <Badge color="#faad14" title="Đang cần báo lịch rảnh" />}
+              </Space>
+            ),
+          },
+        ]),
     // Admin: kho hàng lên trước (việc chính là kiểm soát hàng)
     ...(isAdmin
       ? [
@@ -99,7 +94,7 @@ export default function AppLayout() {
           { key: "/stock-check", icon: <AuditOutlined />, label: "Kiểm hàng các ca" },
           { key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" },
         ]
-      : [{ key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" }]),
+      : []),
     { key: "/donations", icon: <GiftOutlined />, label: "Quyên góp" },
     ...(isAdmin ? [] : [{ key: "/profile", icon: <IdcardOutlined />, label: "Trang cá nhân" }]),
     ...(isAdmin
@@ -146,13 +141,15 @@ export default function AppLayout() {
       : []),
   ];
 
-  const selected =
+  const rawSelected =
     "/" +
     location.pathname
       .split("/")
       .filter(Boolean)
       .slice(0, location.pathname.startsWith("/admin") ? 2 : 1)
       .join("/");
+  const selected =
+    !isAdmin && ["/shifts", "/availability"].includes(rawSelected) ? "/my-shifts" : rawSelected;
   const menu = (
     <Menu
       theme="dark"
@@ -194,8 +191,7 @@ export default function AppLayout() {
       ? [{ key: "/inventory", icon: <HomeOutlined />, label: "Kho hàng" }]
       : [{ key: "/stock-check", icon: <AuditOutlined />, label: "Kiểm hàng" }]),
     { key: "/orders", icon: <UnorderedListOutlined />, label: "Đơn hàng" },
-    ...(isAdmin ? [] : [{ key: "/my-shifts", icon: <CarryOutOutlined />, label: "Ca của tôi" }]),
-    // Lịch rảnh nằm trong "Thêm" (chấm vàng trên "Thêm" khi đang có đợt cần báo)
+    ...(isAdmin ? [] : [{ key: "/my-shifts", icon: <CarryOutOutlined />, label: "Lịch trực", dot: availPending }]),
   ] as { key: string; icon: React.ReactNode; label: string; dot?: boolean }[];
   const inTabs = tabs.some((t) => t.key === selected);
 
@@ -372,9 +368,7 @@ export default function AppLayout() {
             className={!inTabs ? "active" : undefined}
             onClick={() => setDrawerOpen(true)}
           >
-            <Badge dot={!isAdmin && availPending} offset={[2, 2]} color="#faad14">
-              <EllipsisOutlined />
-            </Badge>
+            <EllipsisOutlined />
             Thêm
           </button>
         </nav>

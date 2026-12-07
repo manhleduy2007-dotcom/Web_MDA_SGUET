@@ -1,3 +1,4 @@
+import ScheduleTabs from "../components/ScheduleTabs";
 import {
   CheckCircleFilled,
   ClockCircleOutlined,
@@ -337,6 +338,7 @@ export default function AvailabilityPage() {
 
   return (
     <div style={{ maxWidth: 760, margin: "0 auto", paddingBottom: 80 }}>
+      <ScheduleTabs />
       <section className="kids-banner" aria-label="Lịch rảnh">
         <div className="member-hero-eyebrow">Lịch rảnh</div>
         <p className="kids-banner-text">Mỗi ca bạn nhận là thêm một ngọn nến ấm cho các em vùng cao.</p>

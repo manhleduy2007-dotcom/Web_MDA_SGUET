@@ -1,3 +1,4 @@
+import ScheduleTabs from '../components/ScheduleTabs';
 import { CalendarOutlined, LeftOutlined, LoginOutlined, RightOutlined, StarFilled } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, DatePicker, Empty, Row, Space, Typography } from 'antd';
@@ -133,10 +134,11 @@ export default function ShiftsPage() {
 
   return (
     <>
+      <ScheduleTabs />
       <Row justify="space-between" align="middle" style={{ marginBottom: 14, gap: 12 }}>
         <div>
           <Typography.Title level={3} style={{ margin: 0 }}>
-            Ca trực {isToday ? 'hôm nay' : date.format('dddd DD/MM')}
+            Lịch trực {isToday ? 'hôm nay' : date.format('dddd DD/MM')}
           </Typography.Title>
           <Typography.Text type="secondary">Ai đang trực ở đâu. Ca tự chuyển theo giờ — tới ca của bạn thì bấm “Vào ca” để bán.</Typography.Text>
         </div>
