@@ -184,7 +184,7 @@ export default function StockCheckPage() {
         Kiểm hàng {data && data.date !== data.today ? `ngày ${dayjs(data.date).format('DD/MM')}` : 'hôm nay'}
       </Typography.Title>
       <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-        Mỗi ca 3 bước: ① Đầu ca (ca đầu tiên ghi số bày ra bàn, ca sau tự nhận) · ② Fill thêm · ③ Cuối ca web tự tính – bán đơn nào tự trừ đơn đó.
+        Mỗi ca chỉ cần ghi hàng bày lên bàn và hàng fill thêm – còn lại web tự tính.
       </Typography.Text>
       <div className="dc-toolbar">
         <Segmented
@@ -251,7 +251,7 @@ export default function StockCheckPage() {
                     {p.name} <small>{p.unit}</small>
                   </div>
                   <div className="dc-row-meta">
-                    Tồn hôm qua <b>{n(d.prev, p.id)}</b> → đầu ngày <b>{totalStart(p.id)}</b>
+                    Tồn hôm qua <b>{n(d.prev, p.id)}</b> · Đầu ngày <b>{totalStart(p.id)}</b>
                   </div>
                 </div>
                 {data.canEditDay ? (
@@ -312,7 +312,7 @@ export default function StockCheckPage() {
     const ASK: Record<Tab, string> = {
       start: s.isFirst ? 'Bày hàng ra bàn lúc mở bàn – mỗi món bao nhiêu?' : `Đầu ca tự nhận từ còn lại của ${prev?.label ?? 'ca trước'} – không cần ghi.`,
       fill: 'Mang thêm hàng từ thùng lên bàn thì ghi vào đây (cộng dồn cả ca).',
-      end: 'Cuối ca web tự tính: đầu ca + fill − đã bán. Bạn không cần đếm.',
+      end: 'Còn trên bàn cuối ca – web tự tính, bạn không cần đếm.',
     };
 
     return (
@@ -406,9 +406,9 @@ export default function StockCheckPage() {
               );
             } else {
               meta = (
-                <span className="dc-calc">
-                  {st} + fill {fl} − bán {sold}
-                </span>
+                <>
+                  Đã bán <b>{sold}</b>
+                </>
               );
               right = <span className={`dc-val auto${end < 0 ? ' neg' : ''}`}>{s.status === 'future' ? '–' : end}</span>;
             }
@@ -642,11 +642,11 @@ export default function StockCheckPage() {
             {cells((pid) => n(d.prev, pid))}
           </tr>
           <tr>
-            <td className="l">+ Mang tới</td>
+            <td className="l">Mang tới</td>
             {cells((pid) => n(d.received, pid))}
           </tr>
           <tr className="res">
-            <td className="l">= Đầu ngày</td>
+            <td className="l">Đầu ngày</td>
             {cells((pid) => n(d.prev, pid) + n(d.received, pid))}
           </tr>
         </tbody>
@@ -669,15 +669,15 @@ export default function StockCheckPage() {
                 {cells((pid) => n(s.before, pid))}
               </tr>
               <tr>
-                <td className="l">+ Fill thêm</td>
+                <td className="l">Fill thêm</td>
                 {cells((pid) => (fut ? null : n(s.fill, pid)))}
               </tr>
               <tr>
-                <td className="l">− Đã bán</td>
+                <td className="l">Đã bán</td>
                 {cells((pid) => (fut ? null : n(s.sold, pid)), 'sold')}
               </tr>
               <tr className="res">
-                <td className="l">= Còn trên bàn</td>
+                <td className="l">Còn trên bàn</td>
                 {cells((pid) => (fut ? null : n(s.after, pid)))}
               </tr>
             </tbody>
@@ -692,17 +692,17 @@ export default function StockCheckPage() {
             {cells((pid) => n(data.now.onTable, pid))}
           </tr>
           <tr>
-            <td className="l">+ Trong thùng</td>
+            <td className="l">Trong thùng</td>
             {cells((pid) => n(data.now.inBox, pid))}
           </tr>
           <tr className="res">
-            <td className="l">= Tổng còn</td>
+            <td className="l">Tổng còn</td>
             {cells((pid) => n(d.system, pid))}
           </tr>
         </tbody>
       </table>
       <p className="ov-note">
-        Ô xanh đậm là số web tự tính. Ô đỏ = bán nhiều hơn số đã ghi lên bàn (quên ghi đầu ca / fill). Tổng bán hôm nay: {data.shifts.reduce((a, s) => a + sumOf(s.sold), 0)} món.
+        Ô đỏ: bán nhiều hơn số đã ghi lên bàn (quên ghi đầu ca / fill). Tổng bán hôm nay: {data.shifts.reduce((a, s) => a + sumOf(s.sold), 0)} món.
       </p>
     </div>
   );
@@ -733,7 +733,7 @@ export default function StockCheckPage() {
           <span className="dc-step">Σ</span>
           <div className="dc-title">
             <b>Cuối ngày · web tự tính</b>
-            <small>Hàng còn tại điểm {isToday ? 'lúc này' : 'cuối ngày'}: trên bàn + trong thùng = tổng còn</small>
+            <small>Hàng còn tại điểm {isToday ? 'lúc này' : 'cuối ngày'}</small>
           </div>
         </header>
         <ul className="dc-flow">
@@ -741,7 +741,7 @@ export default function StockCheckPage() {
             <li key={p.id}>
               <span className="nm">{p.name}</span>
               <span className="fx">
-                {n(data.now.onTable, p.id)} <i>+</i> {n(data.now.inBox, p.id)} <i>=</i> <b>{n(d.system, p.id)}</b>
+                <small>Trên bàn</small> {n(data.now.onTable, p.id)} <small>· Thùng</small> {n(data.now.inBox, p.id)} <small>· Tổng</small> <b>{n(d.system, p.id)}</b>
               </span>
             </li>
           ))}
