@@ -2232,3 +2232,13 @@ table.sheet.duty .sheet-ca span {
   .sched-tabs button { flex-direction: column; gap: 2px; font-size: 12px; padding: 8px 4px; line-height: 1.2; }
   .sched-tabs button .anticon { font-size: 18px; }
 }
+
+/* Đơn hàng các ca: đơn bán bằng máy mình tô xanh */
+.ms-list li.me { background: #f0fbe9; box-shadow: inset 5px 0 0 #52c41a; }
+.ms-list li.me .ms-time { color: #237804; }
+.ms-me { margin-left: 8px; font-size: 11px; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: #52c41a; color: #fff; vertical-align: middle; }
+.ms-by { margin-left: 8px; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: #f0f0f0; color: #595959; vertical-align: middle; }
+.ms-legend-me { font-weight: 700; color: #237804; background: #f0fbe9; border-left: 4px solid #52c41a; padding: 0 6px; border-radius: 4px; }
+.ms-money small.me { color: #237804; font-weight: 700; }
+.ms-total > div.me { background: #f0fbe9; border-color: #b7eb8f; }
+.ms-total > div.me b { color: #237804; }

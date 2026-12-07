@@ -51,6 +51,8 @@ export interface MyShiftRef {
   startTime: string | null;
   endTime: string | null;
   date: string;
+  leadName: string | null;
+  memberNames: string[] | null;
 }
 
 @Injectable()
@@ -173,36 +175,54 @@ export class OrdersService {
    * (điểm, tên ca, giờ) để giao diện xếp thành khối Ngày → Ca.
    */
   async myHistory(user: AuthUser) {
+    // Các ca mình đã trực (đã bấm Vào ca, hoặc là trưởng ca) – xem được mọi đơn của cả team trong ca đó
+    const myShiftRows: { id: number }[] = await this.ds.query(
+      `SELECT s.id FROM shifts s
+        WHERE s.lead_id = $1 OR EXISTS (SELECT 1 FROM shift_members m WHERE m.shift_id = s.id AND m.user_id = $1)`,
+      [user.id],
+    );
+    const myShiftIds = myShiftRows.map((r) => r.id);
     const orders = await this.ds
       .getRepository(Order)
       .createQueryBuilder('o')
       .leftJoinAndSelect('o.items', 'i')
       .leftJoin('i.product', 'p')
       .leftJoin('o.warehouse', 'w')
-      .addSelect(['p.id', 'p.name', 'p.unit', 'w.id', 'w.code', 'w.name'])
-      .where('o.createdById = :uid', { uid: user.id })
+      .leftJoin('o.createdBy', 'cb')
+      .addSelect(['p.id', 'p.name', 'p.unit', 'w.id', 'w.code', 'w.name', 'cb.id', 'cb.fullName'])
+      .where(myShiftIds.length ? '(o.createdById = :uid OR o.shiftId IN (:...sids))' : 'o.createdById = :uid', { uid: user.id, sids: myShiftIds })
       .orderBy('o.createdAt', 'DESC')
       .addOrderBy('o.id', 'DESC')
-      .take(3000)
+      .take(5000)
       .getMany();
     await this.attachBillIds(orders);
-    const donations = await this.ds.getRepository(Donation).find({
-      where: { createdById: user.id },
-      order: { createdAt: 'DESC', id: 'DESC' },
-      take: 2000,
-    });
-    const ids = [...new Set([...orders, ...donations].map((x) => x.shiftId).filter((x): x is number => !!x))];
+    const donations = await this.ds
+      .getRepository(Donation)
+      .createQueryBuilder('d')
+      .leftJoin('d.createdBy', 'cb')
+      .addSelect(['cb.id', 'cb.fullName'])
+      .where(myShiftIds.length ? '(d.createdById = :uid OR d.shiftId IN (:...sids))' : 'd.createdById = :uid', { uid: user.id, sids: myShiftIds })
+      .orderBy('d.createdAt', 'DESC')
+      .addOrderBy('d.id', 'DESC')
+      .take(3000)
+      .getMany();
+    const ids = [...new Set([...myShiftIds, ...[...orders, ...donations].map((x) => x.shiftId).filter((x): x is number => !!x)])];
     const shifts: MyShiftRef[] = ids.length
       ? await this.ds.query(
           `SELECT s.id, s.warehouse_id AS "warehouseId", s.status, s.opened_at AS "openedAt", s.closed_at AS "closedAt",
                   sc.label, sc.start_time AS "startTime", sc.end_time AS "endTime",
-                  to_char(COALESCE(sc.date, (s.opened_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), 'YYYY-MM-DD') AS date
-             FROM shifts s LEFT JOIN shift_schedules sc ON sc.id = s.schedule_id
+                  to_char(COALESCE(sc.date, (s.opened_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date), 'YYYY-MM-DD') AS date,
+                  lu.full_name AS "leadName",
+                  (SELECT array_agg(u.full_name ORDER BY u.full_name) FROM shift_members m JOIN users u ON u.id = m.user_id
+                    WHERE m.shift_id = s.id) AS "memberNames"
+             FROM shifts s
+             LEFT JOIN shift_schedules sc ON sc.id = s.schedule_id
+             LEFT JOIN users lu ON lu.id = s.lead_id
             WHERE s.id = ANY($1)`,
           [ids],
         )
       : [];
-    return { shifts, orders, donations };
+    return { meId: user.id, shifts, orders, donations };
   }
 
   async detail(id: number) {

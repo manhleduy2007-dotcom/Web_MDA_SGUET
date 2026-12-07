@@ -30,7 +30,8 @@ import {
   MinLength,
 } from 'class-validator';
 import { Repository } from 'typeorm';
-import { AdminOnly } from '../../common/auth';
+import { AdminOnly, AuthUser, CurrentUser } from '../../common/auth';
+import { visibleWarehouseIds } from '../../common/zones';
 import { EventsService } from '../../common/events';
 import { MAX_IMAGE_BYTES, StorageService } from '../../common/storage';
 import { Product, Warehouse } from '../../database/entities';
@@ -141,11 +142,14 @@ export class CatalogService {
     private readonly events: EventsService,
   ) {}
 
-  listWarehouses(activeOnly = true) {
-    return this.warehouses.find({
+  async listWarehouses(activeOnly = true, user?: AuthUser) {
+    const all = await this.warehouses.find({
       where: activeOnly ? { isActive: true } : {},
       order: { isActive: 'DESC', name: 'ASC' },
     });
+    // Nhân sự chỉ thấy điểm thuộc cơ sở mình (Xuân Thuỷ / Hoà Lạc)
+    const ids = user ? await visibleWarehouseIds(this.warehouses.manager, user) : null;
+    return ids ? all.filter((w) => ids.includes(w.id)) : all;
   }
 
   createWarehouse(dto: CreateWarehouseDto) {
@@ -208,8 +212,8 @@ export class CatalogController {
   constructor(private readonly service: CatalogService) {}
 
   @Get('warehouses')
-  listWarehouses(@Query() q: ActiveQueryDto) {
-    return this.service.listWarehouses(q.activeOnly);
+  listWarehouses(@Query() q: ActiveQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.listWarehouses(q.activeOnly, user);
   }
 
   @AdminOnly()

@@ -36,6 +36,7 @@ import { DataSource } from 'typeorm';
 import { AuthUser, CurrentUser, isAdmin } from '../../common/auth';
 import { vnToday } from '../../common/codes';
 import { EventsService } from '../../common/events';
+import { assertWarehouseVisible } from '../../common/zones';
 import { DailySheetService } from './daily-sheet';
 
 const TZ = 'Asia/Ho_Chi_Minh';
@@ -153,6 +154,7 @@ export class DayCheckService {
     const today = vnToday();
     const date = dateIn ?? today;
     if (!isAdmin(user) && date !== today) throw new ForbiddenException('Nhân sự chỉ xem được kiểm hàng của hôm nay');
+    await assertWarehouseVisible(this.ds, user, warehouseId);
     const [wh] = await this.ds.query(`SELECT id, code, name FROM warehouses WHERE id = $1`, [warehouseId]);
     if (!wh) throw new NotFoundException('Không tìm thấy điểm bán');
 

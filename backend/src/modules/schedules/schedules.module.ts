@@ -30,6 +30,7 @@ import {
 } from 'class-validator';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { AdminOnly, AuthUser, CurrentUser } from '../../common/auth';
+import { visibleWarehouseIds } from '../../common/zones';
 import { vnToday } from '../../common/codes';
 import { EventsService } from '../../common/events';
 import { NotificationsService } from '../../common/notifications';
@@ -503,23 +504,34 @@ export class LocationsService {
 
 @Controller('locations')
 export class LocationsController {
-  constructor(private readonly service: LocationsService) {}
+  constructor(
+    private readonly service: LocationsService,
+    @InjectDataSource() private readonly ds: DataSource,
+  ) {}
 
   @Get('overview')
-  overview(@Query() q: OverviewQueryDto) {
-    return this.service.overview(q.date?.slice(0, 10) ?? vnToday());
+  async overview(@Query() q: OverviewQueryDto, @CurrentUser() user: AuthUser) {
+    const rows = await this.service.overview(q.date?.slice(0, 10) ?? vnToday());
+    const ids = await visibleWarehouseIds(this.ds, user);
+    return ids ? rows.filter((r) => ids.includes(r.warehouseId)) : rows;
   }
 }
 
 @Controller('schedules')
 export class SchedulesController {
-  constructor(private readonly service: SchedulesService) {}
+  constructor(
+    private readonly service: SchedulesService,
+    @InjectDataSource() private readonly ds: DataSource,
+  ) {}
 
   /** Mặc định: hôm nay */
   @Get()
-  list(@Query() q: ScheduleQueryDto) {
+  async list(@Query() q: ScheduleQueryDto, @CurrentUser() user: AuthUser) {
     const today = vnToday();
-    return this.service.list(q.from?.slice(0, 10) ?? today, q.to?.slice(0, 10) ?? q.from?.slice(0, 10) ?? today, q.warehouseId);
+    const rows = await this.service.list(q.from?.slice(0, 10) ?? today, q.to?.slice(0, 10) ?? q.from?.slice(0, 10) ?? today, q.warehouseId);
+    // Nhân sự chỉ thấy lịch của cơ sở mình
+    const ids = await visibleWarehouseIds(this.ds, user);
+    return ids ? rows.filter((r) => ids.includes(r.warehouseId)) : rows;
   }
 
   @Get('me')

@@ -20,8 +20,11 @@ interface ShiftRef {
   startTime: string | null;
   endTime: string | null;
   date: string;
+  leadName: string | null;
+  memberNames: string[] | null;
 }
 interface History {
+  meId: number;
   shifts: ShiftRef[];
   orders: Order[];
   donations: Donation[];
@@ -107,6 +110,7 @@ export default function MySalesPage() {
       if (!b) map.set(key, (b = { key, date, warehouseId: wid, shift, orders: [], donations: [] }));
       return b;
     };
+    data.shifts.forEach((sh) => blockFor(sh.id, sh.openedAt, sh.warehouseId));
     data.orders.forEach((o) => blockFor(o.shiftId, o.createdAt, o.warehouseId).orders.push(o));
     data.donations.forEach((d) => blockFor(d.shiftId, d.createdAt, null).donations.push(d));
     return [...map.values()].sort(
@@ -129,8 +133,10 @@ export default function MySalesPage() {
     shown.flatMap((b) => b.orders),
     shown.flatMap((b) => b.donations),
   );
-  const today = dayjs().format('YYYY-MM-DD');
-  const isOpen = (b: Block) => openMap[b.key] ?? b.date === today;
+  // Bấm vào ca mới xổ danh sách đơn
+  const isOpen = (b: Block) => openMap[b.key] ?? false;
+  const meId = data?.meId;
+  const isMine = (x: { createdById: number }) => x.createdById === meId;
 
   const doCancel = async () => {
     if (!cancelling) return;
@@ -150,26 +156,27 @@ export default function MySalesPage() {
   return (
     <>
       <Typography.Title level={4} style={{ margin: 0 }}>
-        Đơn tôi đã bán
+        Đơn hàng các ca của tôi
       </Typography.Title>
       <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>
-        Chỉ hiện đơn hàng và quyên góp bạn đã ghi nhận trên máy mình, xếp theo từng ngày và từng ca.
+        Mọi ca bạn đã trực. Bấm vào một ca để xem tất cả đơn cả team bán trong ca đó –{' '}
+        <span className="ms-legend-me">đơn tô xanh</span> là đơn bán bằng máy của bạn.
       </Typography.Text>
 
       {isLoading ? (
         <Skeleton active />
       ) : !blocks.length ? (
-        <Empty description="Bạn chưa bán đơn nào" style={{ marginTop: 48 }} />
+        <Empty description="Bạn chưa trực ca nào" style={{ marginTop: 48 }} />
       ) : (
         <>
           <div className="ms-total two">
             <div>
               <b>{new Set(shown.map((b) => b.key)).size}</b>
-              <span>ca đã bán</span>
+              <span>ca đã trực</span>
             </div>
-            <div>
-              <b>{total.count}</b>
-              <span>đơn đã bán</span>
+            <div className="me">
+              <b>{shown.flatMap((b) => b.orders).filter((o) => isMine(o) && o.status !== 'CANCELLED').length}</b>
+              <span>đơn bạn bán / {total.count} đơn cả team</span>
             </div>
           </div>
 
@@ -186,14 +193,19 @@ export default function MySalesPage() {
             />
           )}
 
-          {total.pending > 0 && (
-            <Alert
-              type="warning"
-              showIcon
-              style={{ margin: '12px 0' }}
-              message={`Còn ${total.pending} khoản chuyển khoản chưa xác nhận — mở ca có chữ “Chờ” để xác nhận.`}
-            />
-          )}
+          {(() => {
+            const myPending =
+              shown.flatMap((b) => b.orders).filter((o) => isMine(o) && o.status === 'PENDING_PAYMENT').length +
+              shown.flatMap((b) => b.donations).filter((x) => isMine(x) && x.status === 'PENDING_PAYMENT').length;
+            return myPending > 0 ? (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ margin: '12px 0' }}
+                message={`Bạn còn ${myPending} khoản chuyển khoản chưa xác nhận — mở ca có chữ “Chờ” để xác nhận.`}
+              />
+            ) : null;
+          })()}
 
           {days.map(([date, list]) => {
             const d = stats(
@@ -211,6 +223,8 @@ export default function MySalesPage() {
                 {list.map((b) => {
                   const s = stats(b.orders, b.donations);
                   const open = isOpen(b);
+                  const mineCount = b.orders.filter((o) => isMine(o) && o.status !== 'CANCELLED').length;
+                  const team = b.shift ? [b.shift.leadName, ...(b.shift.memberNames ?? []).filter((n) => n !== b.shift?.leadName)].filter(Boolean) : [];
                   return (
                     <article key={b.key} className={`ms-shift${open ? ' open' : ''}`}>
                       <button
@@ -225,11 +239,13 @@ export default function MySalesPage() {
                           {b.shift?.startTime && (
                             <small>
                               {b.shift.startTime}–{b.shift.endTime}
+                              {team.length > 0 && ` · ${team.join(', ')}`}
                             </small>
                           )}
                         </span>
                         <span className="ms-money">
                           {s.count} đơn
+                          <small className={mineCount ? 'me' : ''}>bạn bán {mineCount}</small>
                           {s.donCount > 0 && <small>{s.donCount} quyên góp</small>}
                         </span>
                         <DownOutlined className="ms-caret" />
@@ -243,10 +259,13 @@ export default function MySalesPage() {
                       {open && (
                         <ul className="ms-list">
                           {b.orders.map((o) => (
-                            <li key={`o${o.id}`} className={o.status === 'CANCELLED' ? 'cancel' : ''}>
+                            <li key={`o${o.id}`} className={`${isMine(o) ? 'me' : ''}${o.status === 'CANCELLED' ? ' cancel' : ''}`}>
                               <span className="ms-time">{time(o.createdAt)}</span>
                               <span className="ms-main">
-                                <b>{o.buyerName || 'Khách lẻ'}</b>
+                                <b>
+                                  {o.buyerName || 'Khách lẻ'}
+                                  {isMine(o) ? <span className="ms-me">Máy bạn</span> : <span className="ms-by">{o.createdBy?.fullName ?? '—'}</span>}
+                                </b>
                                 <small>
                                   {o.code} · {o.items.map((i) => `${i.product.name} ×${i.quantity}`).join(', ')}
                                 </small>
@@ -258,7 +277,7 @@ export default function MySalesPage() {
                               </span>
                               <span className="ms-act">
                                 {o.paymentMethod === 'TRANSFER' && o.billId ? <BillImage billId={o.billId} size={34} /> : null}
-                                {o.status === 'PENDING_PAYMENT' ? (
+                                {o.status === 'PENDING_PAYMENT' && isMine(o) ? (
                                   <>
                                     <Button size="small" type="primary" icon={<QrcodeOutlined />} onClick={() => setPay({ kind: 'order', id: o.id })}>
                                       Xác nhận
@@ -274,11 +293,12 @@ export default function MySalesPage() {
                             </li>
                           ))}
                           {b.donations.map((d) => (
-                            <li key={`d${d.id}`} className={`don${d.status === 'CANCELLED' ? ' cancel' : ''}`}>
+                            <li key={`d${d.id}`} className={`don${isMine(d) ? ' me' : ''}${d.status === 'CANCELLED' ? ' cancel' : ''}`}>
                               <span className="ms-time">{time(d.createdAt)}</span>
                               <span className="ms-main">
                                 <b>
                                   <GiftOutlined /> {d.donorName || 'Ẩn danh'}
+                                  {isMine(d) ? <span className="ms-me">Máy bạn</span> : <span className="ms-by">{d.createdBy?.fullName ?? '—'}</span>}
                                 </b>
                                 <small>Quyên góp · {d.code}</small>
                               </span>
@@ -287,7 +307,7 @@ export default function MySalesPage() {
                                 <small>{PAYMENT_METHOD[d.paymentMethod]}</small>
                               </span>
                               <span className="ms-act">
-                                {d.status === 'PENDING_PAYMENT' ? (
+                                {d.status === 'PENDING_PAYMENT' && isMine(d) ? (
                                   <Button size="small" type="primary" icon={<QrcodeOutlined />} onClick={() => setPay({ kind: 'donation', id: d.id })}>
                                     Xác nhận
                                   </Button>
