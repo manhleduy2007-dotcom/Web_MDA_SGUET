@@ -54,9 +54,8 @@ export interface DutyItem {
   memberNames: string[];
   shiftId: number | null;
   checkedIn: boolean;
-  /** Ca đã ghi "hàng bày đầu ca" / "đếm cuối ca" ở trang Kiểm hàng chưa */
-  startCounted: boolean;
-  endCounted: boolean;
+  /** Ca đã ghi hàng mang lên bàn ở trang Kiểm hàng chưa */
+  hasFill: boolean;
   /** now trong [giờ ca − EARLY_MIN, giờ kết thúc + GRACE_MIN) */
   canCheckIn: boolean;
   /** đã vào ca và còn trong giờ được bán */
@@ -128,8 +127,7 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
       members: string[] | null;
       shift_id: number | null;
       checked_in: boolean;
-      start_counted: boolean;
-      end_counted: boolean;
+      has_fill: boolean;
     }[] = await this.ds.query(
       `SELECT sc.id, sc.label, to_char(sc.date, 'YYYY-MM-DD') AS date, sc.start_time, sc.end_time,
               w.id AS wid, w.code AS wcode, w.name AS wname, sc.lead_id, lu.full_name AS lead_name,
@@ -137,8 +135,7 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
                 WHERE m.schedule_id = sc.id) AS members,
               s.id AS shift_id,
               EXISTS (SELECT 1 FROM shift_members sm WHERE sm.shift_id = s.id AND sm.user_id = $2) AS checked_in,
-              EXISTS (SELECT 1 FROM table_counts t WHERE t.schedule_id = sc.id AND t.start_qty IS NOT NULL) AS start_counted,
-              EXISTS (SELECT 1 FROM table_counts t WHERE t.schedule_id = sc.id AND t.end_qty IS NOT NULL) AS end_counted
+              EXISTS (SELECT 1 FROM table_fills t WHERE t.schedule_id = sc.id) AS has_fill
          FROM shift_schedules sc
          JOIN warehouses w ON w.id = sc.warehouse_id
          LEFT JOIN users lu ON lu.id = sc.lead_id
@@ -166,8 +163,7 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
         memberNames: r.members ?? [],
         shiftId: r.shift_id,
         checkedIn: r.checked_in,
-        startCounted: r.start_counted,
-        endCounted: r.end_counted,
+        hasFill: r.has_fill,
         canCheckIn,
         selling: r.checked_in && now < sellUntil,
         inGrace: now >= endsAt && now < sellUntil,

@@ -408,33 +408,17 @@ export default function SellPage() {
       </Row>
 
       {shiftBanner}
-      {sellingItem && !sellingItem.startCounted && (
+      {sellingItem && !sellingItem.hasFill && (
         <Alert
           type="info"
           showIcon
           style={{ marginBottom: 12 }}
-          message="Đầu ca: đếm hàng bày lên bàn"
-          description="Ghi số lượng từng món đang bày trên bàn vào trang Kiểm hàng (cột “Bày đầu ca”)."
+          message="Ghi hàng lên bàn"
+          description="Bày / mang hàng lên bàn thì ghi số lượng ở trang Kiểm hàng – web tự trừ khi bán và tự chuyển phần còn lại sang ca sau."
           action={
             <Link to={`/stock-check?w=${sellingItem.warehouse.id}`}>
               <Button type="primary" size="small">
                 Ghi ngay
-              </Button>
-            </Link>
-          }
-        />
-      )}
-      {sellingItem && sellingItem.startCounted && !sellingItem.endCounted && minutesLeft(sellingItem.endsAt) <= 10 && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message={sellingItem.inGrace ? 'Đã hết giờ ca: đếm hàng còn trên bàn' : `Còn ${minutesLeft(sellingItem.endsAt)} phút hết ca: chuẩn bị đếm hàng còn trên bàn`}
-          description="Ghi vào trang Kiểm hàng (cột “Đếm cuối ca”) để ca sau nhận đúng số hàng."
-          action={
-            <Link to={`/stock-check?w=${sellingItem.warehouse.id}`}>
-              <Button type="primary" size="small">
-                Đếm cuối ca
               </Button>
             </Link>
           }

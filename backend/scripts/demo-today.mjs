@@ -7,9 +7,9 @@
  * Tạo cho HÔM NAY ở điểm đã chọn:
  *   - "Setup (thử)"  – ca hỗ trợ, bạn trong đội setup  → điền được "Đầu ngày"
  *   - "Ca 1 (thử)"   – vừa kết thúc 5 phút trước; banthu_<điểm> (trưởng ca) + bạn. Người bán thử đã vào ca,
- *                      đã đếm hàng bày đầu ca và bán vài đơn → bạn đếm "Cuối ca" xem lệch / khớp
- *   - "Ca 2 (thử)"   – đang diễn ra tới 23:59, bạn là trưởng ca → đăng nhập sẽ hiện thẻ "Vào ca",
- *                      "Bày đầu ca" tự gợi ý từ số đếm cuối Ca 1
+ *                      ghi hàng bày lên bàn và bán vài đơn → web tự trừ, còn lại chuyển sang Ca 2
+ *   - "Ca 2 (thử)"   – đang diễn ra tới 23:59, bạn là trưởng ca → đăng nhập sẽ hiện thẻ "Vào ca";
+ *                      ① Đầu ca tự = còn lại của Ca 1, bạn ghi ② Fill thêm rồi bán thử, ③ Cuối ca web tự tính
  *
  * KHÔNG chạy trên server thật – script tạo đơn bán thật vào sổ kho.
  *   --admin admin --password xxx   tài khoản admin (mặc định đọc SEED_ADMIN_PASSWORD trong .env)
@@ -128,7 +128,7 @@ async function main() {
   const stocks = (await S.get(`/inventory/stocks?warehouseId=${wh.id}`)).filter((s) => s.quantity > 0);
   if (!stocks.length) fail(`${POINT} chưa có hàng – vào Kho hàng nhập hàng trước`);
   const table = stocks.map((s, i) => ({ s, start: Math.min(s.quantity, 4 + ((i * 3) % 7)) }));
-  await S.put(`/day-check/shift/${ca1.id}`, { items: table.map((t) => ({ productId: t.s.productId, start: t.start })) });
+  await S.put(`/day-check/shift/${ca1.id}/start`, { items: table.map((t) => ({ productId: t.s.productId, quantity: t.start })) });
   const buyers = ['anh Tiến', 'chị Huyền', 'bạn Mạnh', 'cô Lan', 'em My', 'thầy Minh'];
   let n = 0;
   for (let k = 0; k < buyers.length; k++) {
@@ -139,7 +139,7 @@ async function main() {
     await S.post('/orders', { warehouseId: wh.id, buyerName: buyers[k], paymentMethod: 'CASH', items: [{ productId: t.s.productId, quantity: q }] });
     n++;
   }
-  log(`  ✔ ${C.b}Ca 1 (thử)${C.x} ${hhmm(c1s)}–${hhmm(c1e)}: người bán thử đã đếm hàng bày đầu ca và bán ${n} đơn – ${USER} ở trong ca, chưa ai đếm cuối ca`);
+  log(`  ✔ ${C.b}Ca 1 (thử)${C.x} ${hhmm(c1s)}–${hhmm(c1e)}: người bán thử đã ghi hàng bày lên bàn và bán ${n} đơn – web tự trừ, còn lại chuyển sang Ca 2`);
 
   const ca2 = await A.post('/schedules', {
     date: today, warehouseId: wh.id, label: 'Ca 2 (thử)', startTime: hhmm(free(N - 4)), endTime: '23:59', leadId: me.id, memberIds: [],
@@ -151,9 +151,9 @@ ${C.g}${C.b}Xong!${C.x} Đăng nhập ${C.b}${USER}${C.x} rồi thử theo thứ
   1. Thẻ "Đã đến ca trực" → bấm Vào ca
   2. Menu ${C.b}Kiểm hàng${C.x} → ${POINT}:
      ① Đầu ngày: ghi số hàng mang tới → Lưu
-     ② Ca 1 (thử) → bước "Cuối ca": đếm còn bao nhiêu (thử nhập lệch 1 món để xem báo đỏ) → Lưu
-     ③ Ca 2 (thử) → "Đầu ca" đã gợi ý sẵn từ Ca 1 → Lưu; bán thử vài đơn rồi xem "Cuối ca"
-     ④ Cuối ngày: đếm tổng còn lại → Lưu
+     ② Ca 1 (thử): bấm "③ Cuối ca" xem web tự tính còn lại (bày − đã bán)
+     ③ Ca 2 (thử): "① Đầu ca" tự nhận từ Ca 1; bấm "② Fill thêm", ghi vài món → Lưu fill
+  3. Sang ${C.b}Bán hàng${C.x} bán thử 1 đơn (tiền mặt hoặc chuyển khoản) → quay lại Kiểm hàng thấy tự trừ
 ${C.d}Chạy lại với điểm khác: npm run demo:today -- --point GD4${C.x}
 `);
 }

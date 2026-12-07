@@ -574,8 +574,8 @@ export interface DutyItem {
   memberNames: string[];
   shiftId: number | null;
   checkedIn: boolean;
-  startCounted: boolean;
-  endCounted: boolean;
+  /** Ca đã ghi hàng mang lên bàn chưa */
+  hasFill: boolean;
   canCheckIn: boolean;
   selling: boolean;
   inGrace: boolean;

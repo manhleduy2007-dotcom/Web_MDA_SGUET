@@ -1,31 +1,37 @@
 /**
- * KIỂM HÀNG TRONG NGÀY – theo đúng quy trình sheet năm trước, cho từng điểm bán:
+ * KIỂM HÀNG TRONG NGÀY – nhân sự chỉ bán và ghi số hàng đưa lên bàn, còn lại web tự tính.
  *
- *  ① Đầu ngày  – đội setup mang hàng tới, ghi số lượng từng món (= phiếu nhập trong ngày).
- *                Tổng đầu ngày = tồn cuối hôm qua + nhập hôm nay.
- *  ② Đầu ca    – đếm số hàng bày lên bàn. Ca sau mặc định = số đếm cuối ca trước.
- *  ③ Trong ca  – mang thêm hàng lên bàn thì ghi "fill".
- *  ④ Cuối ca   – đếm hàng còn trên bàn. Web tự tính "phải còn" = bày + fill − đã bán (theo đơn) → lệch tô đỏ.
- *  ⑤ Cuối ngày – đếm tổng hàng còn ở điểm, so với tồn trên web.
+ *  ① Đầu ngày   – đội setup ghi số hàng mang tới điểm (= phiếu nhập trong ngày).
+ *                 Tổng đầu ngày = tồn hôm qua + mang tới. Hàng nằm "trong thùng".
+ *  ② Mỗi ca     – ① Đầu ca: ca đầu tiên trong ngày ghi số bày ra bàn; ca sau tự = còn lại của ca trước.
+ *                 ② Fill thêm: mang thêm hàng lên bàn, mỗi lần ghi là 1 dòng.
+ *                 ③ Cuối ca: web tự tính, nhân sự không phải đếm.
+ *                 Web tự tính:  đầu ca  = còn trên bàn của ca trước (ca đầu tiên = số bày ra bàn)
+ *                               tổng ca = đầu ca + mang lên trong ca
+ *                               đã bán  = theo đơn của ca (mọi đơn chưa huỷ, tiền mặt hay chuyển khoản, trừ ngay khi tạo đơn)
+ *                               còn lại = tổng ca − đã bán  →  thành đầu ca của ca sau
+ *                 Trong thùng = tồn trên web − đang trên bàn. Không cho mang lên quá số trong thùng.
  *
- * Số đếm chỉ để đối chiếu, không tự sửa tồn kho; lệch thì admin xem và điều chỉnh ở Kho hàng.
+ * Đơn không thuộc ca nào (admin bán / bán ngoài lịch) được tính vào ca đang diễn ra lúc tạo đơn.
  */
 import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   Injectable,
   NotFoundException,
   Param,
   ParseIntPipe,
+  Post,
   Put,
   Query,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsString, Matches, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsOptional, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { DataSource } from 'typeorm';
 import { AuthUser, CurrentUser, isAdmin } from '../../common/auth';
 import { vnToday } from '../../common/codes';
@@ -42,6 +48,7 @@ class QtyLine {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @Max(100000)
   quantity: number;
 }
 class QtyLinesDto {
@@ -54,36 +61,23 @@ class QtyLinesDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   date?: string;
 }
-class TableLine {
+class FillLine {
   @Type(() => Number)
   @IsInt()
   productId: number;
-  @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(0)
-  start?: number | null;
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  fill?: number;
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  end?: number | null;
+  @Min(1)
+  @Max(100000)
+  quantity: number;
 }
-class TableDto {
+class FillDto {
   @IsArray()
-  @ArrayMaxSize(200)
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
   @ValidateNested({ each: true })
-  @Type(() => TableLine)
-  items: TableLine[];
-  @IsOptional()
-  @IsString()
-  @MaxLength(300)
-  note?: string;
+  @Type(() => FillLine)
+  items: FillLine[];
 }
 class DayQuery {
   @Type(() => Number)
@@ -104,11 +98,26 @@ interface ScheduleRow {
   leadName: string | null;
   memberIds: number[] | null;
   memberNames: string[] | null;
-  shiftId: number | null;
-  shiftStatus: string | null;
+}
+interface FillRow {
+  id: number;
+  kind: 'START' | 'FILL';
+  sid: number;
+  pid: number;
+  qty: number;
+  byId: number | null;
+  by: string | null;
+  at: string;
 }
 
 const toMap = (rows: { pid: number; q: number }[]): Num => Object.fromEntries(rows.map((r) => [r.pid, Number(r.q)]));
+const add = (a: Num, b: Num, sign = 1): Num => {
+  const out: Num = { ...a };
+  for (const [k, v] of Object.entries(b)) out[+k] = (out[+k] ?? 0) + sign * v;
+  return out;
+};
+const vnHm = (d: Date) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
 
 @Injectable()
 export class DayCheckService {
@@ -124,11 +133,9 @@ export class DayCheckService {
               sc.lead_id AS "leadId", lu.full_name AS "leadName",
               (SELECT array_agg(m.user_id) FROM shift_schedule_members m WHERE m.schedule_id = sc.id) AS "memberIds",
               (SELECT array_agg(u.full_name ORDER BY u.full_name) FROM shift_schedule_members m JOIN users u ON u.id = m.user_id
-                WHERE m.schedule_id = sc.id) AS "memberNames",
-              s.id AS "shiftId", s.status AS "shiftStatus"
+                WHERE m.schedule_id = sc.id) AS "memberNames"
          FROM shift_schedules sc
          LEFT JOIN users lu ON lu.id = sc.lead_id
-         LEFT JOIN shifts s ON s.schedule_id = sc.id
         WHERE sc.warehouse_id = $1 AND sc.date = $2 AND sc.published_at IS NOT NULL
         ORDER BY sc.start_time::time, sc.id`,
       [warehouseId, date],
@@ -137,7 +144,7 @@ export class DayCheckService {
 
   private inSchedule = (s: ScheduleRow, uid: number) => s.leadId === uid || (s.memberIds ?? []).includes(uid);
 
-  /** Ai được ghi ở ngày này: admin; nhân sự có tên trong lịch (ca bán hoặc hỗ trợ) ở điểm này, chỉ trong hôm nay */
+  /** Ghi đầu ngày: admin; nhân sự có tên trong lịch (ca bán hoặc hỗ trợ) ở điểm này, chỉ trong hôm nay */
   private canEditDay(list: ScheduleRow[], date: string, user: AuthUser) {
     return isAdmin(user) || (date === vnToday() && list.some((s) => this.inSchedule(s, user.id)));
   }
@@ -154,8 +161,8 @@ export class DayCheckService {
     const all = await this.schedules(warehouseId, date);
     const shifts = all.filter((s) => s.kind === 'SHIFT');
     const support = all.filter((s) => s.kind === 'SUPPORT');
+    const ids = shifts.map((s) => s.id);
 
-    // Món hiển thị: món đang bán + món từng có ở điểm này
     const products: { id: number; name: string; unit: string }[] = await this.ds.query(
       `SELECT p.id, p.name, p.unit FROM products p
         WHERE p.is_active OR EXISTS (SELECT 1 FROM stocks st WHERE st.product_id = p.id AND st.warehouse_id = $1 AND st.quantity <> 0)
@@ -163,7 +170,7 @@ export class DayCheckService {
       [warehouseId],
     );
 
-    const [cur, afterStart, afterEnd, received, soldDay, dayEnd] = await Promise.all([
+    const [cur, afterStart, afterEnd, received, sales, fills] = await Promise.all([
       this.ds.query(`SELECT product_id AS pid, quantity AS q FROM stocks WHERE warehouse_id = $1`, [warehouseId]),
       this.ds.query(
         `SELECT product_id AS pid, SUM(quantity)::int AS q FROM stock_movements WHERE warehouse_id = $1 AND created_at >= $2 GROUP BY 1`,
@@ -178,101 +185,101 @@ export class DayCheckService {
           WHERE warehouse_id = $1 AND type = 'RECEIPT' AND (created_at AT TIME ZONE '${TZ}')::date = $2 GROUP BY 1`,
         [warehouseId, date],
       ),
+      // Mọi đơn chưa huỷ của điểm trong ngày (kể cả chờ chuyển khoản – hàng đã rời bàn)
       this.ds.query(
-        `SELECT product_id AS pid, (-SUM(quantity))::int AS q FROM stock_movements
-          WHERE warehouse_id = $1 AND type IN ('SALE', 'SALE_CANCEL') AND (created_at AT TIME ZONE '${TZ}')::date = $2 GROUP BY 1`,
+        `SELECT o.created_at AS at, s.schedule_id AS sid, i.product_id AS pid, i.quantity AS q
+           FROM orders o JOIN order_items i ON i.order_id = o.id LEFT JOIN shifts s ON s.id = o.shift_id
+          WHERE o.warehouse_id = $1 AND o.status <> 'CANCELLED' AND (o.created_at AT TIME ZONE '${TZ}')::date = $2`,
         [warehouseId, date],
       ),
-      this.ds.query(
-        `SELECT d.product_id AS pid, d.qty AS q, u.full_name AS by, d.updated_at AS at
-           FROM day_end_counts d LEFT JOIN users u ON u.id = d.updated_by_id
-          WHERE d.warehouse_id = $1 AND d.date = $2`,
-        [warehouseId, date],
-      ),
+      ids.length
+        ? this.ds.query(
+            `SELECT f.id, f.kind, f.schedule_id AS sid, f.product_id AS pid, f.qty, f.created_by_id AS "byId", u.full_name AS by, f.created_at AS at
+               FROM table_fills f LEFT JOIN users u ON u.id = f.created_by_id
+              WHERE f.schedule_id = ANY($1) ORDER BY f.created_at, f.id`,
+            [ids],
+          )
+        : Promise.resolve([]),
     ]);
+
     const curM = toMap(cur);
     const aS = toMap(afterStart);
     const aE = toMap(afterEnd);
-    const recM = toMap(received);
-    const startOfDay: Num = {};
-    const endOfDay: Num = {};
-    const otherDay: Num = {}; // chuyển kho / điều chỉnh trong ngày
+    const prev: Num = {};
+    const system: Num = {};
     for (const p of products) {
       const c = curM[p.id] ?? 0;
-      endOfDay[p.id] = c - (aE[p.id] ?? 0);
-      startOfDay[p.id] = c - (aS[p.id] ?? 0);
+      prev[p.id] = c - (aS[p.id] ?? 0);
+      system[p.id] = c - (aE[p.id] ?? 0);
     }
-    const soldM = toMap(soldDay);
-    for (const p of products) {
-      otherDay[p.id] = endOfDay[p.id] - startOfDay[p.id] - (recM[p.id] ?? 0) + (soldM[p.id] ?? 0);
-    }
-    const last = dayEnd.reduce(
-      (a: { by: string | null; at: string | null }, r: { by: string; at: string }) => (!a.at || r.at > a.at ? r : a),
-      { by: null, at: null },
-    );
+    const recM = toMap(received);
 
-    // Từng ca: số đếm + đã bán theo đơn của ca đó
-    const ids = shifts.map((s) => s.id);
-    const [counts, sold, notes] = ids.length
-      ? await Promise.all([
-          this.ds.query(
-            `SELECT t.schedule_id AS sid, t.product_id AS pid, t.start_qty AS start, t.fill_qty AS fill, t.end_qty AS "end",
-                    u.full_name AS by, t.updated_at AS at
-               FROM table_counts t LEFT JOIN users u ON u.id = t.updated_by_id WHERE t.schedule_id = ANY($1)`,
-            [ids],
-          ),
-          this.ds.query(
-            `SELECT s.schedule_id AS sid, i.product_id AS pid, SUM(i.quantity)::int AS q
-               FROM orders o JOIN shifts s ON s.id = o.shift_id JOIN order_items i ON i.order_id = o.id
-              WHERE s.schedule_id = ANY($1) AND o.status <> 'CANCELLED'
-              GROUP BY 1, 2`,
-            [ids],
-          ),
-          this.ds.query(`SELECT schedule_id AS sid, note FROM stock_check_notes WHERE schedule_id = ANY($1)`, [ids]),
-        ])
-      : [[], [], []];
-
-    const nowHm = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
-    let prevEnd: Num | null = null;
-    const shiftBlocks = shifts.map((s) => {
-      const mine = counts.filter((c: { sid: number }) => c.sid === s.id);
-      const start: Num = {};
-      const fill: Num = {};
-      const end: Num = {};
-      let by: string | null = null;
-      let at: string | null = null;
-      for (const c of mine) {
-        if (c.start !== null) start[c.pid] = c.start;
-        if (c.fill) fill[c.pid] = c.fill;
-        if (c.end !== null) end[c.pid] = c.end;
-        if (!at || c.at > at) [by, at] = [c.by, c.at];
+    // Đơn nào thuộc ca nào: theo ca của người bán; không có ca → ca đang diễn ra lúc tạo đơn (hoặc ca gần nhất trước đó)
+    const soldBy: Record<number, Num> = Object.fromEntries(ids.map((id) => [id, {}]));
+    const soldNoShift: Num = {};
+    for (const r of sales as { at: string; sid: number | null; pid: number; q: number }[]) {
+      let sid = r.sid && soldBy[r.sid] ? r.sid : null;
+      if (!sid && shifts.length) {
+        const hm = vnHm(new Date(r.at));
+        const started = shifts.filter((s) => s.startTime <= hm);
+        sid = (started[started.length - 1] ?? shifts[0]).id;
       }
-      const soldS = toMap(sold.filter((r: { sid: number }) => r.sid === s.id));
+      const bucket = sid ? soldBy[sid] : soldNoShift;
+      bucket[r.pid] = (bucket[r.pid] ?? 0) + Number(r.q);
+    }
+
+    const nowHm = vnHm(new Date());
+    let carry: Num = {}; // hàng trên bàn chuyển sang ca sau
+    let onTable: Num = {}; // trên bàn bây giờ (sau ca gần nhất đã bắt đầu)
+    const blocks = shifts.map((s, idx) => {
+      const isFirst = idx === 0;
       const status = date < today || (date === today && s.endTime <= nowHm) ? 'past' : date === today && s.startTime <= nowHm ? 'now' : 'future';
-      const block = {
+      const mineAll = (fills as FillRow[]).filter((f) => f.sid === s.id);
+      const mine = mineAll.filter((f) => f.kind === 'FILL');
+      const start: Num = {};
+      for (const f of mineAll) if (f.kind === 'START') start[f.pid] = (start[f.pid] ?? 0) + f.qty;
+      const fillSum: Num = {};
+      for (const f of mine) fillSum[f.pid] = (fillSum[f.pid] ?? 0) + f.qty;
+      const sold = soldBy[s.id];
+      // Ca đầu tiên: đầu ca = số bày ra bàn; ca sau: = còn lại của ca trước
+      const before = isFirst ? start : carry;
+      const total = add(before, fillSum);
+      const after = add(total, sold, -1);
+      const canEdit = isAdmin(user) || (date === today && this.inSchedule(s, user.id));
+      if (status !== 'future') {
+        carry = after;
+        onTable = after;
+      }
+      return {
         scheduleId: s.id,
         label: s.label,
         startTime: s.startTime,
         endTime: s.endTime,
         leadName: s.leadName,
         memberNames: (s.memberNames ?? []).filter((n) => n !== s.leadName),
-        shiftId: s.shiftId,
         status,
+        isFirst,
+        hasStart: Object.keys(start).length > 0,
         mine: this.inSchedule(s, user.id),
-        canEdit: isAdmin(user) || (date === today && this.inSchedule(s, user.id)),
-        start,
-        fill,
-        end,
-        // Ca sau: hàng đầu ca mặc định = số đếm cuối ca trước
-        suggestedStart: prevEnd ?? {},
-        sold: soldS,
-        note: notes.find((n: { sid: number }) => n.sid === s.id)?.note ?? '',
-        updatedBy: by,
-        updatedAt: at,
+        canEdit,
+        before,
+        fill: fillSum,
+        total,
+        sold,
+        after: status === 'future' ? {} : after,
+        fills: mine.map((f) => ({
+          id: f.id,
+          productId: f.pid,
+          qty: f.qty,
+          by: f.by,
+          at: f.at,
+          canDelete: isAdmin(user) || (date === today && f.byId === user.id),
+        })),
       };
-      if (Object.keys(end).length) prevEnd = end;
-      return block;
     });
+
+    const inBox: Num = {};
+    for (const p of products) inBox[p.id] = Math.max(0, system[p.id] - (onTable[p.id] ?? 0));
 
     return {
       date,
@@ -286,17 +293,9 @@ export class DayCheckService {
         endTime: s.endTime,
         names: [s.leadName, ...(s.memberNames ?? []).filter((n) => n !== s.leadName)].filter(Boolean),
       })),
-      day: {
-        prev: startOfDay,
-        received: recM,
-        sold: soldM,
-        other: otherDay,
-        system: endOfDay,
-        endCount: toMap(dayEnd),
-        endBy: last.by,
-        endAt: last.at,
-      },
-      shifts: shiftBlocks,
+      day: { prev, received: recM, system, soldNoShift },
+      now: { onTable, inBox },
+      shifts: blocks,
     };
   }
 
@@ -309,75 +308,86 @@ export class DayCheckService {
     return this.get(warehouseId, date, user);
   }
 
-  /** ②③④ Bảng hàng trên bàn của một ca */
-  async saveTable(scheduleId: number, dto: TableDto, user: AuthUser) {
+  private async scheduleFor(scheduleId: number, user: AuthUser) {
     const [sc] = await this.ds.query(
       `SELECT sc.id, sc.warehouse_id AS "warehouseId", to_char(sc.date, 'YYYY-MM-DD') AS date, sc.kind, sc.lead_id AS "leadId",
+              left(sc.start_time, 5) AS "startTime",
               EXISTS (SELECT 1 FROM shift_schedule_members m WHERE m.schedule_id = sc.id AND m.user_id = $2) AS member
          FROM shift_schedules sc WHERE sc.id = $1 AND sc.published_at IS NOT NULL`,
       [scheduleId, user.id],
     );
     if (!sc || sc.kind !== 'SHIFT') throw new NotFoundException('Không tìm thấy ca');
     if (!isAdmin(user)) {
-      if (sc.leadId !== user.id && !sc.member) throw new ForbiddenException('Chỉ người trong ca này mới ghi được kiểm hàng của ca');
-      if (sc.date !== vnToday()) throw new ForbiddenException('Chỉ ghi được kiểm hàng của ca hôm nay');
+      if (sc.leadId !== user.id && !sc.member) throw new ForbiddenException('Chỉ người trong ca này mới ghi được hàng lên bàn của ca');
+      if (sc.date !== vnToday()) throw new ForbiddenException('Chỉ ghi được cho ca hôm nay');
+    }
+    return sc as { id: number; warehouseId: number; date: string; startTime: string };
+  }
+
+  /** ② Mang hàng lên bàn (bày đầu ca / fill thêm) – mỗi lần ghi là 1 dòng, web tự cộng */
+  async addFills(scheduleId: number, dto: FillDto, user: AuthUser) {
+    const sc = await this.scheduleFor(scheduleId, user);
+    if (sc.date === vnToday() && sc.startTime > vnHm(new Date(Date.now() + 15 * 60_000)) && !isAdmin(user))
+      throw new BadRequestException('Ca chưa tới giờ – 15 phút trước giờ ca mới ghi được');
+    const state = await this.get(sc.warehouseId, sc.date, user);
+    const want: Num = {};
+    for (const l of dto.items) want[l.productId] = (want[l.productId] ?? 0) + l.quantity;
+    for (const [pid, q] of Object.entries(want)) {
+      const box = state.now.inBox[+pid] ?? 0;
+      if (q > box) {
+        const name = state.products.find((p) => p.id === +pid)?.name ?? `#${pid}`;
+        throw new BadRequestException(`${name}: trong thùng chỉ còn ${box} – không mang lên ${q} được. Kiểm tra lại số, hoặc ghi thêm hàng mang tới ở "Đầu ngày".`);
+      }
+    }
+    await this.ds.transaction(async (em) => {
+      for (const [pid, q] of Object.entries(want))
+        await em.query(`INSERT INTO table_fills (schedule_id, product_id, qty, created_by_id, kind) VALUES ($1, $2, $3, $4, 'FILL')`, [scheduleId, +pid, q, user.id]);
+    });
+    this.events.emit({ type: 'stock', warehouseIds: [sc.warehouseId] });
+    return this.get(sc.warehouseId, sc.date, user);
+  }
+
+  /** ① Đầu ca của ca đầu tiên trong ngày: số bày ra bàn (ghi đè, sửa được) */
+  async saveStart(scheduleId: number, dto: QtyLinesDto, user: AuthUser) {
+    const sc = await this.scheduleFor(scheduleId, user);
+    const state = await this.get(sc.warehouseId, sc.date, user);
+    const block = state.shifts.find((b) => b.scheduleId === scheduleId);
+    if (!block?.isFirst) throw new BadRequestException('Ca này nhận hàng của ca trước – chỉ ca đầu tiên trong ngày mới ghi số bày lên bàn. Mang thêm thì ghi ở “Fill thêm”.');
+    for (const l of dto.items) {
+      const total = state.day.system[l.productId] ?? 0;
+      if (l.quantity > total) {
+        const name = state.products.find((p) => p.id === l.productId)?.name ?? `#${l.productId}`;
+        throw new BadRequestException(`${name}: cả điểm chỉ có ${total} – không bày ${l.quantity} được. Thiếu hàng thì ghi thêm ở “Đầu ngày”.`);
+      }
     }
     await this.ds.transaction(async (em) => {
       for (const l of dto.items) {
-        if (l.start === undefined && l.fill === undefined && l.end === undefined) continue;
-        await em.query(
-          `INSERT INTO table_counts (schedule_id, product_id, start_qty, fill_qty, end_qty, updated_by_id, updated_at)
-           VALUES ($1, $2, $3, COALESCE($4, 0), $5, $6, now())
-           ON CONFLICT (schedule_id, product_id) DO UPDATE SET
-             start_qty = CASE WHEN $7 THEN EXCLUDED.start_qty ELSE table_counts.start_qty END,
-             fill_qty  = CASE WHEN $8 THEN EXCLUDED.fill_qty  ELSE table_counts.fill_qty  END,
-             end_qty   = CASE WHEN $9 THEN EXCLUDED.end_qty   ELSE table_counts.end_qty   END,
-             updated_by_id = EXCLUDED.updated_by_id, updated_at = now()`,
-          [
+        await em.query(`DELETE FROM table_fills WHERE schedule_id = $1 AND product_id = $2 AND kind = 'START'`, [scheduleId, l.productId]);
+        if (l.quantity > 0)
+          await em.query(`INSERT INTO table_fills (schedule_id, product_id, qty, created_by_id, kind) VALUES ($1, $2, $3, $4, 'START')`, [
             scheduleId,
             l.productId,
-            l.start ?? null,
-            l.fill ?? null,
-            l.end ?? null,
+            l.quantity,
             user.id,
-            l.start !== undefined,
-            l.fill !== undefined,
-            l.end !== undefined,
-          ],
-        );
-      }
-      if (dto.note !== undefined) {
-        const note = dto.note.trim();
-        if (note)
-          await em.query(
-            `INSERT INTO stock_check_notes (schedule_id, note, updated_by_id, updated_at) VALUES ($1, $2, $3, now())
-             ON CONFLICT (schedule_id) DO UPDATE SET note = EXCLUDED.note, updated_by_id = EXCLUDED.updated_by_id, updated_at = now()`,
-            [scheduleId, note, user.id],
-          );
-        else await em.query(`DELETE FROM stock_check_notes WHERE schedule_id = $1`, [scheduleId]);
+          ]);
       }
     });
     this.events.emit({ type: 'stock', warehouseIds: [sc.warehouseId] });
     return this.get(sc.warehouseId, sc.date, user);
   }
 
-  /** ⑤ Cuối ngày: đếm tổng hàng còn lại ở điểm */
-  async saveDayEnd(warehouseId: number, dto: QtyLinesDto, user: AuthUser) {
-    const date = dto.date && isAdmin(user) ? dto.date : vnToday();
-    const list = await this.schedules(warehouseId, date);
-    if (!this.canEditDay(list, date, user)) throw new ForbiddenException('Chỉ người có lịch trực ở điểm này hôm nay mới ghi được kiểm hàng cuối ngày');
-    if (!dto.items.length) throw new BadRequestException('Chưa có số liệu');
-    await this.ds.transaction(async (em) => {
-      for (const l of dto.items) {
-        await em.query(
-          `INSERT INTO day_end_counts (warehouse_id, date, product_id, qty, updated_by_id, updated_at) VALUES ($1, $2, $3, $4, $5, now())
-           ON CONFLICT (warehouse_id, date, product_id) DO UPDATE SET qty = EXCLUDED.qty, updated_by_id = EXCLUDED.updated_by_id, updated_at = now()`,
-          [warehouseId, date, l.productId, l.quantity, user.id],
-        );
-      }
-    });
-    this.events.emit({ type: 'stock', warehouseIds: [warehouseId] });
-    return this.get(warehouseId, date, user);
+  /** Xoá một lần ghi nhầm (người ghi, trong hôm nay; admin lúc nào cũng được) */
+  async deleteFill(id: number, user: AuthUser) {
+    const [f] = await this.ds.query(
+      `SELECT f.id, f.created_by_id AS "byId", sc.warehouse_id AS "warehouseId", to_char(sc.date, 'YYYY-MM-DD') AS date
+         FROM table_fills f JOIN shift_schedules sc ON sc.id = f.schedule_id WHERE f.id = $1`,
+      [id],
+    );
+    if (!f) throw new NotFoundException('Không tìm thấy lần ghi này');
+    if (!isAdmin(user) && (f.byId !== user.id || f.date !== vnToday())) throw new ForbiddenException('Chỉ người ghi mới xoá được, và chỉ trong hôm nay');
+    await this.ds.query(`DELETE FROM table_fills WHERE id = $1`, [id]);
+    this.events.emit({ type: 'stock', warehouseIds: [f.warehouseId] });
+    return this.get(f.warehouseId, f.date, user);
   }
 }
 
@@ -395,13 +405,18 @@ export class DayCheckController {
     return this.service.saveReceived(warehouseId, dto, user);
   }
 
-  @Put('shift/:scheduleId')
-  table(@Param('scheduleId', ParseIntPipe) scheduleId: number, @Body() dto: TableDto, @CurrentUser() user: AuthUser) {
-    return this.service.saveTable(scheduleId, dto, user);
+  @Put('shift/:scheduleId/start')
+  start(@Param('scheduleId', ParseIntPipe) scheduleId: number, @Body() dto: QtyLinesDto, @CurrentUser() user: AuthUser) {
+    return this.service.saveStart(scheduleId, dto, user);
   }
 
-  @Put(':warehouseId/day-end')
-  dayEnd(@Param('warehouseId', ParseIntPipe) warehouseId: number, @Body() dto: QtyLinesDto, @CurrentUser() user: AuthUser) {
-    return this.service.saveDayEnd(warehouseId, dto, user);
+  @Post('shift/:scheduleId/fills')
+  fills(@Param('scheduleId', ParseIntPipe) scheduleId: number, @Body() dto: FillDto, @CurrentUser() user: AuthUser) {
+    return this.service.addFills(scheduleId, dto, user);
+  }
+
+  @Delete('fills/:id')
+  deleteFill(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthUser) {
+    return this.service.deleteFill(id, user);
   }
 }
