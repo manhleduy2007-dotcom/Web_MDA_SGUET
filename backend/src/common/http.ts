@@ -66,7 +66,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const body = exception.getResponse();
       const message =
         typeof body === 'string' ? body : ((body as { message?: unknown }).message ?? exception.message);
-      return res.status(exception.getStatus()).json({ statusCode: exception.getStatus(), message });
+      // Lỗi có "code" (vd. TABLE_SHORT) giữ nguyên các trường kèm theo để giao diện xử lý riêng
+      const extra = typeof body === 'object' && body && 'code' in body ? (body as Record<string, unknown>) : {};
+      return res.status(exception.getStatus()).json({ ...extra, statusCode: exception.getStatus(), message });
     }
 
     if (exception instanceof QueryFailedError) {

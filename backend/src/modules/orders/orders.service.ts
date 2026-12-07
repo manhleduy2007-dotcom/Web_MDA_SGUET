@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -27,6 +28,7 @@ import { BillsService } from '../bills/bills.module';
 import { normalizeLines, StockLedgerService } from '../inventory/stock-ledger.service';
 import { SettingsService } from '../settings/settings.module';
 import { inShift, resolveSellingShift } from '../shifts/shift-access';
+import { DayCheckService } from '../inventory/day-check';
 import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderQueryDto } from './orders.dto';
 
 export interface SepayPayload {
@@ -65,6 +67,7 @@ export class OrdersService {
     private readonly settings: SettingsService,
     private readonly bills: BillsService,
     private readonly events: EventsService,
+    private readonly dayCheck: DayCheckService,
   ) {}
 
   async create(dto: CreateOrderDto, user: AuthUser) {
@@ -75,6 +78,25 @@ export class OrdersService {
     }
 
     const lines = normalizeLines(dto.items);
+
+    // Nhân sự bán quá số đang trên bàn (quên ghi bày đầu ca / fill) → chặn, bắt ghi trước rồi mới bán.
+    // Kiểm tra TRƯỚC giao dịch: đọc bằng kết nối riêng trong giao dịch sẽ làm cạn pool khi nhiều đơn tới cùng lúc.
+    if (!isAdmin(user)) {
+      const shift = await resolveSellingShift(this.ds.manager, dto.warehouseId, user);
+      if (shift?.scheduleId) {
+        const short = await this.dayCheck.tableShortage(dto.warehouseId, shift.scheduleId, lines, user);
+        if (short)
+          throw new ConflictException({
+            statusCode: 409,
+            code: 'TABLE_SHORT',
+            message: short.isStart
+              ? `Bạn chưa ghi hàng bày lên bàn của ${short.label} – ghi trước rồi bán`
+              : `Trên bàn không đủ: ${short.short.map((x) => `${x.name} còn ${x.onTable}, đang bán ${x.want}`).join('; ')} – có thể bạn quên ghi fill`,
+            ...short,
+          });
+      }
+    }
+
     let created: { id: number; warehouseId: number; status: OrderStatus; shiftId: number | null };
     try {
       created = await this.ds.transaction(async (em) => {

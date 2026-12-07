@@ -178,8 +178,15 @@ async function main() {
   ok(stock1[P1] === stock0[P1] - 13 && stock1[P2] === stock0[P2] - 2, 'Tồn kho giảm đúng bằng số đã bán (món 1: −13, món 2: −2)', `món 1 ${stock0[P1]}→${stock1[P1]}, món 2 ${stock0[P2]}→${stock1[P2]}`);
   ok(dc.now.onTable[P1] === 5 && dc.now.inBox[P1] === stock1[P1] - 5, 'Trên bàn + trong thùng = tồn kho', `bàn ${dc.now.onTable[P1]}, thùng ${dc.now.inBox[P1]}, tồn ${stock1[P1]}`);
 
-  console.log(`${C.b}7. Nhiều người cùng bán quá số tồn${C.x}`);
-  const left = stock1[P2];
+  console.log(`${C.b}7. Bán quá số đang trên bàn (quên ghi fill)${C.x}`);
+  const shortErr = await order(d, P2, 9).then(() => null).catch((e) => e);
+  ok(shortErr?.status === 409 && /quên ghi fill/.test(shortErr.message), 'Trên bàn còn 4 mà bán 9 → bị chặn, báo "quên ghi fill"', shortErr?.message ?? 'không bị chặn');
+  const dc7 = await c.t.get(`/day-check?warehouseId=${wh.id}`);
+  await c.t.post(`/day-check/shift/${ca2.id}/fills`, { items: [{ productId: P2, quantity: dc7.now.inBox[P2] }] });
+  ok((await status(order(d, P2))) === 200, 'Ghi fill xong → bán tiếp được');
+
+  console.log(`${C.b}8. Nhiều người cùng bán quá số tồn${C.x}`);
+  const left = stock1[P2] - 1;
   const burst = await Promise.allSettled(Array.from({ length: left + 4 }, (_, i) => order(i % 2 ? c : d, P2)));
   const sold = burst.filter((r) => r.status === 'fulfilled').length;
   const stock2 = await before();

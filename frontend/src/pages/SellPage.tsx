@@ -29,6 +29,7 @@ import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import QtyStepper from '../components/QtyStepper';
 import { useAuth } from '../hooks/auth';
 import { useCurrentShifts, useMyDuty, useStocks, useWarehouses } from '../hooks/queries';
+import TableShortModal, { tableShortOf, type TableShort } from '../components/TableShortModal';
 import { hm, minutesLeft, SELL_WH_EVENT, SELL_WH_KEY, useCheckIn } from '../hooks/duty';
 import { fileUrl, newRequestId } from '../utils/files';
 import { money, moneyInput } from '../utils/format';
@@ -232,6 +233,8 @@ export default function SellPage() {
     else void submit();
   };
 
+  const [tableShort, setTableShort] = useState<TableShort | null>(null);
+
   const submit = async () => {
     setSubmitting(true);
     try {
@@ -252,7 +255,12 @@ export default function SellPage() {
       if (order.paymentMethod === 'TRANSFER') setPayment({ kind: 'order', id: order.id });
       else message.success(`Đã bán đơn ${order.code} – ${money(order.totalAmount)}`);
     } catch (e) {
-      message.error(errorMessage(e));
+      const short = tableShortOf(e);
+      if (short) {
+        // Quên ghi bày đầu ca / fill → thẻ bắt ghi trước rồi bán tiếp (giỏ hàng giữ nguyên)
+        setCashOpen(false);
+        setTableShort(short);
+      } else message.error(errorMessage(e));
       qc.invalidateQueries({ queryKey: ['stocks'] });
     } finally {
       setSubmitting(false);
@@ -580,6 +588,15 @@ export default function SellPage() {
         </Space>
       </Modal>
 
+      <TableShortModal
+        info={tableShort}
+        warehouseId={warehouseId}
+        onClose={() => setTableShort(null)}
+        onFilled={() => {
+          setTableShort(null);
+          void submit();
+        }}
+      />
       <PaymentModal target={payment} onClose={() => setPayment(null)} />
     </>
   );

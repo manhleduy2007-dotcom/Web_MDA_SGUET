@@ -175,6 +175,21 @@ const LINEUP = [
 const SLOTS = ['SETUP', 'CA1', 'CA2', 'CA3', 'CA4', 'CA5', 'CLEANUP'];
 
 // ======================================================================
+
+// Bày hết hàng của điểm lên bàn cho ca này (ca đầu tiên: ghi "bày đầu ca", ca sau: "fill") – để bán thử không bị chặn
+async function putAllOnTable(client, warehouseId, scheduleId) {
+  const dc = await client.get(`/day-check?warehouseId=${warehouseId}`);
+  const b = dc.shifts.find((x) => x.scheduleId === scheduleId);
+  if (!b) return;
+  if (b.isFirst && !b.hasStart) {
+    const items = dc.products.map((p) => ({ productId: p.id, quantity: Math.max(0, dc.day.system[p.id] ?? 0) })).filter((x) => x.quantity > 0);
+    if (items.length) await client.put(`/day-check/shift/${scheduleId}/start`, { items });
+  } else {
+    const items = dc.products.map((p) => ({ productId: p.id, quantity: dc.now.inBox[p.id] ?? 0 })).filter((x) => x.quantity > 0);
+    if (items.length) await client.post(`/day-check/shift/${scheduleId}/fills`, { items });
+  }
+}
+
 async function main() {
   console.log(`${C.b}Mô phỏng sự kiện Mùa Đông Ấm${C.x}  ${C.d}API: ${API}${C.x}`);
   const started = Date.now();
@@ -430,6 +445,8 @@ async function main() {
   await rejects('Người ngoài lịch bấm "Vào ca" bị chặn', () => as('Trần Gia Khánh').post(`/shifts/${shiftA.id}/join`), 403);
   await rejects('Mở ca thứ 2 cùng lúc ở GD4 bị chặn', () => as('Nguyễn Lê Dũng').post('/shifts', { warehouseId: WH.GD4.id, scheduleId: scGD4b.id, openingCash: 0 }), 409);
   const shiftG3 = await as('Nguyễn Hoàng Hà Anh').post('/shifts', { warehouseId: WH.G3.id, scheduleId: scG3.id, openingCash: 300_000 });
+  await putAllOnTable(as('Phạm Ngọc Mai'), WH.GD4.id, scGD4a.id);
+  await putAllOnTable(as('Nguyễn Hoàng Hà Anh'), WH.G3.id, scG3.id);
   check('G3 mở ca song song với GD4', shiftG3.id > 0);
 
   // ---------------------------------------------------------------- 8
@@ -518,6 +535,7 @@ async function main() {
   check('Ca sau được gợi ý nhận đúng số tiền ca trước bàn giao', ho.suggestedOpeningCash === expectedCash - 10_000, money(ho.suggestedOpeningCash));
   const shiftB = await as('Nguyễn Lê Dũng').post('/shifts', { warehouseId: WH.GD4.id, scheduleId: scGD4b.id, openingCash: ho.suggestedOpeningCash });
   await as('Trần Gia Khánh').post(`/shifts/${shiftB.id}/join`);
+  await putAllOnTable(as('Nguyễn Lê Dũng'), WH.GD4.id, scGD4b.id);
   await rejects('Đỗ Hoàng Đạt (đã nhường ca) vào ca bị chặn', () => as('Đỗ Hoàng Đạt').post(`/shifts/${shiftB.id}/join`), 403);
   const sB = await as('Trần Gia Khánh').post('/orders', { warehouseId: WH.GD4.id, buyerName: 'Khách ca 2', paymentMethod: 'CASH', clientRequestId: randomUUID(), items: [{ productId: others[0].id, quantity: 1 }] });
   check('Người nhận đổi ca vào ca và bán được', sB.status === 'PAID');

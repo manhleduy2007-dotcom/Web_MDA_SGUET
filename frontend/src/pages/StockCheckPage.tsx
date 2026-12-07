@@ -144,6 +144,17 @@ export default function StockCheckPage() {
   };
   const [saving, setSaving] = useState<string | null>(null);
 
+  // Link từ thẻ "trên bàn không đủ": ?s=<ca>&tab=fill → mở đúng ca, đúng bước, cuộn tới
+  const sParam = Number(params.get('s')) || undefined;
+  const tabParam = params.get('tab') as Tab | null;
+  useEffect(() => {
+    if (!data || !sParam) return;
+    if (tabParam) setTabs((t) => ({ ...t, [sParam]: tabParam }));
+    setViewState('cards');
+    setTimeout(() => document.getElementById(`dc-s${sParam}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!data, sParam, tabParam]);
+
   useEffect(() => {
     setRecv({});
     setStartDr({});

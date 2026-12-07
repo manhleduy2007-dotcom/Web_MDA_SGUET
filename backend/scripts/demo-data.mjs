@@ -120,6 +120,7 @@ const TIME_COLS = {
   shifts: ['opened_at', 'closed_at'],
   shift_schedules: ['created_at', 'published_at'],
   notifications: ['created_at'],
+  table_fills: ['created_at'],
 };
 let db;
 const dbNow = async () => (await db.query('SELECT clock_timestamp() AS t')).rows[0].t;
@@ -165,6 +166,21 @@ const SLOTS = [
 ];
 
 // ======================================================================
+
+// Bày hết hàng của điểm lên bàn cho ca này (ca đầu tiên: ghi "bày đầu ca", ca sau: "fill") – để bán thử không bị chặn
+async function putAllOnTable(client, warehouseId, scheduleId) {
+  const dc = await client.get(`/day-check?warehouseId=${warehouseId}`);
+  const b = dc.shifts.find((x) => x.scheduleId === scheduleId);
+  if (!b) return;
+  if (b.isFirst && !b.hasStart) {
+    const items = dc.products.map((p) => ({ productId: p.id, quantity: Math.max(0, dc.day.system[p.id] ?? 0) })).filter((x) => x.quantity > 0);
+    if (items.length) await client.put(`/day-check/shift/${scheduleId}/start`, { items });
+  } else {
+    const items = dc.products.map((p) => ({ productId: p.id, quantity: dc.now.inBox[p.id] ?? 0 })).filter((x) => x.quantity > 0);
+    if (items.length) await client.post(`/day-check/shift/${scheduleId}/fills`, { items });
+  }
+}
+
 async function main() {
   log(`${C.b}Tạo dữ liệu demo 1 tuần – Mùa Đông Ấm${C.x}  ${C.d}API: ${API}${C.x}`);
   let T;
@@ -329,6 +345,7 @@ async function main() {
           stockChecks: items.map((p) => ({ productId: p.id, actualQty: stock[p.id] })),
         });
         await as(mate).post(`/shifts/${sh.id}/join`);
+        await putAllOnTable(as(lead), WH[code].id, sc.id);
         totals.shifts++;
 
         // Bán hàng

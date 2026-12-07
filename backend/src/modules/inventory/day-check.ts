@@ -378,6 +378,30 @@ export class DayCheckService {
     return this.get(sc.warehouseId, sc.date, user);
   }
 
+  /**
+   * Trước khi bán: món nào bán nhiều hơn số đang trên bàn? (nhân sự quên ghi bày đầu ca / fill)
+   * Trả về null nếu đủ, hoặc danh sách món thiếu + ca cần ghi.
+   */
+  async tableShortage(warehouseId: number, scheduleId: number | null, lines: { productId: number; quantity: number }[], user: AuthUser) {
+    if (!scheduleId) return null;
+    const state = await this.get(warehouseId, undefined, user);
+    const block = state.shifts.find((b) => b.scheduleId === scheduleId);
+    if (!block) return null;
+    const want: Num = {};
+    for (const l of lines) want[l.productId] = (want[l.productId] ?? 0) + l.quantity;
+    const short = Object.entries(want)
+      .map(([pid, q]) => ({
+        productId: +pid,
+        name: state.products.find((p) => p.id === +pid)?.name ?? `#${pid}`,
+        onTable: Math.max(0, state.now.onTable[+pid] ?? 0),
+        want: q,
+        inBox: state.now.inBox[+pid] ?? 0,
+      }))
+      .filter((x) => x.want > x.onTable);
+    if (!short.length) return null;
+    return { scheduleId, label: block.label, isStart: block.isFirst && !block.hasStart, short };
+  }
+
   /** Xoá một lần ghi nhầm (người ghi, trong hôm nay; admin lúc nào cũng được) */
   async deleteFill(id: number, user: AuthUser) {
     const [f] = await this.ds.query(
