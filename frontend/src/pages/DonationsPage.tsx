@@ -163,7 +163,8 @@ export default function DonationsPage() {
           pagination={{ current: page, pageSize: 20, total: data?.total, onChange: setPage }}
           columns={[
             { title: 'Thời gian', dataIndex: 'createdAt', render: dateTime },
-            { title: 'Mã', dataIndex: 'code', render: (v) => <Typography.Text code>{v}</Typography.Text> },
+            // Mã chỉ admin cần (đối chiếu sao kê); nhân sự xem mã ở khung chuyển khoản
+            ...(isAdmin ? [{ title: 'Mã', dataIndex: 'code', render: (v: string) => <Typography.Text code>{v}</Typography.Text> }] : []),
             {
               title: 'Người góp',
               dataIndex: 'donorName',

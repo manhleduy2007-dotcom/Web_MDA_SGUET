@@ -426,7 +426,7 @@ export default function ShiftDetailPage() {
           pagination={{ pageSize: 20 }}
           columns={[
             { title: "Giờ", dataIndex: "createdAt", render: time },
-            { title: "Mã", dataIndex: "code" },
+            ...(isAdmin ? [{ title: "Mã", dataIndex: "code" }] : []),
             { title: "Người mua", dataIndex: "buyerName" },
             {
               title: "Mặt hàng",

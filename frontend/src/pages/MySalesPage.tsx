@@ -267,7 +267,7 @@ export default function MySalesPage() {
                                   {isMine(o) ? <span className="ms-me">Máy bạn</span> : <span className="ms-by">{o.createdBy?.fullName ?? '—'}</span>}
                                 </b>
                                 <small>
-                                  {o.code} · {o.items.map((i) => `${i.product.name} ×${i.quantity}`).join(', ')}
+                                  {o.items.map((i) => `${i.product.name} ×${i.quantity}`).join(', ')}
                                 </small>
                                 {o.cancelReason && <small className="danger">Lý do huỷ: {o.cancelReason}</small>}
                               </span>
@@ -300,7 +300,7 @@ export default function MySalesPage() {
                                   <GiftOutlined /> {d.donorName || 'Ẩn danh'}
                                   {isMine(d) ? <span className="ms-me">Máy bạn</span> : <span className="ms-by">{d.createdBy?.fullName ?? '—'}</span>}
                                 </b>
-                                <small>Quyên góp · {d.code}</small>
+                                <small>Quyên góp</small>
                               </span>
                               <span className="ms-amt">
                                 {money(d.amount)}
