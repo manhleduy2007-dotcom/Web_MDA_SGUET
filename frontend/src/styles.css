@@ -2146,3 +2146,71 @@ table.sheet.duty .sheet-ca span {
 .dc-val.auto.neg { background: #fff1f0; border-color: #ffa39e; color: #a8071a; }
 .dc-hint-end { margin: 0; padding: 8px 14px 12px; font-size: 12px; color: #6b4fbb; border-top: 1px solid var(--border-line); }
 .dc-tabs { padding-top: 2px; }
+
+/* Kiểm hàng: việc tiếp theo + dòng thời gian + bảng tổng */
+.dc-next {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding: 14px 16px; border-radius: 16px; margin-bottom: 12px; border: 2px solid;
+}
+.dc-next small { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
+.dc-next b { display: block; font-size: 18px; line-height: 1.3; margin: 2px 0 4px; }
+.dc-next p { margin: 0; font-size: 14px; }
+.dc-next > div { flex: 1 1 260px; min-width: 0; }
+.dc-next.do { background: #fff7e6; border-color: #ffc069; color: #613400; }
+.dc-next.ok { background: #f6ffed; border-color: #95de64; color: #135200; }
+.dc-next.idle { background: #f5f5f5; border-color: #d9d9d9; color: #434343; }
+@media (max-width: 640px) { .dc-next .ant-btn { width: 100%; } }
+.dc-steps button.me { border-color: #ff85c0; }
+.dc-steps em { font-style: normal; font-size: 11px; font-weight: 700; color: #237804; background: #f6ffed; border-radius: 999px; padding: 0 6px; }
+.dc-steps em.me { color: #c41d7f; background: #fff0f6; }
+.dc-viewbar { margin: 4px 0 12px; }
+
+.ov-wrap { background: #fff; border: 1px solid var(--border-soft); border-radius: 16px; overflow: hidden; margin-bottom: 12px; }
+.ov-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ov-wrap { overflow-x: auto; }
+.ov-table th, .ov-table td { padding: 7px 10px; text-align: center; border-bottom: 1px solid var(--border-line); white-space: nowrap; }
+.ov-table thead th { background: #2b2b30; color: #fff; font-size: 13px; font-weight: 700; position: sticky; top: 0; }
+.ov-table th.g { text-align: left; min-width: 96px; vertical-align: top; position: sticky; left: 0; z-index: 2; border-right: 1px solid var(--border-line); }
+.ov-table td.l { text-align: left; color: #4a4a50; font-size: 13px; min-width: 120px; }
+.ov-table td.l small { color: var(--text-muted); }
+.ov-table td.sum, .ov-table th.sum { font-weight: 800; background: #faf7f5; }
+.ov-table thead th.sum { background: #3d3d42; }
+.ov-table td.sold { color: #a8071a; }
+.ov-table tr.res td { font-weight: 800; font-size: 15px; }
+.ov-table td.neg { background: #ff4d4f !important; color: #fff !important; }
+.ov-table tbody th.g b { display: block; font-size: 14px; }
+.ov-table tbody th.g small { display: block; font-size: 11px; font-weight: 500; opacity: .8; }
+.ov-table .tag { display: inline-block; margin: 4px 4px 0 0; font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.7); color: #4a4a50; }
+.ov-table .tag.now { background: #389e0d; color: #fff; }
+.ov-table .tag.me { background: #eb2f96; color: #fff; }
+/* màu theo khối, giống sheet năm trước */
+.ov-day th.g { background: #5b8c00; color: #fff; }
+.ov-day td { background: #fcfff5; }
+.ov-day tr.res td { background: #eef7dc; color: #254000; }
+.ov-shift th.g { background: #722ed1; color: #fff; }
+.ov-shift td { background: #fff; }
+.ov-shift tr.res td { background: #f4efff; color: #22075e; }
+.ov-shift tbody, .ov-shift tr:last-child td, .ov-shift tr:last-child th { border-bottom: 2px solid #d3adf7; }
+.ov-shift.now th.g { background: #389e0d; }
+.ov-shift.now td { background: #f6ffed; }
+.ov-shift.now tr.res td { background: #d9f7be; color: #135200; }
+.ov-shift.future td { color: #9a9a9a; }
+.ov-shift.future th.g { background: #b37feb; }
+.ov-shift.me th.g { box-shadow: inset 4px 0 0 #eb2f96; }
+.ov-end th.g { background: #b5203a; color: #fff; }
+.ov-end td { background: #fff8f8; }
+.ov-end tr.res td { background: #ffe7e9; color: #5c0011; }
+.ov-note { margin: 0; padding: 10px 14px; font-size: 12px; color: var(--text-muted); }
+@media (max-width: 640px) {
+  .ov-table { font-size: 13px; }
+  .ov-table th, .ov-table td { padding: 6px 7px; }
+  .ov-table th.g { min-width: 78px; }
+  .ov-table td.l { min-width: 96px; }
+}
+.ov-table th.g { width: 96px; min-width: 96px; max-width: 96px; white-space: normal; }
+.ov-table td.l, .ov-table thead th.l { position: sticky; left: 96px; z-index: 1; box-shadow: 1px 0 0 var(--border-line); }
+.ov-table thead th.g, .ov-table thead th.l { z-index: 3; }
+@media (max-width: 640px) {
+  .ov-table th.g { width: 72px; min-width: 72px; max-width: 72px; }
+  .ov-table td.l, .ov-table thead th.l { left: 72px; min-width: 92px; }
+}
