@@ -1,15 +1,15 @@
 import { PlusOutlined, QrcodeOutlined, StopOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Form, Input, InputNumber, Modal, Row, Segmented, Select, Space, Tag, Typography } from 'antd';
+import { App, Button, Card, Form, Input, Modal, Row, Segmented, Select, Space, Tag, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { errorMessage, get, post } from '../api/client';
-import type { Donation, DonationStatus, Paginated, PaymentMethod } from '../api/types';
+import type { AppSettings, Donation, DonationStatus, Paginated, PaymentMethod } from '../api/types';
 import BillImage from '../components/BillImage';
 import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import { useAuth } from '../hooks/auth';
-import { useCurrentShifts } from '../hooks/queries';
+import { useMyDuty } from '../hooks/queries';
 import ResponsiveTable from '../components/ResponsiveTable';
-import { dateTime, money, moneyInput, PAYMENT_METHOD } from '../utils/format';
+import { dateTime, donationAmount, PAYMENT_METHOD } from '../utils/format';
 import { newRequestId } from '../utils/files';
 
 const STATUS: Record<DonationStatus, { label: string; color: string }> = {
@@ -18,12 +18,25 @@ const STATUS: Record<DonationStatus, { label: string; color: string }> = {
   CANCELLED: { label: 'Đã huỷ', color: 'default' },
 };
 
+const pointOf = (d: Donation) => {
+  const w = d.warehouse ?? d.shift?.warehouse;
+  if (!w) return null;
+  const code = 'code' in w ? w.code : w.name.split(' – ')[0];
+  return code === 'HL' || /hoà lạc/i.test(w.name) ? 'Hoà Lạc' : code;
+};
+
 export default function DonationsPage() {
   const { user, isAdmin } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
-  const { data: shifts = [] } = useCurrentShifts();
-  const myShifts = isAdmin ? shifts : shifts.filter((s) => s.members.some((m) => m.userId === user?.id));
+  // Điểm nhận: chọn tự do G3 / GD4 / Hoà Lạc
+  const { data: points = [] } = useQuery({ queryKey: ['donations', 'points'], queryFn: () => get<{ id: number; code: string; name: string }[]>('/donations/points') });
+  // Ảnh QR quyên góp cố định (admin tải lên ở Cài đặt → Quỹ quyên góp)
+  const { data: settings } = useQuery({ queryKey: ['settings'], queryFn: () => get<AppSettings>('/settings') });
+  const fund = settings?.funds.DONATION;
+  const { data: duty = [] } = useMyDuty(!isAdmin);
+  const defaultPoint = duty.find((d) => d.selling)?.warehouse.id ?? duty[0]?.warehouse.id ?? points[0]?.id;
+  const pointLabel = (p: { code: string; name: string }) => (p.code === 'HL' ? 'Hoà Lạc' : p.code);
 
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<DonationStatus>();
@@ -56,8 +69,9 @@ export default function DonationsPage() {
       setOpen(false);
       form.resetFields();
       qc.invalidateQueries({ queryKey: ['donations'] });
-      if (d.paymentMethod === 'TRANSFER') setPayment({ kind: 'donation', id: d.id });
-      else message.success(`Đã ghi nhận ${money(d.amount)} tiền mặt. Cảm ơn ${d.donorName}!`);
+      message.success(
+        d.paymentMethod === 'TRANSFER' ? `Đã ghi nhận quyên góp chuyển khoản của ${d.donorName}. Cảm ơn!` : `Đã ghi nhận quyên góp tiền mặt. Cảm ơn ${d.donorName}!`,
+      );
     } catch (e) {
       message.error(errorMessage(e));
     } finally {
@@ -130,18 +144,18 @@ export default function DonationsPage() {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <div>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: '#c41d7f' }}>{money(d.amount)}</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: '#c41d7f' }}>{donationAmount(d.amount)}</div>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{PAYMENT_METHOD[d.paymentMethod]}</div>
                 </div>
                 {d.paymentMethod === 'TRANSFER' && d.billId && <BillImage billId={d.billId} size={48} />}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-                {d.shift ? `Ca #${d.shift.id} · ${d.shift.warehouse.name} · ` : ''}Người nhận: {d.createdBy?.fullName ?? '—'}
+                {pointOf(d) ? `${pointOf(d)} · ` : ''}Người nhận: {d.createdBy?.fullName ?? '—'}
               </div>
               {d.cancelReason && <Typography.Text type="danger" style={{ fontSize: 12 }}>Lý do huỷ: {d.cancelReason}</Typography.Text>}
               {(d.status === 'PENDING_PAYMENT' || (d.status !== 'CANCELLED' && isAdmin)) && (
                 <div className="m-card-actions">
-                  {d.status === 'PENDING_PAYMENT' && (
+                  {d.status === 'PENDING_PAYMENT' && isAdmin && (
                     <Button type="primary" icon={<QrcodeOutlined />} onClick={() => setPayment({ kind: 'donation', id: d.id })}>
                       Xác nhận
                     </Button>
@@ -175,7 +189,7 @@ export default function DonationsPage() {
                 </>
               ),
             },
-            { title: 'Số tiền', dataIndex: 'amount', align: 'right', render: (v) => <b>{money(v)}</b> },
+            { title: 'Số tiền', dataIndex: 'amount', align: 'right', render: (v: number | null) => <b>{donationAmount(v)}</b> },
             { title: 'Hình thức', dataIndex: 'paymentMethod', render: (v: PaymentMethod) => PAYMENT_METHOD[v] },
             {
               title: 'Trạng thái',
@@ -192,7 +206,7 @@ export default function DonationsPage() {
               dataIndex: 'billId',
               render: (v: number | null, d) => (d.paymentMethod !== 'TRANSFER' ? '' : v ? <BillImage billId={v} size={40} /> : '—'),
             },
-            { title: 'Ca', key: 'shift', render: (_, d) => (d.shift ? `#${d.shift.id} · ${d.shift.warehouse.name}` : '—') },
+            { title: 'Điểm nhận', key: 'point', render: (_, d) => pointOf(d) ?? '—' },
             { title: 'Người nhận', dataIndex: ['createdBy', 'fullName'] },
             {
               title: '',
@@ -200,7 +214,7 @@ export default function DonationsPage() {
               fixed: 'right',
               render: (_, d) => (
                 <Space>
-                  {d.status === 'PENDING_PAYMENT' && (
+                  {d.status === 'PENDING_PAYMENT' && isAdmin && (
                     <Button size="small" type="primary" icon={<QrcodeOutlined />} onClick={() => setPayment({ kind: 'donation', id: d.id })}>
                       Xác nhận
                     </Button>
@@ -215,19 +229,24 @@ export default function DonationsPage() {
         />
       </Card>
 
-      <Modal title="Nhận quyên góp" open={open} onCancel={() => setOpen(false)} onOk={submit} okText={method === 'TRANSFER' ? 'Hiện QR quỹ quyên góp' : 'Đã nhận tiền mặt'} confirmLoading={busy} destroyOnHidden>
-        <Form form={form} layout="vertical" preserve={false} initialValues={{ paymentMethod: 'TRANSFER', shiftId: myShifts[0]?.id }}>
-          <Form.Item name="shiftId" label="Ca trực" rules={[{ required: !isAdmin, message: 'Chọn ca trực' }]}>
-            <Select allowClear={isAdmin} placeholder={isAdmin ? 'Không gắn ca' : 'Chọn ca'} options={myShifts.map((s) => ({ value: s.id, label: `#${s.id} · ${s.warehouse.name}` }))} />
+      <Modal
+        title="Nhận quyên góp"
+        open={open}
+        onCancel={() => setOpen(false)}
+        onOk={submit}
+        okText={method === 'TRANSFER' ? 'Ghi nhận quyên góp' : 'Đã nhận tiền mặt'}
+        confirmLoading={busy}
+        destroyOnHidden
+      >
+        <Form form={form} layout="vertical" preserve={false} initialValues={{ paymentMethod: 'TRANSFER', warehouseId: defaultPoint }}>
+          <Form.Item name="warehouseId" label="Điểm nhận" rules={[{ required: !isAdmin, message: 'Chọn điểm nhận' }]}>
+            <Segmented block options={points.map((p) => ({ value: p.id, label: pointLabel(p) }))} />
           </Form.Item>
           <Form.Item name="donorName" label="Người quyên góp" rules={[{ required: true, message: 'Nhập tên' }]}>
-            <Input maxLength={120} />
+            <Input size="large" placeholder="VD: Cô Lan, nhóm bạn K69…" maxLength={120} />
           </Form.Item>
           <Form.Item name="donorPhone" label="SĐT">
-            <Input maxLength={20} inputMode="tel" />
-          </Form.Item>
-          <Form.Item name="amount" label="Số tiền" rules={[{ required: true, message: 'Nhập số tiền' }]}>
-            <InputNumber style={{ width: '100%' }} size="large" min={1000} step={10000} inputMode="numeric" {...moneyInput} addonAfter="đ" />
+            <Input size="large" inputMode="tel" maxLength={20} />
           </Form.Item>
           <Form.Item name="paymentMethod" label="Hình thức">
             <Segmented
@@ -238,8 +257,24 @@ export default function DonationsPage() {
               ]}
             />
           </Form.Item>
+          {method === 'TRANSFER' && (
+            <div className="don-qr">
+              {fund?.qrImageUrl ? (
+                <img src={fund.qrImageUrl} alt="Mã QR quyên góp" />
+              ) : (
+                <div className="don-qr-empty">
+                  <QrcodeOutlined />
+                  <span>Chưa có ảnh QR quyên góp{isAdmin ? ' – thêm ở Cài đặt → Quỹ quyên góp' : ' – báo admin thêm ảnh'}</span>
+                </div>
+              )}
+              <p>
+                Khách quét mã, góp <b>bao nhiêu cũng được</b>
+                {fund?.displayName ? ` · ${fund.displayName}` : ''}
+              </p>
+            </div>
+          )}
           <Form.Item name="note" label="Lời nhắn / ghi chú">
-            <Input maxLength={500} />
+            <Input.TextArea autoSize={{ minRows: 1, maxRows: 3 }} maxLength={500} />
           </Form.Item>
         </Form>
       </Modal>

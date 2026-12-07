@@ -369,8 +369,9 @@ export class OrdersService {
         const d = await em.findOne(Donation, { where: { code }, lock: { mode: 'pessimistic_write' } });
         if (!d) return done('DONATION_NOT_FOUND');
         if (d.status !== DonationStatus.PENDING_PAYMENT) return done(`DONATION_${d.status}`);
-        if (amount < d.amount) return done(`UNDERPAID:${amount}/${d.amount}`);
-        await em.update(Donation, d.id, { status: DonationStatus.CONFIRMED, confirmedAt: new Date(), paymentRef: ref });
+        if (d.amount && amount < d.amount) return done(`UNDERPAID:${amount}/${d.amount}`);
+        // Khoản không ghi số tiền: lấy đúng số tiền nhận được
+        await em.update(Donation, d.id, { status: DonationStatus.CONFIRMED, confirmedAt: new Date(), paymentRef: ref, ...(d.amount ? {} : { amount }) });
         return done('MATCHED', { type: 'donation', id: d.id, status: DonationStatus.CONFIRMED, shiftId: d.shiftId });
       }
 

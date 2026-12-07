@@ -41,3 +41,6 @@ export const MOVEMENT_TYPE: Record<MovementType, { label: string; color: string 
 
 /** "Nguyễn Đức Mạnh" → "M" (chữ đầu của tên gọi) – dùng cho avatar */
 export const initials = (name?: string) => (name?.trim().split(/\s+/).pop()?.[0] ?? '?').toUpperCase();
+
+/** Số tiền quyên góp: không ghi số tiền → "Tuỳ tâm" */
+export const donationAmount = (v: number | null | undefined) => (v ? money(v) : 'Tuỳ tâm');

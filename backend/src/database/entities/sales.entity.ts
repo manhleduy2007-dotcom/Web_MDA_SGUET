@@ -175,6 +175,14 @@ export class Donation {
   @Column({ type: 'varchar', length: 20, unique: true })
   code: string;
 
+  /** Điểm nhận quyên góp (G3 / GD4 / Hoà Lạc) */
+  @Column({ name: 'warehouse_id', type: 'int', nullable: true })
+  warehouseId: number | null;
+
+  @ManyToOne(() => Warehouse, { nullable: true })
+  @JoinColumn({ name: 'warehouse_id' })
+  warehouse: Warehouse | null;
+
   @Index()
   @Column({ name: 'shift_id', type: 'int', nullable: true })
   shiftId: number | null;
@@ -185,8 +193,9 @@ export class Donation {
   @Column({ name: 'donor_phone', type: 'varchar', length: 20, nullable: true })
   donorPhone: string | null;
 
-  @Column({ type: 'int' })
-  amount: number;
+  /** Không bắt buộc: khách quét QR cố định, góp bao nhiêu tuỳ ý */
+  @Column({ type: 'int', nullable: true })
+  amount: number | null;
 
   @Column({ name: 'payment_method', type: 'enum', enum: PaymentMethod })
   paymentMethod: PaymentMethod;

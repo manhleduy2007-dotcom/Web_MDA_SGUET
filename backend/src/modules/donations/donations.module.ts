@@ -56,11 +56,19 @@ class CreateDonationDto {
   @MaxLength(20)
   donorPhone?: string;
 
+  /** Không bắt buộc – khách quét QR cố định, góp bao nhiêu tuỳ ý */
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1000, { message: 'Số tiền tối thiểu 1.000đ' })
   @Max(1_000_000_000)
-  amount: number;
+  amount?: number;
+
+  /** Điểm nhận quyên góp (G3 / GD4 / Hoà Lạc) – chọn tự do */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  warehouseId?: number;
 
   @IsEnum(PaymentMethod)
   paymentMethod: PaymentMethod;
@@ -129,15 +137,34 @@ export class DonationsService {
     let saved: Donation;
     try {
       saved = await this.ds.transaction(async (em) => {
-        const shift = await resolveShiftById(em, dto.shiftId, user);
+        // Chọn điểm nhận: gắn vào ca của mình đang mở ở điểm đó (nếu có), không thì ca đang mở ở điểm đó, không bắt buộc
+        let shiftId: number | null = null;
+        let warehouseId: number | null = dto.warehouseId ?? null;
+        if (dto.shiftId) {
+          const shift = await resolveShiftById(em, dto.shiftId, user);
+          shiftId = shift?.id ?? null;
+          warehouseId = warehouseId ?? shift?.warehouseId ?? null;
+        } else if (warehouseId) {
+          const wh = await em.query(`SELECT id FROM warehouses WHERE id = $1 AND is_active`, [warehouseId]);
+          if (!wh.length) throw new BadRequestException('Điểm nhận không tồn tại');
+          const [s] = await em.query(
+            `SELECT s.id FROM shifts s
+              WHERE s.warehouse_id = $1 AND s.status = 'OPEN'
+              ORDER BY EXISTS (SELECT 1 FROM shift_members m WHERE m.shift_id = s.id AND m.user_id = $2) DESC, s.opened_at DESC
+              LIMIT 1`,
+            [warehouseId, user.id],
+          );
+          shiftId = s?.id ?? null;
+        } else if (!isAdmin(user)) throw new BadRequestException('Vui lòng chọn điểm nhận quyên góp');
         return em.save(
           em.create(Donation, {
             code: await this.uniqueCode(em),
             clientRequestId: dto.clientRequestId ?? null,
-            shiftId: shift?.id ?? null,
+            shiftId,
+            warehouseId,
             donorName: dto.donorName.trim(),
             donorPhone: dto.donorPhone?.trim() || null,
-            amount: dto.amount,
+            amount: dto.amount ?? null,
             paymentMethod: dto.paymentMethod,
             status: isCash ? DonationStatus.CONFIRMED : DonationStatus.PENDING_PAYMENT,
             confirmedById: isCash ? user.id : null,
@@ -161,11 +188,12 @@ export class DonationsService {
   async detail(id: number) {
     const d = await this.ds.getRepository(Donation).findOne({
       where: { id },
-      relations: { createdBy: true, confirmedBy: true, shift: { warehouse: true } },
+      relations: { createdBy: true, confirmedBy: true, shift: { warehouse: true }, warehouse: true },
     });
     if (!d) throw new NotFoundException('Không tìm thấy khoản quyên góp');
     const [payment, bill, general] = await Promise.all([
-      d.paymentMethod === PaymentMethod.TRANSFER && d.status === DonationStatus.PENDING_PAYMENT
+      // QR quyên góp giờ là ảnh cố định (Cài đặt → Quỹ quyên góp), không tạo QR theo từng khoản
+      d.paymentMethod === PaymentMethod.TRANSFER && d.status === DonationStatus.PENDING_PAYMENT && d.amount
         ? this.settings.paymentInfo(FundType.DONATION, d.amount, d.code)
         : null,
       d.paymentMethod === PaymentMethod.TRANSFER ? this.bills.findForRef({ donationId: id }) : null,
@@ -210,6 +238,10 @@ export class DonationsService {
     return this.detail(id);
   }
 
+  points(): Promise<{ id: number; code: string; name: string }[]> {
+    return this.ds.query(`SELECT id, code, name FROM warehouses WHERE is_active AND is_sales_point ORDER BY code = 'HL', name`);
+  }
+
   async list(q: DonationQueryDto, user: AuthUser) {
     const qb = this.ds
       .getRepository(Donation)
@@ -218,7 +250,8 @@ export class DonationsService {
       .leftJoin('d.confirmedBy', 'cu')
       .leftJoin('d.shift', 's')
       .leftJoin('s.warehouse', 'w')
-      .addSelect(['u.id', 'u.fullName', 'cu.id', 'cu.fullName', 's.id', 'w.id', 'w.name'])
+      .leftJoin('d.warehouse', 'dw')
+      .addSelect(['u.id', 'u.fullName', 'cu.id', 'cu.fullName', 's.id', 'w.id', 'w.name', 'dw.id', 'dw.code', 'dw.name'])
       .orderBy('d.createdAt', 'DESC')
       .addOrderBy('d.id', 'DESC');
     if (q.status) qb.andWhere('d.status = :st', { st: q.status });
@@ -277,6 +310,12 @@ export class DonationsController {
   @Get()
   list(@Query() q: DonationQueryDto, @CurrentUser() user: AuthUser) {
     return this.service.list(q, user);
+  }
+
+  /** Các điểm nhận quyên góp – nhân sự chọn tự do G3 / GD4 / Hoà Lạc */
+  @Get('points')
+  points() {
+    return this.service.points();
   }
 
   @Get(':id')

@@ -470,10 +470,10 @@ export class LocationsService {
       this.schedules.list(date, date),
     ]);
     const donations: { warehouseId: number; amount: number }[] = await this.ds.query(
-      `SELECT s.warehouse_id AS "warehouseId", COALESCE(SUM(d.amount), 0)::int AS amount
-       FROM donations d JOIN shifts s ON s.id = d.shift_id
+      `SELECT COALESCE(d.warehouse_id, s.warehouse_id) AS "warehouseId", COALESCE(SUM(d.amount), 0)::int AS amount
+       FROM donations d LEFT JOIN shifts s ON s.id = d.shift_id
        WHERE d.status = 'CONFIRMED' AND d.created_at >= $1 AND d.created_at < $2
-       GROUP BY s.warehouse_id`,
+       GROUP BY 1`,
       [from, to],
     );
     const empty = { orders: 0, revenue: 0, cash: 0, transfer: 0, pendingOrders: 0, bills: 0, transferMissingBills: 0 };

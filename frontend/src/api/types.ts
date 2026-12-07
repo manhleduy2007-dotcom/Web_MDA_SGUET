@@ -272,9 +272,12 @@ export interface Donation {
   shiftId: number | null;
   donorName: string;
   donorPhone: string | null;
-  amount: number;
+  /** Không bắt buộc – khách quét QR cố định, góp tuỳ tâm */
+  amount: number | null;
   paymentMethod: PaymentMethod;
   status: DonationStatus;
+  warehouseId?: number | null;
+  warehouse?: { id: number; code: string; name: string } | null;
   note: string | null;
   createdAt: string;
   confirmedAt: string | null;

@@ -8,7 +8,7 @@ import BillImage from '../components/BillImage';
 import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import { useWarehouses } from '../hooks/queries';
 import dayjs from '../utils/dayjs';
-import { money, ORDER_STATUS, PAYMENT_METHOD, time } from '../utils/format';
+import { donationAmount, money, ORDER_STATUS, PAYMENT_METHOD, time } from '../utils/format';
 
 interface ShiftRef {
   id: number;
@@ -68,7 +68,7 @@ function stats(orders: Order[], donations: Donation[]) {
     transfer: sum(paid.filter((o) => o.paymentMethod === 'TRANSFER')),
     pending: orders.filter((o) => o.status === 'PENDING_PAYMENT').length + donations.filter((d) => d.status === 'PENDING_PAYMENT').length,
     donCount: don.length,
-    donAmount: don.reduce((s, d) => s + d.amount, 0),
+    donAmount: don.reduce((s, d) => s + (d.amount ?? 0), 0),
   };
 }
 
@@ -303,19 +303,13 @@ export default function MySalesPage() {
                                 <small>Quyên góp</small>
                               </span>
                               <span className="ms-amt">
-                                {money(d.amount)}
+                                {donationAmount(d.amount)}
                                 <small>{PAYMENT_METHOD[d.paymentMethod]}</small>
                               </span>
                               <span className="ms-act">
-                                {d.status === 'PENDING_PAYMENT' && isMine(d) ? (
-                                  <Button size="small" type="primary" icon={<QrcodeOutlined />} onClick={() => setPay({ kind: 'donation', id: d.id })}>
-                                    Xác nhận
-                                  </Button>
-                                ) : (
-                                  <Tag color={DONATION_STATUS[d.status].color} style={{ marginInlineEnd: 0 }}>
-                                    {DONATION_STATUS[d.status].label}
-                                  </Tag>
-                                )}
+                                <Tag color={DONATION_STATUS[d.status].color} style={{ marginInlineEnd: 0 }}>
+                                  {DONATION_STATUS[d.status].label}
+                                </Tag>
                               </span>
                             </li>
                           ))}
