@@ -79,7 +79,9 @@ export class EventsController {
   @Post('ticket')
   @HttpCode(200)
   ticket(@CurrentUser() user: AuthUser) {
-    return { ticket: this.events.issueTicket(user.id) };
+    // Serverless (Vercel) không giữ được kết nối SSE lâu dài → bảo trình duyệt tự làm mới định kỳ
+    if (process.env.VERCEL || process.env.LIVE_MODE === 'poll') return { ticket: null, mode: 'poll' as const };
+    return { ticket: this.events.issueTicket(user.id), mode: 'sse' as const };
   }
 
   @Public()

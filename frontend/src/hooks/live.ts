@@ -35,9 +35,11 @@ const POLL_KEYS = ['stocks', 'inventory', 'orders', 'order', 'donations', 'donat
 export function useLiveEvents(enabled: boolean): LiveStatus {
   const qc = useQueryClient();
   const [status, setStatus] = useState<LiveStatus>('connecting');
+  // SSE khi máy chủ giữ được kết nối; serverless / kết nối hay đứt → chuyển hẳn sang tự làm mới định kỳ
+  const [mode, setMode] = useState<'sse' | 'poll'>(POLL ? 'poll' : 'sse');
 
   useEffect(() => {
-    if (!enabled || !POLL) return;
+    if (!enabled || mode !== 'poll') return;
     setStatus(navigator.onLine ? 'online' : 'offline');
     const refresh = () => {
       if (document.visibilityState !== 'visible') return;
@@ -59,14 +61,18 @@ export function useLiveEvents(enabled: boolean): LiveStatus {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [enabled, qc]);
+  }, [enabled, mode, qc]);
 
   useEffect(() => {
-    if (!enabled || POLL) return;
+    if (!enabled || mode !== 'sse') return;
     let es: EventSource | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
     let stopped = false;
+    /** Đã từng mất kết nối → lần nối lại sau đó mới cần làm mới toàn bộ */
+    let wasDown = false;
+    /** Thời điểm các lần đứt kết nối gần đây – đứt liên tục thì bỏ SSE */
+    const drops: number[] = [];
 
     const handle = (e: LiveEvent) => {
       const roster = e.type === 'notification' || e.type === 'availability';
@@ -121,14 +127,19 @@ export function useLiveEvents(enabled: boolean): LiveStatus {
       if (stopped) return;
       setStatus((s) => (s === 'online' ? 'connecting' : s));
       try {
-        const { ticket } = await post<{ ticket: string }>('/events/ticket');
+        const { ticket, mode: serverMode } = await post<{ ticket: string | null; mode?: 'sse' | 'poll' }>('/events/ticket');
         if (stopped) return;
+        if (!ticket || serverMode === 'poll') {
+          setMode('poll');
+          return;
+        }
         es = new EventSource(`${API_BASE}/api/events/stream?ticket=${encodeURIComponent(ticket)}`);
         es.onopen = () => {
           attempt = 0;
           setStatus('online');
-          // Vừa nối lại: làm mới toàn bộ để bù các sự kiện bị lỡ trong lúc mất mạng
-          qc.invalidateQueries();
+          // Nối lại sau khi mất mạng: làm mới dữ liệu đang hiện (không làm mới lần nối đầu tiên)
+          if (wasDown) qc.invalidateQueries({ refetchType: 'active' });
+          wasDown = false;
         };
         es.onmessage = (m) => {
           try {
@@ -148,6 +159,15 @@ export function useLiveEvents(enabled: boolean): LiveStatus {
 
     const scheduleRetry = () => {
       if (stopped) return;
+      wasDown = true;
+      const now = Date.now();
+      drops.push(now);
+      while (drops.length && now - drops[0] > 60_000) drops.shift();
+      if (drops.length >= 3 && navigator.onLine) {
+        // Mạng vẫn có mà kết nối cứ đứt (proxy / serverless cắt) → dùng chế độ tự làm mới
+        setMode('poll');
+        return;
+      }
       setStatus('offline');
       attempt += 1;
       const delay = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
@@ -169,7 +189,7 @@ export function useLiveEvents(enabled: boolean): LiveStatus {
       es?.close();
       window.removeEventListener('online', onOnline);
     };
-  }, [enabled, qc]);
+  }, [enabled, mode, qc]);
 
   return status;
 }
