@@ -1,4 +1,9 @@
 import '@ant-design/v5-patch-for-react-19';
+// Font tự host (không chờ Google Fonts chặn hiển thị); trình duyệt chỉ tải subset cần dùng (unicode-range)
+import '@fontsource/be-vietnam-pro/400.css';
+import '@fontsource/be-vietnam-pro/500.css';
+import '@fontsource/be-vietnam-pro/600.css';
+import '@fontsource/be-vietnam-pro/700.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp, ConfigProvider } from 'antd';
 import viVN from 'antd/es/locale/vi_VN';

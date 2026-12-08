@@ -14,7 +14,9 @@ export const dataSourceOptions: DataSourceOptions = {
   // Serverless (Vercel) + pooler của Supabase: mỗi instance chỉ giữ vài kết nối
   extra: {
     max: Number(process.env.DB_POOL_MAX ?? 10),
-    idleTimeoutMillis: 10_000,
+    // Màn hình tự làm mới mỗi 10 giây: giữ kết nối rảnh lâu hơn chu kỳ đó để khỏi mở lại (TLS + xác thực) mỗi lần
+    idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS ?? 60_000),
+    keepAlive: true,
     connectionTimeoutMillis: 10_000,
   },
 };

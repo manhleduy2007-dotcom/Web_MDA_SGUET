@@ -5,6 +5,9 @@ import { DataSource } from 'typeorm';
 /** Múi giờ để gom số liệu theo ngày */
 export const TZ = 'Asia/Ho_Chi_Minh';
 
+/** Thời gian giữ kết quả bảng điều khiển (ngắn hơn chu kỳ tự làm mới 10 giây của màn hình) */
+const DASHBOARD_CACHE_MS = Number(process.env.DASHBOARD_CACHE_MS ?? 5_000);
+
 export interface ItemStat {
   productId: number;
   name: string;
@@ -64,7 +67,26 @@ export class ReportsService {
     return `($1::timestamptz IS NULL OR ${col} >= $1) AND ($2::timestamptz IS NULL OR ${col} <= $2)`;
   }
 
-  async dashboard(from: string | null, to: string | null) {
+  /**
+   * Bảng điều khiển chạy 9 truy vấn và được mọi máy admin tự làm mới mỗi 10 giây
+   * → giữ kết quả vài giây + gộp các lần gọi trùng lúc (single-flight) để không tính lại song song.
+   */
+  private readonly dashCache = new Map<string, { at: number; value: ReturnType<ReportsService['loadDashboard']> }>();
+
+  dashboard(from: string | null, to: string | null) {
+    const key = `${from ?? ''}|${to ?? ''}`;
+    const now = Date.now();
+    const hit = this.dashCache.get(key);
+    if (hit && now - hit.at < DASHBOARD_CACHE_MS) return hit.value;
+    if (this.dashCache.size > 50) this.dashCache.clear();
+    const value = this.loadDashboard(from, to);
+    this.dashCache.set(key, { at: now, value });
+    // Lỗi thì bỏ khỏi cache để lần sau gọi lại ngay
+    value.catch(() => this.dashCache.get(key)?.value === value && this.dashCache.delete(key));
+    return value;
+  }
+
+  private async loadDashboard(from: string | null, to: string | null) {
     const p = [from, to];
     const r = this.range.bind(this);
     const [totals, donations, byDay, topProducts, byWarehouse, lowStock, pendingTransfers, byHour, emptyPoints] = await Promise.all([

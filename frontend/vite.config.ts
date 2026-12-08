@@ -17,16 +17,8 @@ export default defineConfig({
     proxy: { '/api': 'http://localhost:3000' },
     allowedHosts: TUNNEL_HOSTS,
   },
+  // Không gom cả antd vào 1 file: để bundler tự tách theo trang (lazy) → trang đầu chỉ tải phần antd nó dùng
   build: {
-    chunkSizeWarningLimit: 1500,
-    rollupOptions: {
-      output: {
-        manualChunks(id: string) {
-          if (!id.includes('node_modules')) return undefined;
-          if (/[\\/](antd|@ant-design|rc-[^\\/]+)[\\/]/.test(id)) return 'antd';
-          return 'vendor';
-        },
-      },
-    },
+    chunkSizeWarningLimit: 700,
   },
 });
