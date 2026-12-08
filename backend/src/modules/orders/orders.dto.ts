@@ -12,6 +12,7 @@ import {
   MaxLength,
   MinLength,
   ValidateNested,
+  Matches,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../common/http';
 import { OrderStatus, PaymentMethod } from '../../database/entities';
@@ -98,9 +99,26 @@ export class OrderQueryDto extends PaginationQueryDto {
   @IsISO8601()
   to?: string;
 
+  /** Chỉ đơn không thuộc ca nào (admin bán ngoài ca) */
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  noShift?: boolean;
+
   /** Chỉ đơn do mình tạo */
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   mine?: boolean;
+}
+
+export class OrderDayQueryDto {
+  /** Ngày (giờ VN), YYYY-MM-DD */
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Ngày không hợp lệ' })
+  date: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  warehouseId?: number;
 }

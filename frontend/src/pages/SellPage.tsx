@@ -459,13 +459,13 @@ export default function SellPage() {
               <Empty
                 description={
                   isAdmin
-                    ? 'Điểm này chưa có hàng. Nhập hàng hoặc chuyển kho về điểm này để bắt đầu bán.'
+                    ? 'Điểm này chưa có hàng. Ghi số hàng nhập về điểm này ở Thống kê hàng hoá để bắt đầu bán.'
                     : 'Điểm này chưa có hàng. Nhờ admin nhập hàng về điểm này.'
                 }
               >
                 {isAdmin && (
-                  <Link to="/inventory">
-                    <Button type="primary">Đi tới Kho hàng</Button>
+                  <Link to="/admin/stock-sheet">
+                    <Button type="primary">Đi tới Thống kê hàng hoá</Button>
                   </Link>
                 )}
               </Empty>

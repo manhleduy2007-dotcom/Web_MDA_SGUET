@@ -111,6 +111,17 @@ Khôi phục khi cần: `pg_restore --clean --no-owner -d "<chuỗi kết nối>
 1. `git push` như bình thường → Vercel tự build lại cả 2 project.
 2. Nếu bản mới có migration: chạy lại Bước 2 (chỉ `npm run build` + `npm run migration:run:prod`, **không** chạy seed lần nữa).
 
+## Chạy thử xong → xoá dữ liệu để bán thật
+
+Xoá đơn, ca, lịch, quyên góp, bill, tồn kho và mọi tài khoản trừ những tài khoản giữ lại; giữ mặt hàng, điểm bán, cài đặt:
+
+```bash
+cd backend
+DATABASE_URL="<chuỗi Session pooler, cổng 5432>" DATABASE_SSL=true npm run reset:data -- --keep admin,manh123
+```
+
+Lệnh hỏi lại, gõ `XOA` mới xoá. Sau đó Supabase → Storage → bucket `uploads` → xoá thư mục `private` (ảnh bill thử).
+
 ## Lưu ý
 
 - Gói free của Supabase **tạm dừng project sau 1 tuần không ai dùng** – trước/sau đợt bán vào dashboard 1 lần/tuần, hoặc bấm *Restore* khi nhận email cảnh báo.

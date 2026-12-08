@@ -29,7 +29,7 @@ import { normalizeLines, StockLedgerService } from '../inventory/stock-ledger.se
 import { SettingsService } from '../settings/settings.module';
 import { inShift, resolveSellingShift } from '../shifts/shift-access';
 import { DayCheckService } from '../inventory/day-check';
-import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderQueryDto } from './orders.dto';
+import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderDayQueryDto, OrderQueryDto } from './orders.dto';
 
 export interface SepayPayload {
   id: number | string;
@@ -162,6 +162,100 @@ export class OrdersService {
     return this.detail(created.id);
   }
 
+  /**
+   * Tổng quan 1 ngày cho admin: mọi ca trong lịch ngày đó (kể cả ca chưa ai vào) + nhóm "ngoài ca",
+   * mỗi nhóm có số đơn, tiền mặt, chuyển khoản, đơn CK chờ xác nhận / thiếu bill.
+   */
+  async daySummary(q: OrderDayQueryDto) {
+    const wid = q.warehouseId ?? null;
+    const shifts: {
+      scheduleId: number | null; shiftId: number | null; label: string | null; startTime: string | null; endTime: string | null;
+      warehouseId: number; warehouseCode: string; warehouseName: string; status: string | null; leadName: string | null;
+    }[] = await this.ds.query(
+      `SELECT sc.id AS "scheduleId", s.id AS "shiftId", sc.label, sc.start_time AS "startTime", sc.end_time AS "endTime",
+              w.id AS "warehouseId", w.code AS "warehouseCode", w.name AS "warehouseName", s.status::text AS status, u.full_name AS "leadName"
+         FROM shift_schedules sc
+         JOIN warehouses w ON w.id = sc.warehouse_id
+         LEFT JOIN shifts s ON s.schedule_id = sc.id
+         LEFT JOIN users u ON u.id = s.lead_id
+        WHERE sc.date = $1::date AND ($2::int IS NULL OR sc.warehouse_id = $2)
+       UNION ALL
+       SELECT NULL, s.id, NULL, to_char(s.opened_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI'),
+              to_char(s.closed_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'HH24:MI'),
+              w.id, w.code, w.name, s.status::text, u.full_name
+         FROM shifts s
+         JOIN warehouses w ON w.id = s.warehouse_id
+         LEFT JOIN users u ON u.id = s.lead_id
+        WHERE s.schedule_id IS NULL AND (s.opened_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $1::date
+          AND ($2::int IS NULL OR s.warehouse_id = $2)`,
+      [q.date, wid],
+    );
+    const stats: {
+      shiftId: number | null; warehouseId: number; orders: number; cash: number; transfer: number;
+      cashOrders: number; transferOrders: number; pending: number; missingBills: number; cancelled: number;
+    }[] = await this.ds.query(
+      `SELECT o.shift_id AS "shiftId", o.warehouse_id AS "warehouseId",
+              COUNT(*) FILTER (WHERE o.status <> 'CANCELLED')::int AS orders,
+              COALESCE(SUM(o.total_amount) FILTER (WHERE o.status = 'PAID' AND o.payment_method = 'CASH'), 0)::int AS cash,
+              COALESCE(SUM(o.total_amount) FILTER (WHERE o.status = 'PAID' AND o.payment_method = 'TRANSFER'), 0)::int AS transfer,
+              COUNT(*) FILTER (WHERE o.status <> 'CANCELLED' AND o.payment_method = 'CASH')::int AS "cashOrders",
+              COUNT(*) FILTER (WHERE o.status <> 'CANCELLED' AND o.payment_method = 'TRANSFER')::int AS "transferOrders",
+              COUNT(*) FILTER (WHERE o.status = 'PENDING_PAYMENT')::int AS pending,
+              COUNT(*) FILTER (WHERE o.status = 'PAID' AND o.payment_method = 'TRANSFER'
+                                 AND NOT EXISTS (SELECT 1 FROM payment_bills b WHERE b.order_id = o.id))::int AS "missingBills",
+              COUNT(*) FILTER (WHERE o.status = 'CANCELLED')::int AS cancelled
+         FROM orders o
+        WHERE (o.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $1::date AND ($2::int IS NULL OR o.warehouse_id = $2)
+        GROUP BY o.shift_id, o.warehouse_id`,
+      [q.date, wid],
+    );
+
+    const empty = { orders: 0, cash: 0, transfer: 0, cashOrders: 0, transferOrders: 0, pending: 0, missingBills: 0, cancelled: 0 };
+    type Stats = typeof empty;
+    const add = (a: Stats, b: Stats) => {
+      for (const k of Object.keys(a) as (keyof Stats)[]) a[k] += b[k];
+    };
+    const byShift = new Map(stats.filter((x) => x.shiftId).map((x) => [x.shiftId, x]));
+    const groups = shifts
+      .sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? '') || a.warehouseCode.localeCompare(b.warehouseCode))
+      .map((s) => {
+        const st = s.shiftId ? byShift.get(s.shiftId) : undefined;
+        return {
+          key: s.shiftId ? `s${s.shiftId}` : `p${s.scheduleId}`,
+          shiftId: s.shiftId,
+          label: s.label ?? 'Ca ngoài lịch',
+          startTime: s.startTime,
+          endTime: s.endTime,
+          warehouseId: s.warehouseId,
+          warehouseCode: s.warehouseCode,
+          warehouseName: s.warehouseName,
+          status: s.status as 'OPEN' | 'CLOSED' | null,
+          leadName: s.leadName,
+          stats: st ? { ...empty, ...pick(st) } : { ...empty },
+        };
+      });
+    // Đơn không thuộc ca nào (admin bán ngoài ca)
+    const none = stats.filter((x) => !x.shiftId);
+    if (none.length) {
+      const st = { ...empty };
+      none.forEach((x) => add(st, pick(x)));
+      groups.push({
+        key: 'none', shiftId: null, label: 'Ngoài ca', startTime: null, endTime: null,
+        warehouseId: 0, warehouseCode: '', warehouseName: '', status: null, leadName: null, stats: st,
+      });
+    }
+    const total = { ...empty };
+    stats.forEach((x) => add(total, pick(x)));
+    return { date: q.date, total, groups };
+
+    function pick(x: Stats): Stats {
+      return {
+        orders: x.orders, cash: x.cash, transfer: x.transfer, cashOrders: x.cashOrders, transferOrders: x.transferOrders,
+        pending: x.pending, missingBills: x.missingBills, cancelled: x.cancelled,
+      };
+    }
+  }
+
   async list(q: OrderQueryDto, user: AuthUser) {
     const qb = this.ds
       .getRepository(Order)
@@ -179,6 +273,7 @@ export class OrdersService {
     if (q.paymentMethod) qb.andWhere('o.paymentMethod = :pm', { pm: q.paymentMethod });
     if (q.warehouseId) qb.andWhere('o.warehouseId = :wid', { wid: q.warehouseId });
     if (q.shiftId) qb.andWhere('o.shiftId = :sid', { sid: q.shiftId });
+    if (q.noShift) qb.andWhere('o.shiftId IS NULL');
     if (q.from) qb.andWhere('o.createdAt >= :from', { from: q.from });
     if (q.to) qb.andWhere('o.createdAt <= :to', { to: q.to });
     // Nhân sự chỉ xem đơn mình bán; riêng trang chi tiết ca thì xem được đơn của ca mình có trong đó

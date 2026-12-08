@@ -6,7 +6,6 @@ import {
   RightOutlined,
   ShopOutlined,
   ShoppingOutlined,
-  SwapOutlined,
   WarningFilled,
 } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
@@ -157,14 +156,11 @@ export default function DashboardPage() {
     donations.pendingCount > 0 && (
       <AttentionItem key="d" to="/donations" tone="warning" icon={<GiftOutlined />} text={<>{donations.pendingCount} khoản quyên góp chờ xác nhận</>} />
     ),
-    data.pendingTransfers > 0 && (
-      <AttentionItem key="t" to="/inventory" tone="info" icon={<SwapOutlined />} text={<>{data.pendingTransfers} phiếu chuyển kho đang trên đường, chưa ai bấm nhận</>} />
-    ),
     out.length > 0 && (
-      <AttentionItem key="x" to="/inventory" tone="danger" icon={<WarningFilled />} text={<>{out.length} món đã HẾT ở điểm bán – cần chuyển thêm hàng</>} />
+      <AttentionItem key="x" to="/admin/stock-sheet" tone="danger" icon={<WarningFilled />} text={<>{out.length} món đã HẾT ở điểm bán – cần nhập thêm hàng</>} />
     ),
     low.length > 0 && (
-      <AttentionItem key="l" to="/inventory" tone="warning" icon={<InboxOutlined />} text={<>{low.length} món sắp hết ở điểm bán</>} />
+      <AttentionItem key="l" to="/admin/stock-sheet" tone="warning" icon={<InboxOutlined />} text={<>{low.length} món sắp hết ở điểm bán</>} />
     ),
   ].filter(Boolean);
 
@@ -355,7 +351,7 @@ export default function DashboardPage() {
       <Card
         title="Hàng còn ít tại điểm bán"
         style={{ marginTop: 16 }}
-        extra={<Link to="/inventory">Xem kho</Link>}
+        extra={<Link to="/admin/stock-sheet">Thống kê hàng hoá</Link>}
       >
         {!data.lowStock.length ? (
           <Space style={{ color: 'var(--ok)' }}>

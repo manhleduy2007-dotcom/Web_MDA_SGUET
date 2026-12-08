@@ -14,11 +14,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { SkipThrottle } from '@nestjs/throttler';
 import { timingSafeEqual } from 'crypto';
-import { AuthUser, CurrentUser, Public } from '../../common/auth';
+import { AdminOnly, AuthUser, CurrentUser, Public } from '../../common/auth';
 import { BillsModule } from '../bills/bills.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { SettingsModule } from '../settings/settings.module';
-import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderQueryDto } from './orders.dto';
+import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderDayQueryDto, OrderQueryDto } from './orders.dto';
 import { OrdersService, SepayPayload } from './orders.service';
 
 @Controller('orders')
@@ -33,6 +33,13 @@ export class OrdersController {
   @Get()
   list(@Query() q: OrderQueryDto, @CurrentUser() user: AuthUser) {
     return this.service.list(q, user);
+  }
+
+  /** Admin: tổng quan đơn của 1 ngày, chia theo ca (tiền mặt / chuyển khoản / thiếu bill) */
+  @AdminOnly()
+  @Get('day')
+  day(@Query() q: OrderDayQueryDto) {
+    return this.service.daySummary(q);
   }
 
   /** Lịch sử bán của tôi (đơn + quyên góp), xếp theo ca */

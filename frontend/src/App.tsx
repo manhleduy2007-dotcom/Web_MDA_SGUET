@@ -10,16 +10,13 @@ const OrdersPage = lazy(() => import('./pages/OrdersPage'));
 const StockCheckPage = lazy(() => import('./pages/StockCheckPage'));
 const ShiftsPage = lazy(() => import('./pages/ShiftsPage'));
 const ShiftDetailPage = lazy(() => import('./pages/ShiftDetailPage'));
-const InventoryPage = lazy(() => import('./pages/InventoryPage'));
 const DonationsPage = lazy(() => import('./pages/DonationsPage'));
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
 const ProductsPage = lazy(() => import('./pages/admin/ProductsPage'));
 const StockSheetPage = lazy(() => import('./pages/admin/StockSheetPage'));
-const WarehousesPage = lazy(() => import('./pages/admin/WarehousesPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
 const ReportsPage = lazy(() => import('./pages/admin/ReportsPage'));
-const BillsPage = lazy(() => import('./pages/admin/BillsPage'));
 const RosterPage = lazy(() => import('./pages/admin/RosterPage'));
 const AvailabilityPage = lazy(() => import('./pages/AvailabilityPage'));
 const MyShiftsPage = lazy(() => import('./pages/MyShiftsPage'));
@@ -63,14 +60,11 @@ export default function App() {
         <Route path="/profile" element={<Suspense fallback={<FullSpin />}><ProfilePage /></Suspense>} />
         {[
           ['/dashboard', <DashboardPage />],
-          ['/inventory', <InventoryPage />],
           ['/admin/products', <ProductsPage />],
           ['/admin/stock-sheet', <StockSheetPage />],
-          ['/admin/warehouses', <WarehousesPage />],
           ['/admin/users', <UsersPage />],
           ['/admin/settings', <SettingsPage />],
           ['/admin/reports', <ReportsPage />],
-          ['/admin/bills', <BillsPage />],
           ['/admin/roster', <RosterPage />],
         ].map(([path, el]) => (
           <Route
@@ -84,6 +78,10 @@ export default function App() {
           />
         ))}
       </Route>
+      {/* Trang cũ đã gộp / bỏ */}
+      <Route path="/inventory" element={<Navigate to="/admin/stock-sheet" replace />} />
+      <Route path="/admin/bills" element={<Navigate to="/orders" replace />} />
+      <Route path="/admin/warehouses" element={<Navigate to="/" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

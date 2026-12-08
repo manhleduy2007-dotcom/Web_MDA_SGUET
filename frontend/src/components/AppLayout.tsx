@@ -1,14 +1,11 @@
 import {
   AuditOutlined,
   AppstoreOutlined,
-  BankOutlined,
   BarChartOutlined,
   CalendarOutlined,
   CarryOutOutlined,
   DashboardOutlined,
-  FileImageOutlined,
   GiftOutlined,
-  HomeOutlined,
   KeyOutlined,
   LogoutOutlined,
   MenuOutlined,
@@ -89,10 +86,9 @@ export default function AppLayout() {
             ),
           },
         ]),
-    // Admin: kho hàng lên trước (việc chính là kiểm soát hàng)
+    // Admin: hàng hoá lên trước (việc chính là kiểm soát hàng)
     ...(isAdmin
       ? [
-          { key: "/inventory", icon: <HomeOutlined />, label: "Kho hàng" },
           { key: "/admin/stock-sheet", icon: <TableOutlined />, label: "Thống kê hàng hoá" },
           { key: "/stock-check", icon: <AuditOutlined />, label: "Kiểm hàng các ca" },
           { key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" },
@@ -118,19 +114,9 @@ export default function AppLayout() {
                 label: "Báo cáo",
               },
               {
-                key: "/admin/bills",
-                icon: <FileImageOutlined />,
-                label: "Bill chuyển khoản",
-              },
-              {
                 key: "/admin/products",
                 icon: <AppstoreOutlined />,
                 label: "Mặt hàng",
-              },
-              {
-                key: "/admin/warehouses",
-                icon: <BankOutlined />,
-                label: "Kho / điểm bán",
               },
               { key: "/admin/users", icon: <TeamOutlined />, label: "Nhân sự" },
               {
@@ -191,7 +177,7 @@ export default function AppLayout() {
       : []),
     { key: "/sell", icon: <ShoppingCartOutlined />, label: "Bán hàng" },
     ...(isAdmin
-      ? [{ key: "/inventory", icon: <HomeOutlined />, label: "Kho hàng" }]
+      ? [{ key: "/admin/stock-sheet", icon: <TableOutlined />, label: "Hàng hoá" }]
       : [{ key: "/stock-check", icon: <AuditOutlined />, label: "Kiểm hàng" }]),
     { key: "/orders", icon: <UnorderedListOutlined />, label: "Đơn hàng" },
     ...(isAdmin ? [] : [{ key: "/my-shifts", icon: <CarryOutOutlined />, label: "Lịch trực", dot: availPending }]),

@@ -250,8 +250,13 @@ export default function StockCheckPage() {
                   <div className="dc-row-name">
                     {p.name} <small>{p.unit}</small>
                   </div>
-                  <div className="dc-row-meta">
-                    Tồn hôm qua <b>{n(d.prev, p.id)}</b> · Đầu ngày <b>{totalStart(p.id)}</b>
+                  <div className="dc-row-meta stack">
+                    <span>
+                      Tồn hôm qua: <b>{n(d.prev, p.id)}</b>
+                    </span>
+                    <span>
+                      Số lượng đầu ngày: <b>{totalStart(p.id)}</b>
+                    </span>
                   </div>
                 </div>
                 {data.canEditDay ? (
@@ -684,19 +689,9 @@ export default function StockCheckPage() {
           );
         })}
         <tbody className="ov-end">
-          <tr>
-            <th className="g" rowSpan={3}>
-              {isToday ? 'Bây giờ' : 'Cuối ngày'}
-            </th>
-            <td className="l">Trên bàn</td>
-            {cells((pid) => n(data.now.onTable, pid))}
-          </tr>
-          <tr>
-            <td className="l">Trong thùng</td>
-            {cells((pid) => n(data.now.inBox, pid))}
-          </tr>
           <tr className="res">
-            <td className="l">Tổng còn</td>
+            <th className="g">{isToday ? 'Bây giờ' : 'Cuối ngày'}</th>
+            <td className="l">Còn tại điểm</td>
             {cells((pid) => n(d.system, pid))}
           </tr>
         </tbody>
@@ -736,13 +731,13 @@ export default function StockCheckPage() {
             <small>Hàng còn tại điểm {isToday ? 'lúc này' : 'cuối ngày'}</small>
           </div>
         </header>
-        <ul className="dc-flow">
-          {P.filter((p) => n(d.system, p.id) || n(data.now.onTable, p.id)).map((p) => (
-            <li key={p.id}>
-              <span className="nm">{p.name}</span>
-              <span className="fx">
-                <small>Trên bàn</small> {n(data.now.onTable, p.id)} <small>· Thùng</small> {n(data.now.inBox, p.id)} <small>· Tổng</small> <b>{n(d.system, p.id)}</b>
+        <ul className="dc-left">
+          {P.map((p) => (
+            <li key={p.id} className={n(d.system, p.id) ? undefined : 'zero'}>
+              <span className="nm">
+                {p.name} <small>{p.unit}</small>
               </span>
+              <b>{n(d.system, p.id)}</b>
             </li>
           ))}
         </ul>
