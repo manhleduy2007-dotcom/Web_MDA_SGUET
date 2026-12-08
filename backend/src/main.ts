@@ -22,9 +22,13 @@ async function bootstrap() {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
   // Ảnh public (sản phẩm, QR quỹ). Ảnh bill nằm ở thư mục private, chỉ đọc qua API có đăng nhập.
-  const publicDir = join(app.get(StorageService).root, 'public');
-  mkdirSync(publicDir, { recursive: true });
-  app.useStaticAssets(publicDir, { prefix: '/api/files/public/', index: false, dotfiles: 'deny', maxAge: '7d' });
+  // (Khi lưu ảnh trên Supabase Storage thì không có thư mục – FilesController phục vụ thay.)
+  const storage = app.get(StorageService);
+  if (storage.driver === 'disk') {
+    const publicDir = join(storage.root, 'public');
+    mkdirSync(publicDir, { recursive: true });
+    app.useStaticAssets(publicDir, { prefix: '/api/files/public/', index: false, dotfiles: 'deny', maxAge: '7d' });
+  }
   app.enableCors({
     origin: (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(',').map((s) => s.trim()),
     credentials: false,

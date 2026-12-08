@@ -75,6 +75,8 @@ docker compose exec api node dist/database/seed.js   # chạy 1 lần
 
 API tự chạy migration khi khởi động. Frontend (nginx) phục vụ SPA và chuyển `/api` sang backend.
 
+**Miễn phí trên Vercel + Supabase: xem [DEPLOY_VERCEL_SUPABASE.md](DEPLOY_VERCEL_SUPABASE.md).**
+
 Có thể deploy tách: backend lên Render/Railway (biến `DATABASE_URL`, `DATABASE_SSL=true` nếu DB yêu cầu SSL, `RUN_MIGRATIONS=true`), frontend lên Vercel/Netlify với `VITE_API_URL=https://api-cua-ban` và thêm domain frontend vào `CORS_ORIGINS`.
 
 ## Thanh toán chuyển khoản (2 quỹ MoMo)

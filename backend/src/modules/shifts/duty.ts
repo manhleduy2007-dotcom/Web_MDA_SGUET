@@ -78,6 +78,8 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    // Serverless (Vercel) không có tiến trình chạy nền → việc này do Supabase Cron làm (xem DEPLOY_VERCEL_SUPABASE.md)
+    if (process.env.VERCEL || process.env.DISABLE_INTERNAL_CRON === 'true') return;
     // Tự kết thúc ca quá giờ – chạy mỗi phút (và 1 lần ngay khi khởi động)
     const tick = () => this.autoClose().catch((e) => this.log.error(e?.message ?? e));
     setTimeout(tick, 5_000);
@@ -89,16 +91,9 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
 
   /** Kết thúc các ca theo lịch đã quá giờ kết thúc + GRACE_MIN */
   async autoClose() {
+    // Hàm SQL tạo ở migration AutoCloseFn – Supabase Cron cũng gọi đúng hàm này
     const rows: { id: number; warehouse_id: number }[] = await this.ds.query(
-      `UPDATE shifts s
-          SET status = 'CLOSED',
-              closed_at = ((sc.date + sc.end_time::time) AT TIME ZONE 'Asia/Ho_Chi_Minh') + make_interval(mins => $1),
-              closing_note = COALESCE(s.closing_note, 'Tự kết thúc theo giờ ca')
-         FROM shift_schedules sc
-        WHERE sc.id = s.schedule_id
-          AND s.status = 'OPEN'
-          AND ((sc.date + sc.end_time::time) AT TIME ZONE 'Asia/Ho_Chi_Minh') + make_interval(mins => $1) <= now()
-        RETURNING s.id, s.warehouse_id`,
+      `SELECT id, warehouse_id FROM auto_close_shifts($1)`,
       [GRACE_MIN],
     );
     const list = Array.isArray(rows[0]) ? (rows[0] as unknown as typeof rows) : rows;

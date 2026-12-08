@@ -1,7 +1,24 @@
-import { BadRequestException, Global, Injectable, Logger, Module, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Global,
+  Injectable,
+  Logger,
+  Module,
+  NotFoundException,
+  Param,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { randomUUID } from 'crypto';
+import type { Response } from 'express';
 import { createReadStream, promises as fs } from 'fs';
 import { join, normalize, resolve, sep } from 'path';
+import { Readable } from 'stream';
+import type { ReadableStream as WebReadableStream } from 'stream/web';
+import { Public } from './auth';
 
 export type Visibility = 'public' | 'private';
 
@@ -28,8 +45,61 @@ export interface StoredFile {
   size: number;
 }
 
+const EXT_MIME: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
 /**
- * Lưu file lên ổ đĩa server (thư mục UPLOAD_DIR).
+ * Supabase Storage (khi chạy serverless – Vercel – không có ổ đĩa bền vững).
+ * Bật khi có SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY. Dùng 1 bucket PRIVATE (mặc định "uploads");
+ * mọi lượt đọc đều đi qua API nên ảnh bill vẫn cần đăng nhập như cũ.
+ */
+class SupabaseBucket {
+  constructor(
+    private readonly url: string,
+    private readonly key: string,
+    private readonly bucket: string,
+  ) {}
+
+  private headers(extra: Record<string, string> = {}): Record<string, string> {
+    // Khoá mới (sb_secret_...) chỉ gửi ở header apikey; khoá cũ service_role (JWT) gửi cả Authorization
+    const auth: Record<string, string> = this.key.startsWith('sb_') ? {} : { Authorization: `Bearer ${this.key}` };
+    return { apikey: this.key, ...auth, ...extra };
+  }
+  private objectUrl(key: string, prefix = 'object') {
+    return `${this.url}/storage/v1/${prefix}/${this.bucket}/${key.split('/').map(encodeURIComponent).join('/')}`;
+  }
+
+  async put(key: string, buffer: Buffer, mime: string) {
+    const res = await fetch(this.objectUrl(key), {
+      method: 'POST',
+      headers: this.headers({ 'Content-Type': mime, 'x-upsert': 'false', 'Cache-Control': 'max-age=604800' }),
+      body: new Uint8Array(buffer),
+    });
+    if (!res.ok) throw new Error(`Supabase Storage ${res.status}: ${await res.text()}`);
+  }
+
+  async remove(key: string) {
+    const res = await fetch(`${this.url}/storage/v1/object/${this.bucket}`, {
+      method: 'DELETE',
+      headers: this.headers({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ prefixes: [key] }),
+    });
+    if (!res.ok) throw new Error(`Supabase Storage ${res.status}: ${await res.text()}`);
+  }
+
+  async get(key: string) {
+    const res = await fetch(this.objectUrl(key, 'object/authenticated'), { headers: this.headers() });
+    if (res.status === 400 || res.status === 404) return null;
+    if (!res.ok || !res.body) throw new Error(`Supabase Storage ${res.status}`);
+    const len = Number(res.headers.get('content-length'));
+    return {
+      stream: Readable.fromWeb(res.body as unknown as WebReadableStream<Uint8Array>),
+      size: Number.isFinite(len) && len > 0 ? len : undefined,
+    };
+  }
+}
+
+/**
+ * Lưu file: mặc định lên ổ đĩa server (thư mục UPLOAD_DIR); có cấu hình Supabase thì lên Supabase Storage.
  *  - public/  : ảnh sản phẩm, QR quỹ – phục vụ tĩnh tại /api/files/public/...
  *  - private/ : ảnh bill chuyển khoản – chỉ đọc qua API có đăng nhập
  * Kiểm tra định dạng bằng "magic bytes" chứ không tin Content-Type do client gửi.
@@ -38,6 +108,18 @@ export interface StoredFile {
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
   readonly root = resolve(process.env.UPLOAD_DIR || join(process.cwd(), 'uploads'));
+  private readonly remote =
+    process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? new SupabaseBucket(
+          process.env.SUPABASE_URL.replace(/\/+$/, ''),
+          process.env.SUPABASE_SERVICE_ROLE_KEY,
+          process.env.SUPABASE_BUCKET || 'uploads',
+        )
+      : null;
+
+  get driver() {
+    return this.remote ? 'supabase' : 'disk';
+  }
 
   async saveImage(buffer: Buffer | undefined, visibility: Visibility, folder: string): Promise<StoredFile> {
     if (!buffer?.length) throw new BadRequestException('Chưa chọn ảnh');
@@ -48,6 +130,15 @@ export class StorageService {
     const now = new Date();
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const key = [visibility, folder, month, `${randomUUID()}.${sig.ext}`].join('/');
+    if (this.remote) {
+      try {
+        await this.remote.put(key, buffer, sig.mime);
+      } catch (e) {
+        this.logger.error((e as Error).message);
+        throw new BadRequestException('Không lưu được ảnh, thử lại sau ít phút');
+      }
+      return { key, mimeType: sig.mime, size: buffer.length };
+    }
     const abs = this.absPath(key);
     await fs.mkdir(join(abs, '..'), { recursive: true });
     await fs.writeFile(abs, buffer, { flag: 'wx' });
@@ -57,13 +148,20 @@ export class StorageService {
   async remove(key: string | null | undefined) {
     if (!key) return;
     try {
-      await fs.unlink(this.absPath(key));
+      if (this.remote) await this.remote.remove(key);
+      else await fs.unlink(this.absPath(key));
     } catch (e) {
       this.logger.warn(`Không xoá được file ${key}: ${(e as Error).message}`);
     }
   }
 
-  async openStream(key: string) {
+  async openStream(key: string): Promise<{ stream: Readable; size?: number }> {
+    if (this.remote) {
+      if (key.includes('..')) throw new BadRequestException('Đường dẫn file không hợp lệ');
+      const f = await this.remote.get(key);
+      if (!f) throw new NotFoundException('Không tìm thấy file');
+      return f;
+    }
     const abs = this.absPath(key);
     try {
       const stat = await fs.stat(abs);
@@ -87,6 +185,26 @@ export class StorageService {
   }
 }
 
+/**
+ * Ảnh public (sản phẩm, QR quỹ): /api/files/public/...
+ * Chạy ổ đĩa thì main.ts đã phục vụ tĩnh trước; route này dùng khi lưu trên Supabase Storage.
+ */
+@Controller('files')
+export class FilesController {
+  constructor(private readonly storage: StorageService) {}
+
+  @Public()
+  @SkipThrottle()
+  @Get('public/*path')
+  async publicFile(@Param('path') path: string[] | string, @Res({ passthrough: true }) res: Response) {
+    const rest = Array.isArray(path) ? path.join('/') : path;
+    const key = `public/${rest}`;
+    const { stream, size } = await this.storage.openStream(key);
+    res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    return new StreamableFile(stream, { type: EXT_MIME[key.split('.').pop() ?? ''] ?? 'application/octet-stream', length: size });
+  }
+}
+
 @Global()
-@Module({ providers: [StorageService], exports: [StorageService] })
+@Module({ controllers: [FilesController], providers: [StorageService], exports: [StorageService] })
 export class StorageModule {}

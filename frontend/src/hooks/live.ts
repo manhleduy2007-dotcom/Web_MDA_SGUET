@@ -17,6 +17,15 @@ export type LiveStatus = 'connecting' | 'online' | 'offline';
 const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
 /**
+ * VITE_LIVE_MODE=poll: máy chủ chạy serverless (Vercel) không giữ được kết nối SSE lâu dài
+ * → thay bằng tự làm mới các dữ liệu hay đổi sau mỗi POLL_MS khi tab đang mở.
+ */
+const POLL = import.meta.env.VITE_LIVE_MODE === 'poll';
+const POLL_MS = Number(import.meta.env.VITE_POLL_MS ?? 10_000);
+/** Dữ liệu hay đổi trong lúc bán (danh mục, cài đặt, báo cáo nặng thì không làm mới định kỳ) */
+const POLL_KEYS = ['stocks', 'inventory', 'orders', 'order', 'donations', 'donation', 'duty', 'shifts', 'shift', 'schedules', 'notifications', 'bills', 'dashboard', 'overview'];
+
+/**
  * Kết nối real-time (Server-Sent Events). Máy khác bán hàng / nhập kho → màn hình này
  * tự làm mới dữ liệu liên quan trong ~1 giây. Mất kết nối thì tự nối lại.
  */
@@ -25,7 +34,32 @@ export function useLiveEvents(enabled: boolean): LiveStatus {
   const [status, setStatus] = useState<LiveStatus>('connecting');
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !POLL) return;
+    setStatus(navigator.onLine ? 'online' : 'offline');
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      for (const k of POLL_KEYS) qc.invalidateQueries({ queryKey: [k], refetchType: 'active' });
+    };
+    const t = setInterval(refresh, POLL_MS);
+    const onVisible = () => document.visibilityState === 'visible' && refresh();
+    const onOnline = () => {
+      setStatus('online');
+      refresh();
+    };
+    const onOffline = () => setStatus('offline');
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [enabled, qc]);
+
+  useEffect(() => {
+    if (!enabled || POLL) return;
     let es: EventSource | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let attempt = 0;
