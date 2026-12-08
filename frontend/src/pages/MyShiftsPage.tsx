@@ -226,7 +226,7 @@ export default function MyShiftsPage() {
   const history = (swaps?.outgoing ?? []).filter((r) => r.status !== 'PENDING').slice(0, 8);
 
   return (
-    <div style={{ maxWidth: 760, margin: '0 auto' }}>
+    <div className="sched-page">
       <ScheduleTabs />
       <MemberHero fullName={user?.fullName} next={upcoming[0]} upcomingCount={upcoming.length} pendingRound={pendingRound} />
       <Typography.Text type="secondary" style={{ fontSize: 13, display: 'block', margin: '12px 2px' }}>

@@ -100,15 +100,10 @@ export default function ShiftsPage() {
   }, [schedules]);
   const at = (wid: number, start: string, end: string) =>
     schedules.find((s) => s.kind === 'SHIFT' && s.warehouseId === wid && s.startTime === start && s.endTime === end);
-  const supports = (before: boolean) => schedules.filter((s) => s.kind === 'SUPPORT' && (before ? s.startTime < '12:00' : s.startTime >= '12:00'));
   const nowHm = now.format('HH:mm');
-  // Người thu dọn (18h–18h30) đặt ngang hàng ca kết thúc lúc 18h (Ca 5), như sheet
-  const cleanupRow = (() => {
-    const k = rows.findIndex(([, r]) => r.end === '18:00');
-    return k >= 0 ? k : rows.length - 1;
-  })();
   const rowState = (start: string, end: string) => (!isToday ? (date.isBefore(now, 'day') ? 'past' : 'future') : nowHm >= end ? 'past' : nowHm >= start ? 'now' : 'future');
   const currentRow = isToday ? rows.find(([, r]) => nowHm >= r.start && nowHm < r.end) : undefined;
+  const graceRow = isToday && !currentRow ? rows.find(([, r]) => nowHm >= r.end && nowHm < dayjs(`${dateStr} ${r.end}`).add(15, 'minute').format('HH:mm')) : undefined;
   const people = (s: ScheduleView) => [...(s.lead ? [{ ...s.lead, lead: true }] : []), ...s.members.map((m) => ({ ...m, lead: false }))];
 
   const goCheckIn = async (scheduleId: number) => {
@@ -133,14 +128,16 @@ export default function ShiftsPage() {
   };
 
   return (
-    <>
+    <div className={isAdmin ? undefined : 'sched-page'}>
       <ScheduleTabs />
-      <Row justify="space-between" align="middle" style={{ marginBottom: 14, gap: 12 }}>
+      <Row justify="space-between" align="middle" style={{ marginBottom: 12, gap: 12 }}>
         <div>
-          <Typography.Title level={3} style={{ margin: 0 }}>
+          <Typography.Title level={4} style={{ margin: 0 }}>
             Lịch trực {isToday ? 'hôm nay' : date.format('dddd DD/MM')}
           </Typography.Title>
-          <Typography.Text type="secondary">Ai đang trực ở đâu. Ca tự chuyển theo giờ — tới ca của bạn thì bấm “Vào ca” để bán.</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+            Ca tự chuyển theo giờ — tới ca của bạn thì bấm “Vào ca” để bán.
+          </Typography.Text>
         </div>
         <Space wrap>
           <Space.Compact>
@@ -152,61 +149,73 @@ export default function ShiftsPage() {
         </Space>
       </Row>
 
-      {/* Bây giờ: ca nào đang diễn ra, mỗi điểm ai đang trực */}
-      {isToday && (
-        <div className="duty-now">
-          <div className="duty-now-time">
-            <span>Bây giờ</span>
-            <b>{now.format('HH:mm')}</b>
-            <em>{currentRow ? `${currentRow[1].label} · ${hShort(currentRow[1].start)}–${hShort(currentRow[1].end)}` : 'Ngoài giờ bán'}</em>
-          </div>
+      {/* Bây giờ: mỗi điểm 1 dòng – ai đang trực, đã vào ca chưa. Hôm nay không có lịch thì ẩn */}
+      {isToday && rows.length > 0 && (
+        <section className="dn-card">
+          <header className="dn-head">
+            <span className="dn-clock">{now.format('HH:mm')}</span>
+            <span className="dn-what">
+              {currentRow ? (
+                <>
+                  <b>{currentRow[1].label}</b> · {hShort(currentRow[1].start)}–{hShort(currentRow[1].end)}
+                </>
+              ) : graceRow ? (
+                <>
+                  <b>{graceRow[1].label}</b> · đang bán nốt (tới {dayjs(`${dateStr} ${graceRow[1].end}`).add(15, 'minute').format('HH:mm')})
+                </>
+              ) : (
+                'Ngoài giờ bán'
+              )}
+            </span>
+          </header>
           {points.map((w) => {
             const sc = currentAt(w.id);
             const on = sc?.shift?.status === 'OPEN';
             const pending = sc ? myPending(sc.id) : undefined;
             const others = sc ? sc.members.filter((m) => m.id !== sc.lead?.id).map((m) => m.fullName) : [];
             return (
-              <div key={w.id} className={`duty-now-pt${on ? ' on' : ''}`}>
-                <div className="duty-now-name">
-                  {w.code === 'HL' ? 'Hoà Lạc' : w.code}
-                  <i className={on ? 'dot on' : 'dot'} />
-                </div>
+              <div key={w.id} className={`dn-row${on ? ' on' : ''}`}>
+                <span className="dn-pt">{w.code === 'HL' ? 'Hoà Lạc' : w.code}</span>
                 {sc ? (
-                  <>
-                    <div className="duty-now-lead">
-                      <StarFilled style={{ color: '#d4a106' }} /> {sc.lead?.fullName ?? '(chưa có TC)'}
+                  <div className="dn-body">
+                    <div className="dn-people">
+                      <StarFilled style={{ color: '#d4a106' }} /> <b>{sc.lead?.fullName ?? 'Chưa có trưởng ca'}</b>
+                      {others.length > 0 && <span> · {others.join(', ')}</span>}
                     </div>
-                    <div className="duty-now-mem">{others.join(', ') || '—'}</div>
-                    <div className="duty-now-mem" style={{ marginTop: 2 }}>
-                      {sc.label} · {sc.startTime}–{sc.endTime} · {on ? 'đã vào ca' : 'chưa ai vào ca'}
+                    <div className="dn-meta">
+                      {sc.label} · {sc.startTime}–{sc.endTime}
+                      <span className={`dn-st${on ? ' on' : ''}`}>{on ? 'Đã vào ca' : 'Chưa ai vào ca'}</span>
                     </div>
-                    <Space size={6} style={{ marginTop: 6 }}>
-                      {sc.shift && (
-                        <Link to={`/shifts/${sc.shift.id}`}>
-                          <Button size="small">Chi tiết</Button>
-                        </Link>
-                      )}
-                      {pending && (
-                        <Button size="small" type="primary" loading={busyId === sc.id} icon={<LoginOutlined />} onClick={() => goCheckIn(sc.id)}>
-                          Vào ca
-                        </Button>
-                      )}
-                    </Space>
-                  </>
+                  </div>
                 ) : (
-                  <div className="duty-now-mem">Không có ca lúc này</div>
+                  <div className="dn-body dn-none">Không có ca lúc này</div>
+                )}
+                {sc && (pending || sc.shift) && (
+                  <div className="dn-act">
+                    {pending ? (
+                      <Button type="primary" loading={busyId === sc.id} icon={<LoginOutlined />} onClick={() => goCheckIn(sc.id)}>
+                        Vào ca
+                      </Button>
+                    ) : (
+                      sc.shift && (
+                        <Link to={`/shifts/${sc.shift.id}`}>
+                          <Button>Chi tiết</Button>
+                        </Link>
+                      )
+                    )}
+                  </div>
                 )}
               </div>
             );
           })}
-        </div>
+        </section>
       )}
 
       {/* Bảng lịch trực trong ngày – cùng kiểu bảng Xếp lịch trực */}
       {isLoading ? (
         <Card loading />
       ) : !rows.length ? (
-        <Card>
+        <Card styles={{ body: { padding: '28px 16px' } }}>
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={isAdmin ? 'Ngày này chưa có lịch trực. Xếp ở mục “Xếp lịch trực”.' : 'Ngày này chưa có lịch trực.'}
@@ -219,95 +228,93 @@ export default function ShiftsPage() {
           </Empty>
         </Card>
       ) : (
-        <div className="sheet-day" style={{ marginTop: 14 }}>
-          <table className="sheet duty">
-            <colgroup>
-              <col style={{ width: 124 }} />
-              {points.map((w) => (
-                <col key={w.id} />
-              ))}
-              <col style={{ width: '24%' }} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th className="sheet-date" colSpan={1 + points.length}>
-                  {date.format('dddd · DD/MM')}
-                </th>
-                <th className="sheet-support-h" rowSpan={2}>
-                  HỖ TRỢ
-                  <br />
-                  <span>(7h–8h / 18h–18h30)</span>
-                </th>
-              </tr>
-              <tr>
-                <th className="sheet-ca-h" />
-                {points.map((w) => (
-                  <th key={w.id} className="sheet-wh" title={w.name}>
-                    {w.code === 'HL' ? 'Hoà Lạc' : w.code}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(([k, r], i) => {
-                const rs = rowState(r.start, r.end);
-                const n = Math.max(2, ...points.map((w) => (at(w.id, r.start, r.end) ? people(at(w.id, r.start, r.end)!).length : 0)));
-                return Array.from({ length: n }, (_, j) => (
-                  <tr key={`${k}-${j}`} className={`${j === n - 1 ? 'sheet-ca-end' : ''} drow-${rs}`}>
-                    {j === 0 && (
-                      <th className="sheet-ca" rowSpan={n}>
-                        {r.label}
-                        <span>
-                          {hShort(r.start)} – {hShort(r.end)}
-                        </span>
-                        {rs === 'now' && <em className="duty-live">ĐANG DIỄN RA</em>}
-                      </th>
-                    )}
-                    {points.map((w) => {
-                      const s = at(w.id, r.start, r.end);
-                      if (!s) return <td key={w.id} className="sheet-cell none" />;
-                      const p = people(s)[j];
-                      const st = slotState(s, now);
-                      const tag = st === 'now' && isToday && myPending(s.id) ? { cls: 'st-now', text: 'Bấm vào ca' } : CELL_TAG[st];
-                      const me = p && p.id === user?.id;
-                      return (
-                        <td
-                          key={w.id}
-                          className={`sheet-cell${p?.lead ? ' lead' : ''}${me ? ' me' : ''}`}
-                          role="button"
-                          tabIndex={0}
-                          title={p?.fullName}
-                          onClick={() => clickCell(s)}
-                          onKeyDown={(e) => e.key === 'Enter' && clickCell(s)}
-                        >
-                          {p ? p.fullName : j === 0 ? <span className="sheet-add">Chưa xếp người</span> : ''}
-                          {j === 0 && tag.text && <span className={`duty-st ${tag.cls}`}>{tag.text}</span>}
-                        </td>
-                      );
-                    })}
-                    {j === 0 && (
-                      <td className="sheet-support" rowSpan={n}>
-                        {(i === 0 || i === cleanupRow) && (
-                          <div className="sheet-support-list">
-                            {supports(i === 0)
-                              .filter((sp) => people(sp).length)
-                              .map((sp) => (
-                                <div key={sp.id} className="sheet-support-item filled" title={people(sp).map((x) => x.fullName).join(', ')}>
-                                  {people(sp).map((x) => x.fullName).join(', ')} ({points.find((w) => w.id === sp.warehouseId)?.code ?? ''})
-                                </div>
-                              ))}
-                          </div>
+        <div className="dl-list">
+          {rows.map(([k, r]) => {
+            const rs = rowState(r.start, r.end);
+            return (
+              <section key={k} className={`dl-shift ${rs}`}>
+                <header>
+                  <b>{r.label}</b>
+                  <span>
+                    {hShort(r.start)} – {hShort(r.end)}
+                  </span>
+                  {rs === 'now' && <em className="now">Đang diễn ra</em>}
+                  {rs === 'past' && isToday && <em>Đã qua</em>}
+                </header>
+                {points.map((w) => {
+                  const sc = at(w.id, r.start, r.end);
+                  if (!sc) {
+                    return (
+                      <div key={w.id} className="dl-pt">
+                        <span className="dn-pt">{w.code === 'HL' ? 'Hoà Lạc' : w.code}</span>
+                        <span className="dn-none">Không có ca</span>
+                      </div>
+                    );
+                  }
+                  const ps = people(sc);
+                  const st = slotState(sc, now);
+                  const tag = st === 'now' && isToday && myPending(sc.id) ? { cls: 'st-now', text: 'Bấm vào ca' } : CELL_TAG[st];
+                  const clickable = !!sc.shift || (isToday && !!myPending(sc.id));
+                  return (
+                    <div
+                      key={w.id}
+                      className={`dl-pt${clickable ? ' click' : ''}${ps.some((p) => p.id === user?.id) ? ' mine' : ''}`}
+                      role={clickable ? 'button' : undefined}
+                      tabIndex={clickable ? 0 : undefined}
+                      onClick={() => clickable && clickCell(sc)}
+                      onKeyDown={(e) => clickable && e.key === 'Enter' && clickCell(sc)}
+                    >
+                      <span className="dn-pt">{w.code === 'HL' ? 'Hoà Lạc' : w.code}</span>
+                      <div className="dl-people">
+                        {ps.length ? (
+                          ps.map((p) => (
+                            <span key={p.id} className={`dl-p${p.lead ? ' lead' : ''}${p.id === user?.id ? ' me' : ''}`}>
+                              {p.lead && <StarFilled />}
+                              {p.fullName}
+                              {p.id === user?.id && ' (bạn)'}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="dn-none">Chưa xếp người</span>
                         )}
-                      </td>
-                    )}
-                  </tr>
-                ));
-              })}
-            </tbody>
-          </table>
+                      </div>
+                      {tag.text && <span className={`duty-st ${tag.cls}`}>{tag.text}</span>}
+                    </div>
+                  );
+                })}
+              </section>
+            );
+          })}
+          {schedules.some((x) => x.kind === 'SUPPORT' && people(x).length) && (
+            <section className="dl-shift support">
+              <header>
+                <b>Hỗ trợ</b>
+                <span>Setup sáng · thu dọn cuối ngày</span>
+              </header>
+              {schedules
+                .filter((x) => x.kind === 'SUPPORT' && people(x).length)
+                .sort((a, b) => a.startTime.localeCompare(b.startTime))
+                .map((sp) => (
+                  <div key={sp.id} className={`dl-pt${people(sp).some((p) => p.id === user?.id) ? ' mine' : ''}`}>
+                    <span className="dn-pt">{points.find((w) => w.id === sp.warehouseId)?.code ?? ''}</span>
+                    <div className="dl-people">
+                      <span className="dl-when">
+                        {sp.label} · {hShort(sp.startTime)}–{hShort(sp.endTime)}
+                      </span>
+                      {people(sp).map((p) => (
+                        <span key={p.id} className={`dl-p${p.id === user?.id ? ' me' : ''}`}>
+                          {p.fullName}
+                          {p.id === user?.id && ' (bạn)'}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+            </section>
+          )}
         </div>
       )}
 
-    </>
+    </div>
   );
 }

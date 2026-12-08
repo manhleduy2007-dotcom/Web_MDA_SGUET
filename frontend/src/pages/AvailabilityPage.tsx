@@ -337,7 +337,7 @@ export default function AvailabilityPage() {
   const current = selected ?? ordered[0]?.id;
 
   return (
-    <div style={{ maxWidth: 760, margin: "0 auto", paddingBottom: 80 }}>
+    <div className="sched-page" style={{ paddingBottom: 80 }}>
       <ScheduleTabs />
       <section className="kids-banner" aria-label="Lịch rảnh">
         <div className="member-hero-eyebrow">Lịch rảnh</div>
