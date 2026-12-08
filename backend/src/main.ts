@@ -9,7 +9,10 @@ import { AppModule } from './app.module';
 import { StorageService } from './common/storage';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Serverless (Vercel): mỗi lần khởi động lạnh Nest in ~200 dòng "Mapped route" → chỉ giữ cảnh báo / lỗi
+    logger: process.env.VERCEL ? ['error', 'warn'] : undefined,
+  });
 
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     Logger.warn('JWT_SECRET nên dài tối thiểu 32 ký tự ngẫu nhiên khi chạy production', 'Bootstrap');
