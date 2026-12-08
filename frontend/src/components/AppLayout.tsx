@@ -68,6 +68,7 @@ export default function AppLayout() {
       ? [{ key: "/dashboard", icon: <DashboardOutlined />, label: "Tổng quan" }]
       : []),
     { key: "/sell", icon: <ShoppingCartOutlined />, label: "Bán hàng" },
+    { key: "/donations", icon: <GiftOutlined />, label: "Quyên góp" },
     // Nhân sự: kiểm hàng đầu ngày / từng ca / cuối ngày ngay dưới Bán hàng
     ...(isAdmin ? [] : [{ key: "/stock-check", icon: <AuditOutlined />, label: "Kiểm hàng" }]),
     { key: "/orders", icon: <UnorderedListOutlined />, label: "Đơn hàng" },
@@ -94,7 +95,6 @@ export default function AppLayout() {
           { key: "/shifts", icon: <ScheduleOutlined />, label: "Ca trực" },
         ]
       : []),
-    { key: "/donations", icon: <GiftOutlined />, label: "Quyên góp" },
     ...(isAdmin ? [] : [{ key: "/profile", icon: <IdcardOutlined />, label: "Trang cá nhân" }]),
     ...(isAdmin
       ? [
@@ -176,12 +176,12 @@ export default function AppLayout() {
       ? [{ key: "/dashboard", icon: <DashboardOutlined />, label: "Tổng quan" }]
       : []),
     { key: "/sell", icon: <ShoppingCartOutlined />, label: "Bán hàng" },
+    ...(isAdmin ? [] : [{ key: "/donations", icon: <GiftOutlined />, label: "Quyên góp" }]),
     ...(isAdmin
       ? [{ key: "/admin/stock-sheet", icon: <TableOutlined />, label: "Hàng hoá" }]
       : [{ key: "/stock-check", icon: <AuditOutlined />, label: "Kiểm hàng" }]),
     { key: "/orders", icon: <UnorderedListOutlined />, label: "Đơn hàng" },
     ...(isAdmin ? [] : [{ key: "/my-shifts", icon: <CarryOutOutlined />, label: "Lịch trực", dot: availPending }]),
-    ...(isAdmin ? [] : [{ key: "/donations", icon: <GiftOutlined />, label: "Quyên góp" }]),
   ] as { key: string; icon: React.ReactNode; label: string; dot?: boolean }[];
   const inTabs = tabs.some((t) => t.key === selected);
 
