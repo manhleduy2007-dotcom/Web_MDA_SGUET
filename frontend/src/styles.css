@@ -3,6 +3,7 @@
  * Đối chiếu skill UI UX Pro Max: Flat Design + Accessible, tương phản chữ ≥ 4.5:1, chạm ≥ 44px.
  */
 :root {
+  color-scheme: only light;
   --brand: #b5203a; /* đỏ Mùa Đông Ấm – trắng trên đỏ 6.7:1 */
   --brand-dark: #7a1427;
   --brand-soft: #fff1f3;

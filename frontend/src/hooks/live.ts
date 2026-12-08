@@ -20,7 +20,10 @@ const API_BASE = import.meta.env.VITE_API_URL ?? '';
  * VITE_LIVE_MODE=poll: máy chủ chạy serverless (Vercel) không giữ được kết nối SSE lâu dài
  * → thay bằng tự làm mới các dữ liệu hay đổi sau mỗi POLL_MS khi tab đang mở.
  */
-const POLL = import.meta.env.VITE_LIVE_MODE === 'poll';
+const POLL =
+  import.meta.env.VITE_LIVE_MODE === 'poll' ||
+  // Chạy trên Vercel (backend serverless) mà quên đặt biến → vẫn tự làm mới định kỳ thay vì SSE lỗi liên tục
+  (import.meta.env.VITE_LIVE_MODE !== 'sse' && location.hostname.endsWith('.vercel.app'));
 const POLL_MS = Number(import.meta.env.VITE_POLL_MS ?? 10_000);
 /** Dữ liệu hay đổi trong lúc bán (danh mục, cài đặt, báo cáo nặng thì không làm mới định kỳ) */
 const POLL_KEYS = ['stocks', 'inventory', 'orders', 'order', 'donations', 'donation', 'duty', 'shifts', 'shift', 'schedules', 'notifications', 'bills', 'dashboard', 'overview'];
