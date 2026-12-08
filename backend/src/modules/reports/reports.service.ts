@@ -67,7 +67,7 @@ export class ReportsService {
   async dashboard(from: string | null, to: string | null) {
     const p = [from, to];
     const r = this.range.bind(this);
-    const [totals, donations, byDay, topProducts, byWarehouse, lowStock, pendingTransfers, byHour] = await Promise.all([
+    const [totals, donations, byDay, topProducts, byWarehouse, lowStock, pendingTransfers, byHour, emptyPoints] = await Promise.all([
       this.ds.query(
         `SELECT
            COALESCE(SUM(o.total_amount) FILTER (WHERE o.status = 'PAID'), 0)::bigint AS "revenue",
@@ -134,6 +134,15 @@ export class ReportsService {
          GROUP BY 1 ORDER BY 1`,
         p,
       ),
+      // Điểm bán đang không còn món nào (chưa ghi nhập hàng / bán hết sạch)
+      this.ds.query(
+        `SELECT w.id AS "warehouseId", w.name
+         FROM warehouses w
+         WHERE w.is_active AND w.is_sales_point
+           AND NOT EXISTS (SELECT 1 FROM stocks s JOIN products p ON p.id = s.product_id
+                           WHERE s.warehouse_id = w.id AND p.is_active AND s.quantity > 0)
+         ORDER BY w.name`,
+      ),
     ]);
 
     return {
@@ -143,6 +152,7 @@ export class ReportsService {
       topProducts: topProducts.map(num),
       byWarehouse: byWarehouse.map(num),
       lowStock,
+      emptyPoints: emptyPoints as { warehouseId: number; name: string }[],
       pendingTransfers: pendingTransfers[0].count as number,
       byHour: byHour.map(num),
     };

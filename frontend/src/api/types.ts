@@ -381,6 +381,7 @@ export interface Dashboard {
   topProducts: { productId: number; name: string; unit: string; imageUrl: string | null; quantity: number; revenue: number }[];
   byHour: { hour: number; revenue: number; orders: number }[];
   byWarehouse: { warehouseId: number; name: string; revenue: number; orders: number }[];
+  emptyPoints: { warehouseId: number; name: string }[];
   lowStock: {
     productId: number;
     name: string;

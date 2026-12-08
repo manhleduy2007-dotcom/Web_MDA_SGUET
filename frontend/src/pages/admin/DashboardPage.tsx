@@ -149,7 +149,17 @@ export default function DashboardPage() {
   }, {});
   const periodLabel = preset === 'today' ? 'hôm nay' : preset === '7d' ? '7 ngày qua' : preset === 'all' ? 'từ đầu sự kiện' : 'trong khoảng đã chọn';
 
+  const emptyPoints = data.emptyPoints ?? [];
   const attention = [
+    emptyPoints.length > 0 && (
+      <AttentionItem
+        key="e"
+        to="/admin/stock-sheet"
+        tone="danger"
+        icon={<WarningFilled />}
+        text={<>Chưa có hàng để bán ở {emptyPoints.map((w) => w.name.split(' – ')[0]).join(', ')} – ghi số hàng nhập ở Thống kê hàng hoá</>}
+      />
+    ),
     totals.pendingOrders > 0 && (
       <AttentionItem key="o" to="/orders" tone="warning" icon={<ClockCircleOutlined />} text={<>{totals.pendingOrders} đơn đang chờ khách chuyển khoản ({money(totals.pendingAmount)})</>} />
     ),
@@ -353,9 +363,14 @@ export default function DashboardPage() {
         style={{ marginTop: 16 }}
         extra={<Link to="/admin/stock-sheet">Thống kê hàng hoá</Link>}
       >
+        {emptyPoints.length > 0 && (
+          <Typography.Paragraph type="danger" style={{ marginBottom: 8 }}>
+            <WarningFilled /> Chưa có hàng: {emptyPoints.map((w) => w.name).join(', ')}
+          </Typography.Paragraph>
+        )}
         {!data.lowStock.length ? (
           <Space style={{ color: 'var(--ok)' }}>
-            <CheckCircleFilled /> Các điểm bán đều còn đủ hàng.
+            <CheckCircleFilled /> {emptyPoints.length ? 'Các điểm đã có hàng đều còn đủ.' : 'Các điểm bán đều còn đủ hàng.'}
           </Space>
         ) : (
           <Row gutter={[16, 16]}>
