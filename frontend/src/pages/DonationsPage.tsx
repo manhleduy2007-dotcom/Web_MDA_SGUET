@@ -38,6 +38,7 @@ export default function DonationsPage() {
   const defaultPoint = duty.find((d) => d.selling)?.warehouse.id ?? duty[0]?.warehouse.id ?? points[0]?.id;
   const pointLabel = (p: { code: string; name: string }) => (p.code === 'HL' ? 'Hoà Lạc' : p.code);
 
+  const [qrBig, setQrBig] = useState(false);
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<DonationStatus>();
   const [search, setSearch] = useState('');
@@ -260,7 +261,10 @@ export default function DonationsPage() {
           {method === 'TRANSFER' && (
             <div className="don-qr">
               {fund?.qrImageUrl ? (
-                <img src={fund.qrImageUrl} alt="Mã QR quyên góp" />
+                <button type="button" className="don-qr-btn" onClick={() => setQrBig(true)} aria-label="Phóng to mã QR">
+                  <img src={fund.qrImageUrl} alt="Mã QR quyên góp" />
+                  <span>Chạm để phóng to cho khách quét</span>
+                </button>
               ) : (
                 <div className="don-qr-empty">
                   <QrcodeOutlined />
@@ -277,6 +281,9 @@ export default function DonationsPage() {
             <Input.TextArea autoSize={{ minRows: 1, maxRows: 3 }} maxLength={500} />
           </Form.Item>
         </Form>
+      </Modal>
+      <Modal open={qrBig && !!fund?.qrImageUrl} onCancel={() => setQrBig(false)} footer={null} centered width={520} className="qr-big-modal" title="Quét mã để quyên góp">
+        {fund?.qrImageUrl && <img src={fund.qrImageUrl} alt="Mã QR quyên góp" className="qr-big-img" onClick={() => setQrBig(false)} />}
       </Modal>
 
       <Modal title={`Huỷ ${cancelling?.code ?? ''}`} open={!!cancelling} onCancel={() => setCancelling(null)} onOk={doCancel} okText="Huỷ" okButtonProps={{ danger: true }}>

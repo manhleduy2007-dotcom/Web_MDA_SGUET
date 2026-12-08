@@ -2278,7 +2278,12 @@ html, body { overscroll-behavior-y: none; }
 
 /* Nhận quyên góp: ảnh QR cố định */
 .don-qr { text-align: center; margin: -4px 0 16px; padding: 14px; border: 1px dashed #f3c2cb; border-radius: 14px; background: #fff8f9; }
-.don-qr img { width: 220px; max-width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 10px; background: #fff; }
+.don-qr img { display: block; width: 300px; max-width: 100%; height: auto; margin: 0 auto; border-radius: 12px; background: #fff; }
+.don-qr-btn { all: unset; display: block; width: 100%; cursor: zoom-in; }
+.don-qr-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; border-radius: 12px; }
+.don-qr-btn span { display: block; margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+.qr-big-img { display: block; width: 100%; max-height: 78vh; object-fit: contain; cursor: zoom-out; }
+@media (max-width: 640px) { .qr-big-modal { max-width: calc(100vw - 16px); } }
 .don-qr p { margin: 10px 0 0; font-size: 13px; color: #4a4a50; }
 .don-qr-empty { width: 220px; max-width: 100%; aspect-ratio: 1; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   border-radius: 10px; background: #fff; color: var(--text-muted); font-size: 13px; padding: 16px; }
