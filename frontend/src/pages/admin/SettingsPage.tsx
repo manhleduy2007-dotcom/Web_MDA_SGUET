@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Col, Form, Input, Radio, Row, Select, Space, Switch, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage, get, put } from '../../api/client';
-import type { AppSettings, FundSettings, FundType, QrMode } from '../../api/types';
+import { decodeQrFromFile } from '../../utils/qrDecode';
+import type { AppSettings, FundSettings, FundType, PaymentInfo, QrMode } from '../../api/types';
 import { fileUrl, uploadImage } from '../../utils/files';
 
 /** Một số ngân hàng phổ biến (mã BIN Napas). BVBank dùng cho STK gắn với ví MoMo. */
@@ -36,6 +37,12 @@ function FundCard({ fund, value }: { fund: FundType; value: FundSettings }) {
   const bankBin = Form.useWatch('bankBin', form);
   const accountNo = Form.useWatch('accountNo', form);
   const accountName = Form.useWatch('accountName', form);
+  // QR mẫu đơn 10.000đ do máy chủ tạo – xem đúng QR khách sẽ quét
+  const previewQ = useQuery({
+    queryKey: ['settings', 'preview', fund, value.qrPayload, value.mode],
+    queryFn: () => get<PaymentInfo>(`/settings/funds/${fund}/preview`),
+    enabled: value.mode === 'MOMO_FUND',
+  });
 
   useEffect(() => form.setFieldsValue(value), [value, form]);
 
@@ -57,8 +64,20 @@ function FundCard({ fund, value }: { fund: FundType; value: FundSettings }) {
     if (!file) return;
     setUploading(true);
     try {
+      if (mode === 'MOMO_FUND') {
+        // Đọc mã QR ngay trên máy: lấy nội dung để mỗi đơn tự tạo QR có số tiền
+        const payload = await decodeQrFromFile(file);
+        if (!payload || !payload.startsWith('000201')) {
+          message.error('Không đọc được mã QR trong ảnh – hãy dùng ảnh chụp màn hình "QR góp quỹ" rõ nét');
+          return;
+        }
+        form.setFieldValue('qrPayload', payload);
+      }
+      // Lưu luôn chế độ đang chọn (+ mã QR đọc được) trước khi tải ảnh:
+      // tải ảnh xong form được nạp lại từ máy chủ, chưa lưu thì lựa chọn sẽ mất
+      await put(`/settings/funds/${fund}`, { ...form.getFieldsValue(), mode });
       await uploadImage(`/settings/funds/${fund}/qr-image`, file);
-      message.success('Đã tải ảnh QR');
+      message.success(mode === 'MOMO_FUND' ? 'Đã đọc mã QR – mỗi đơn sẽ tự có QR kèm số tiền' : 'Đã tải ảnh QR');
       qc.invalidateQueries({ queryKey: ['settings'] });
     } catch (e) {
       message.error(errorMessage(e));
@@ -71,9 +90,11 @@ function FundCard({ fund, value }: { fund: FundType; value: FundSettings }) {
   const preview =
     mode === 'VIETQR' && bankBin && accountNo
       ? `https://img.vietqr.io/image/${bankBin}-${encodeURIComponent(accountNo)}-compact2.png?amount=10000&addInfo=MDATEST01&accountName=${encodeURIComponent(accountName ?? '')}`
-      : mode === 'STATIC_QR'
-        ? fileUrl(value.qrImageUrl)
-        : undefined;
+      : mode === 'MOMO_FUND' && value.mode === 'MOMO_FUND' && previewQ.data?.qrUrl
+        ? fileUrl(previewQ.data.qrUrl)
+        : mode === 'STATIC_QR' || mode === 'MOMO_FUND'
+          ? fileUrl(value.qrImageUrl)
+          : undefined;
 
   return (
     <Card title={value.displayName} style={{ height: '100%' }}>
@@ -88,7 +109,8 @@ function FundCard({ fund, value }: { fund: FundType; value: FundSettings }) {
                 optionType="button"
                 buttonStyle="solid"
                 options={[
-                  { value: 'VIETQR', label: 'VietQR (có số tiền)' },
+                  { value: 'MOMO_FUND', label: 'QR quỹ MoMo (có số tiền)' },
+                  { value: 'VIETQR', label: 'VietQR ngân hàng' },
                   { value: 'STATIC_QR', label: 'Ảnh QR tĩnh' },
                   { value: 'NONE', label: 'Chưa dùng' },
                 ]}
@@ -115,7 +137,22 @@ function FundCard({ fund, value }: { fund: FundType; value: FundSettings }) {
                 </Form.Item>
               </>
             )}
-            {mode === 'STATIC_QR' && (
+            {mode === 'MOMO_FUND' && (
+              <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>
+                Tải ảnh chụp màn hình <b>“QR góp quỹ”</b> của quỹ trong MoMo. Web đọc mã đó và tạo cho mỗi đơn một QR riêng
+                có sẵn <b>số tiền</b> và <b>mã đơn</b> – khách quét là chuyển, không phải gõ.
+                {value.mode === 'MOMO_FUND' && value.accountNo && (
+                  <>
+                    {' '}
+                    Đang dùng: <b>{value.accountNo}</b>.
+                  </>
+                )}
+              </Typography.Paragraph>
+            )}
+            <Form.Item name="qrPayload" hidden>
+              <Input />
+            </Form.Item>
+            {(mode === 'STATIC_QR' || mode === 'MOMO_FUND') && (
               <Form.Item label="Ảnh QR (VD: “QR góp quỹ” trong MoMo)">
                 <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => upload(e.target.files?.[0])} />
                 <Button icon={<UploadOutlined />} loading={uploading} onClick={() => fileRef.current?.click()}>
@@ -123,7 +160,7 @@ function FundCard({ fund, value }: { fund: FundType; value: FundSettings }) {
                 </Button>
               </Form.Item>
             )}
-            <Form.Item name="fundLink" label="Link xem quỹ (để nhân sự mở kiểm tra số dư)" rules={[{ type: 'url', message: 'Link phải bắt đầu bằng https://' }]}>
+            <Form.Item name="fundLink" label="Link xem quỹ (không bắt buộc)" rules={[{ type: 'url', message: 'Link phải bắt đầu bằng https://' }]}>
               <Input placeholder="https://…" />
             </Form.Item>
             <Button type="primary" onClick={save} loading={busy}>
@@ -132,7 +169,7 @@ function FundCard({ fund, value }: { fund: FundType; value: FundSettings }) {
           </Form>
         </Col>
         <Col xs={24} md={10}>
-          <Typography.Text type="secondary">Xem trước</Typography.Text>
+          <Typography.Text type="secondary">{mode === 'MOMO_FUND' && value.mode === 'MOMO_FUND' ? 'Xem trước – đơn thử 10.000đ' : 'Xem trước'}</Typography.Text>
           {preview ? (
             <div className="qr-box" style={{ marginTop: 8 }}>
               <img src={preview} alt="QR xem trước" />
@@ -175,10 +212,11 @@ export default function SettingsPage() {
         message="Hai quỹ MoMo do lead tài chính quản lý"
         description={
           <>
-            <b>Ảnh QR tĩnh</b>: tải ảnh “QR góp quỹ” trong MoMo lên – khách quét rồi tự nhập số tiền và mã đơn (web hiển thị sẵn để đọc cho khách).
+            <b>QR quỹ MoMo (có số tiền)</b> – khuyên dùng cho quỹ bán hàng: tải ảnh “QR góp quỹ” một lần, mỗi đơn tự có QR riêng kèm số tiền + mã đơn.
             <br />
-            <b>VietQR</b>: QR có sẵn số tiền + nội dung, khách chỉ cần quét. Cần số tài khoản ngân hàng nhận tiền (ví MoMo có STK tương ứng tại BVBank,
-            xem trong mục “QR nhận tiền” của MoMo). Nên chuyển thử 1.000đ để kiểm tra trước khi dùng.
+            <b>Ảnh QR tĩnh</b> – dùng cho quỹ quyên góp: khách quét rồi tự nhập số tiền (góp bao nhiêu cũng được).
+            <br />
+            <b>VietQR ngân hàng</b> – khi nhận tiền vào tài khoản ngân hàng thường (nhập ngân hàng + số tài khoản).
           </>
         }
       />

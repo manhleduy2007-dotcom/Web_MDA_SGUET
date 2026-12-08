@@ -19,17 +19,21 @@ import { Repository } from 'typeorm';
 import { AdminOnly } from '../../common/auth';
 import { EventsService } from '../../common/events';
 import { MAX_IMAGE_BYTES, StorageService } from '../../common/storage';
+import { inspectVietQr, vietQrWithAmount } from '../../common/vietqr';
+import * as QRCode from 'qrcode';
 import { FundType, Setting } from '../../database/entities';
 
 /**
  * Cách hiển thị QR thanh toán của mỗi quỹ:
  *  - VIETQR    : tạo QR VietQR có sẵn số tiền + nội dung (cần mã BIN + số tài khoản).
  *                Quỹ nhóm MoMo dùng được nếu lấy được số TK tương ứng trong "QR góp quỹ".
+ *  - MOMO_FUND : tải ảnh "QR góp quỹ" MoMo (hoặc bất kỳ VietQR tĩnh) → mỗi đơn tự tạo QR có sẵn số tiền + mã đơn.
  *  - STATIC_QR : hiển thị ảnh QR cố định (VD ảnh "QR góp quỹ" MoMo) + số tiền, mã đơn để khách tự nhập.
  *  - NONE      : chưa cấu hình.
  */
 export enum QrMode {
   VIETQR = 'VIETQR',
+  MOMO_FUND = 'MOMO_FUND',
   STATIC_QR = 'STATIC_QR',
   NONE = 'NONE',
 }
@@ -61,7 +65,13 @@ export class FundSettingsDto {
   @MaxLength(100)
   accountName?: string;
 
-  /** Link xem quỹ (MoMo) để nhân sự mở kiểm tra biến động số dư */
+  /** Nội dung mã QR tĩnh của quỹ (đọc từ ảnh "QR góp quỹ") – dùng cho MOMO_FUND */
+  @ValidateIf((o: FundSettingsDto) => o.mode === QrMode.MOMO_FUND || !!o.qrPayload)
+  @IsString({ message: 'Hãy tải ảnh QR góp quỹ của MoMo lên' })
+  @MaxLength(400)
+  qrPayload?: string;
+
+  /** Link xem quỹ (MoMo) */
   @IsOptional()
   @ValidateIf((o: FundSettingsDto) => !!o.fundLink)
   @IsUrl({ protocols: ['http', 'https'], require_protocol: true }, { message: 'Link quỹ phải bắt đầu bằng https://' })
@@ -84,6 +94,8 @@ export interface FundSettings {
   accountName: string;
   fundLink: string;
   qrImageUrl: string | null;
+  /** Nội dung mã QR tĩnh (MOMO_FUND) */
+  qrPayload: string;
 }
 
 export interface GeneralSettings {
@@ -143,11 +155,21 @@ export class SettingsService {
       accountName: v.accountName ?? '',
       fundLink: v.fundLink ?? '',
       qrImageUrl: v.qrImageKey ? this.storage.publicUrl(v.qrImageKey) : null,
+      qrPayload: v.qrPayload ?? '',
     };
   }
 
   async updateFund(fund: FundType, dto: FundSettingsDto) {
     const current = (await this.readJson<Record<string, unknown>>(FUND_KEY(fund))) ?? {};
+    const qrPayload = dto.qrPayload?.trim() || (current.qrPayload as string | undefined) || '';
+    let qrAccount: { bankBin: string; accountNo: string } | null = null;
+    if (dto.mode === QrMode.MOMO_FUND || dto.qrPayload) {
+      try {
+        qrAccount = inspectVietQr(qrPayload);
+      } catch (e) {
+        throw new BadRequestException((e as Error).message);
+      }
+    }
     const next = {
       ...current,
       mode: dto.mode,
@@ -157,6 +179,11 @@ export class SettingsService {
       accountNo: dto.accountNo?.trim() ?? '',
       accountName: dto.accountName?.trim().toUpperCase() ?? '',
       fundLink: dto.fundLink?.trim() ?? '',
+      qrPayload,
+      // QR quỹ MoMo: số TK + ngân hàng lấy từ chính mã QR (để hiện cho khách đọc)
+      ...(dto.mode === QrMode.MOMO_FUND && qrAccount
+        ? { bankBin: qrAccount.bankBin, accountNo: qrAccount.accountNo, bankName: qrAccount.bankBin === '971025' ? 'MoMo' : (dto.bankName?.trim() ?? '') }
+        : {}),
     };
     await this.writeJson(FUND_KEY(fund), next);
     return this.getFund(fund);
@@ -190,7 +217,20 @@ export class SettingsService {
       if (s.accountName) params.set('accountName', s.accountName);
       qrUrl = `https://img.vietqr.io/image/${s.bankBin}-${encodeURIComponent(s.accountNo)}-compact2.png?${params}`;
       qrHasAmount = true;
-    } else if (s.mode === QrMode.STATIC_QR && s.qrImageUrl) {
+    } else if (s.mode === QrMode.MOMO_FUND && s.qrPayload) {
+      try {
+        qrUrl = await QRCode.toDataURL(vietQrWithAmount(s.qrPayload, amount, content), {
+          errorCorrectionLevel: 'M',
+          margin: 2,
+          width: 512,
+        });
+        qrHasAmount = true;
+      } catch {
+        // Mã lỗi → quay về ảnh QR gốc, khách tự nhập số tiền + mã đơn
+        qrUrl = s.qrImageUrl;
+      }
+    }
+    if (!qrUrl && (s.mode === QrMode.STATIC_QR || s.mode === QrMode.MOMO_FUND) && s.qrImageUrl) {
       qrUrl = s.qrImageUrl;
     }
     return {
@@ -263,6 +303,13 @@ export class SettingsController {
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES } }))
   uploadFundQr(@Param('fund', new ParseEnumPipe(FundType)) fund: FundType, @UploadedFile() file?: Express.Multer.File) {
     return this.service.uploadFundQr(fund, file);
+  }
+
+  /** Xem trước QR của quỹ với đơn thử 10.000đ */
+  @AdminOnly()
+  @Get('funds/:fund/preview')
+  preview(@Param('fund', new ParseEnumPipe(FundType)) fund: FundType) {
+    return this.service.paymentInfo(fund, 10000, 'MDATEST01');
   }
 
   @AdminOnly()

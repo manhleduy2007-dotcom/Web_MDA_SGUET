@@ -5,7 +5,7 @@ export type ShiftStatus = 'OPEN' | 'CLOSED';
 export type TransferStatus = 'IN_TRANSIT' | 'RECEIVED' | 'CANCELLED';
 export type DonationStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'CANCELLED';
 export type FundType = 'SALES' | 'DONATION';
-export type QrMode = 'VIETQR' | 'STATIC_QR' | 'NONE';
+export type QrMode = 'VIETQR' | 'MOMO_FUND' | 'STATIC_QR' | 'NONE';
 export type MovementType =
   | 'RECEIPT'
   | 'TRANSFER_OUT'
@@ -301,6 +301,8 @@ export interface FundSettings {
   accountName: string;
   fundLink: string;
   qrImageUrl: string | null;
+  /** Nội dung mã QR tĩnh đọc từ ảnh (chế độ MOMO_FUND) */
+  qrPayload: string;
 }
 
 export interface AppSettings {
