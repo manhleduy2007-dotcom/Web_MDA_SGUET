@@ -35,7 +35,11 @@ class HealthController {
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    TypeOrmModule.forRoot({ ...dataSourceOptions, migrationsRun: process.env.RUN_MIGRATIONS === 'true' }),
+    TypeOrmModule.forRoot({
+      ...dataSourceOptions,
+      migrations: process.env.RUN_MIGRATIONS === 'true' ? dataSourceOptions.migrations : [],
+      migrationsRun: process.env.RUN_MIGRATIONS === 'true',
+    }),
     // Mỗi tài khoản 600 request/phút (dư cho 1 người bấm liên tục); chưa đăng nhập thì tính theo IP
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     StorageModule,
