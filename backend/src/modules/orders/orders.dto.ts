@@ -54,7 +54,7 @@ export class CreateOrderDto {
 }
 
 export class ConfirmPaymentDto {
-  /** Nhân sự đã mở quỹ và thấy tiền vào (bắt buộc với chuyển khoản) */
+  /** (Không còn dùng – giữ để bản web cũ gửi lên không bị lỗi) */
   @IsOptional()
   @IsBoolean()
   fundChecked?: boolean;

@@ -365,7 +365,6 @@ export class OrdersService {
       if (order.status === OrderStatus.PAID) throw new BadRequestException('Đơn đã được thanh toán');
       if (order.status === OrderStatus.CANCELLED) throw new BadRequestException('Đơn đã bị huỷ');
       if (order.paymentMethod === PaymentMethod.TRANSFER) {
-        if (!dto.fundChecked) throw new BadRequestException('Hãy kiểm tra quỹ và tích "Đã thấy tiền vào quỹ"');
         if (general.requireBillForTransfer && !(await this.bills.hasBill(em, { orderId: id }))) {
           throw new BadRequestException('Chưa chụp bill chuyển khoản');
         }

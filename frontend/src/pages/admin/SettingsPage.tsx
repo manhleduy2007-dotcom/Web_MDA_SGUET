@@ -195,7 +195,7 @@ export default function SettingsPage() {
               <span>Bắt buộc chụp ảnh bill trước khi xác nhận đơn chuyển khoản</span>
             </Space>
             <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
-              Luôn bắt buộc tích “Đã thấy tiền vào quỹ”. Tắt mục này nếu quầy quá đông và cần xác nhận nhanh hơn.
+              Nhân sự chụp bill của khách rồi bấm xác nhận là giao hàng; admin đối soát tiền vào quỹ sau ở “Đơn hàng & bill”. Không nên tắt: tắt thì đơn chuyển khoản không còn bằng chứng nào.
             </Typography.Paragraph>
           </Card>
         </Col>

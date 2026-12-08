@@ -2,11 +2,10 @@ import {
   CameraOutlined,
   CheckCircleFilled,
   CopyOutlined,
-  ExportOutlined,
   LockOutlined,
 } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Checkbox, Input, Modal, Popconfirm, Result, Space, Spin, Typography } from 'antd';
+import { Alert, App, Button, Input, Modal, Popconfirm, Result, Space, Spin, Typography } from 'antd';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { errorMessage, get, post } from '../api/client';
 import type { Donation, Order } from '../api/types';
@@ -45,10 +44,8 @@ function Step({ done, title, children }: { done: boolean; title: ReactNode; chil
 }
 
 /**
- * Xác nhận chuyển khoản theo quy trình "khớp cả ba mới giao hàng":
- *  1. Đơn đã ghi vào hệ thống (tự động)
- *  2. Ảnh bill chuyển khoản của khách
- *  3. Nhân sự đã mở quỹ và thấy tiền vào
+ * Xác nhận chuyển khoản: đơn đã ghi vào hệ thống + chụp ảnh bill của khách là giao hàng.
+ * (Nhân sự không cầm quỹ nên không có bước kiểm tra biến động số dư – admin đối soát sau theo bill.)
  */
 export default function PaymentModal({ target, onClose }: { target: PaymentTarget; onClose: () => void }) {
   const qc = useQueryClient();
@@ -56,7 +53,6 @@ export default function PaymentModal({ target, onClose }: { target: PaymentTarge
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [fundChecked, setFundChecked] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
 
   const base = target?.kind === 'donation' ? '/donations' : '/orders';
@@ -69,7 +65,6 @@ export default function PaymentModal({ target, onClose }: { target: PaymentTarge
   });
 
   useEffect(() => {
-    setFundChecked(false);
     setCancelReason('');
   }, [target?.id, target?.kind]);
 
@@ -126,8 +121,7 @@ export default function PaymentModal({ target, onClose }: { target: PaymentTarge
   const r = data;
   const hasBill = !!r?.bill;
   const needBill = r?.requireBill !== false;
-  const ready = fundChecked && (hasBill || !needBill);
-  const missing = [!hasBill && needBill && 'ảnh bill', !fundChecked && 'kiểm tra quỹ'].filter(Boolean).join(' và ');
+  const ready = hasBill || !needBill;
 
   return (
     <Modal
@@ -238,21 +232,9 @@ export default function PaymentModal({ target, onClose }: { target: PaymentTarge
               )}
             </Space>
           </Step>
-          <Step done={fundChecked} title="3. Thấy tiền vào quỹ">
-            <Space direction="vertical" size={6} style={{ marginTop: 6 }}>
-              {r.payment?.fundLink && (
-                <Button size="small" icon={<ExportOutlined />} href={r.payment.fundLink} target="_blank" rel="noopener noreferrer">
-                  Mở {r.payment.fundName}
-                </Button>
-              )}
-              <Checkbox checked={fundChecked} onChange={(e) => setFundChecked(e.target.checked)}>
-                Đã thấy biến động số dư <b>{money(amountOf(r))}</b>
-              </Checkbox>
-            </Space>
-          </Step>
 
           <Button type="primary" size="large" block loading={busy} disabled={!ready} icon={ready ? undefined : <LockOutlined />} onClick={confirm}>
-            {ready ? (r.kind === 'order' ? 'Xác nhận & giao hàng' : 'Xác nhận đã nhận tiền') : `Còn thiếu: ${missing}`}
+            {ready ? (r.kind === 'order' ? 'Xác nhận & giao hàng' : 'Xác nhận đã nhận tiền') : 'Chụp bill để xác nhận'}
           </Button>
           <Popconfirm
             title={r.kind === 'order' ? 'Huỷ đơn này? Hàng sẽ hoàn về kho.' : 'Huỷ khoản quyên góp này?'}

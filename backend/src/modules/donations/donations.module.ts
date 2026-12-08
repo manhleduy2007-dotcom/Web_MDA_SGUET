@@ -208,7 +208,6 @@ export class DonationsService {
       const d = await this.lock(em, id);
       if (d.status === DonationStatus.CONFIRMED) throw new BadRequestException('Đã xác nhận trước đó');
       if (d.status === DonationStatus.CANCELLED) throw new BadRequestException('Khoản quyên góp đã bị huỷ');
-      if (!dto.fundChecked) throw new BadRequestException('Hãy kiểm tra quỹ và tích "Đã thấy tiền vào quỹ"');
       if (general.requireBillForTransfer && !(await this.bills.hasBill(em, { donationId: id }))) {
         throw new BadRequestException('Chưa chụp bill chuyển khoản');
       }
