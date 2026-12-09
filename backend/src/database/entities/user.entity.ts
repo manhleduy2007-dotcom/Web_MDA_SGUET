@@ -39,6 +39,10 @@ export class User {
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 
+  /** Tự đăng ký, đang chờ admin duyệt (khi đó isActive = false) */
+  @Column({ default: false })
+  pending: boolean;
+
   /** Tăng khi đổi mật khẩu / khoá tài khoản để vô hiệu hoá các JWT cũ */
   @Column({ name: 'token_version', type: 'int', default: 0, select: false })
   tokenVersion: number;

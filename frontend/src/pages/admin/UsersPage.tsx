@@ -193,6 +193,14 @@ export default function UsersPage() {
           </Button>
         </Space>
       </Row>
+      {(data?.items ?? []).some((u) => u.pending) && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={`${data!.items.filter((u) => u.pending).length} người tự đăng ký đang chờ duyệt – xem ở đầu danh sách, bấm “Duyệt” để họ đăng nhập được.`}
+        />
+      )}
       <Card>
         <Space wrap style={{ marginBottom: 12 }}>
           <Input.Search placeholder="Tên, username, SĐT" allowClear onSearch={(v) => { setSearch(v.trim()); setPage(1); }} style={{ width: 260 }} />
@@ -218,7 +226,26 @@ export default function UsersPage() {
             },
             { title: 'SĐT', dataIndex: 'phone' },
             { title: 'Vai trò', dataIndex: 'role', render: (v: Role) => (v === 'ADMIN' ? <Tag color="red">Admin</Tag> : <Tag>Member</Tag>) },
-            { title: 'Trạng thái', dataIndex: 'isActive', render: (v) => (v ? <Tag color="green">Hoạt động</Tag> : <Tag>Đã khoá</Tag>) },
+            {
+              title: 'Trạng thái',
+              dataIndex: 'isActive',
+              render: (v, u) =>
+                u.pending ? (
+                  <Space size={6}>
+                    <Tag color="orange">Chờ duyệt</Tag>
+                    <Button size="small" type="primary" loading={busy} onClick={() => run(() => patch(`/users/${u.id}`, { isActive: true }), `Đã duyệt ${u.fullName}`)}>
+                      Duyệt
+                    </Button>
+                    <Button size="small" danger disabled={busy} onClick={() => run(() => patch(`/users/${u.id}`, { isActive: false }), 'Đã từ chối')}>
+                      Từ chối
+                    </Button>
+                  </Space>
+                ) : v ? (
+                  <Tag color="green">Hoạt động</Tag>
+                ) : (
+                  <Tag>Đã khoá</Tag>
+                ),
+            },
             { title: 'Tạo lúc', dataIndex: 'createdAt', render: dateTime },
             {
               title: '',

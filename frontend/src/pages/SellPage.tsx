@@ -1,4 +1,4 @@
-import { AuditOutlined, DeleteOutlined, LoginOutlined, ShoppingCartOutlined } from '@ant-design/icons';
+import { AuditOutlined, DeleteOutlined, EnvironmentOutlined, LoginOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -90,7 +90,9 @@ export default function SellPage() {
   const { data: shifts = [], isSuccess: shiftsLoaded } = useCurrentShifts();
   const salesPoints = useMemo(() => warehouses.filter((w) => w.isSalesPoint), [warehouses]);
 
-  const [warehouseId, setWarehouseId] = useState<number | undefined>(readSaved);
+  // Admin: nhớ điểm lần trước. Nhân sự: không chọn sẵn – có ca thì tự lấy điểm của ca, không thì để trống cho tự chọn
+  const [warehouseId, setWarehouseId] = useState<number | undefined>(() => (isAdmin ? readSaved() : undefined));
+  const [pickOpen, setPickOpen] = useState(false);
   // Ca trực của tôi hôm nay theo lịch đã xếp — quyết định có được bán hay không
   const { data: duty = [], isSuccess: dutyLoaded } = useMyDuty(!isAdmin);
   const { checkIn, busyId } = useCheckIn();
@@ -100,7 +102,7 @@ export default function SellPage() {
     return () => clearInterval(t);
   }, []);
 
-  // Tự chọn điểm bán: ca đang bán / sắp vào → điểm có ca mở → điểm đầu tiên
+  // Tự chọn điểm bán: ca đang bán / sắp vào → (admin) điểm có ca mở → điểm đầu tiên; nhân sự không có ca → để trống
   const [autoPicked, setAutoPicked] = useState(false);
   useEffect(() => {
     if (!shiftsLoaded || (!isAdmin && !dutyLoaded) || !salesPoints.length || autoPicked) return;
@@ -109,7 +111,10 @@ export default function SellPage() {
       duty.find((d) => d.selling && !d.inGrace) ?? duty.find((d) => d.canCheckIn && !d.checkedIn) ?? duty.find((d) => d.selling) ?? duty[0];
     const valid = warehouseId && salesPoints.some((w) => w.id === warehouseId);
     if (mine) setWarehouseId(mine.warehouse.id);
-    else if (!valid) setWarehouseId(shifts.find((s) => salesPoints.some((w) => w.id === s.warehouseId))?.warehouseId ?? salesPoints[0].id);
+    else if (!isAdmin) {
+      // Chỉ có 1 điểm (VD Hoà Lạc) thì chọn luôn
+      if (!valid && salesPoints.length === 1) setWarehouseId(salesPoints[0].id);
+    } else if (!valid) setWarehouseId(shifts.find((s) => salesPoints.some((w) => w.id === s.warehouseId))?.warehouseId ?? salesPoints[0].id);
     setAutoPicked(true);
   }, [shiftsLoaded, dutyLoaded, duty, shifts, salesPoints, warehouseId, isAdmin, autoPicked]);
   useEffect(() => {
@@ -227,6 +232,7 @@ export default function SellPage() {
   };
 
   const checkout = () => {
+    if (!warehouseId) return setPickOpen(true);
     if (!cart.length) return message.warning('Giỏ hàng trống');
     if (!buyerName.trim()) return message.warning('Nhập tên người mua');
     if (method === 'CASH') setCashOpen(true);
@@ -375,14 +381,39 @@ export default function SellPage() {
           {money(total)}
         </Typography.Title>
       </Row>
-      <Button type="primary" size="large" block onClick={checkout} loading={submitting} disabled={!canSell || !cart.length}>
+      <Button type="primary" size="large" block onClick={checkout} loading={submitting} disabled={!!warehouseId && (!canSell || !cart.length)}>
         {method === 'CASH' ? 'Thu tiền mặt' : 'Thanh toán – hiện QR'}
       </Button>
     </Space>
   );
 
+  const pickModal = (
+    <Modal open={pickOpen} onCancel={() => setPickOpen(false)} footer={null} title="Bạn chưa chọn điểm bán" width={420} centered>
+      <Typography.Paragraph type="secondary" style={{ marginBottom: 14 }}>
+        Chọn điểm bạn đang trực để bán – hàng sẽ trừ ở kho của điểm đó.
+      </Typography.Paragraph>
+      <Space direction="vertical" style={{ width: '100%' }}>
+        {salesPoints.map((w) => (
+          <Button
+            key={w.id}
+            size="large"
+            block
+            icon={<EnvironmentOutlined />}
+            onClick={() => {
+              setWarehouseId(w.id);
+              setPickOpen(false);
+            }}
+          >
+            {w.name}
+          </Button>
+        ))}
+      </Space>
+    </Modal>
+  );
+
   return (
     <>
+      {pickModal}
       <Row gutter={[8, 8]} align="middle" style={{ marginBottom: 12 }} wrap>
         <Col flex={isMobile ? '0 0 100%' : 'auto'}>
           <Typography.Title level={4} style={{ margin: 0 }}>
@@ -395,6 +426,7 @@ export default function SellPage() {
             size="large"
             value={warehouseId}
             onChange={setWarehouseId}
+            status={warehouseId ? undefined : 'warning'}
             placeholder="Chọn điểm bán"
             options={salesPoints.map((w) => ({ value: w.id, label: w.name }))}
           />
@@ -416,7 +448,17 @@ export default function SellPage() {
         )}
       </Row>
 
-      {shiftBanner}
+      {warehouseId ? (
+        shiftBanner
+      ) : (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="Bạn chưa chọn điểm bán"
+          description="Chọn điểm bạn đang trực ở ô phía trên (hoặc bấm nút bên dưới) để xem hàng và bán."
+        />
+      )}
       {sellingItem && !sellingItem.hasFill && (
         <Alert
           type="info"
@@ -451,7 +493,19 @@ export default function SellPage() {
               ))}
             </div>
           )}
-          {isLoading ? (
+          {!warehouseId ? (
+            <Card styles={{ body: { padding: '28px 16px' } }}>
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chọn điểm bán để xem hàng">
+                <Space wrap style={{ justifyContent: 'center' }}>
+                  {salesPoints.map((w) => (
+                    <Button key={w.id} size="large" onClick={() => setWarehouseId(w.id)}>
+                      {w.name}
+                    </Button>
+                  ))}
+                </Space>
+              </Empty>
+            </Card>
+          ) : isLoading ? (
             <Card loading />
           ) : visible.length === 0 ? (
             stocks.length === 0 ? (

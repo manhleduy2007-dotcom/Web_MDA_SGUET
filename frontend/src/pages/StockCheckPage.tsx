@@ -9,6 +9,7 @@ import { SELL_WH_KEY } from '../hooks/duty';
 import { useMyDuty, useWarehouses } from '../hooks/queries';
 import dayjs from '../utils/dayjs';
 import { time } from '../utils/format';
+import { DEFAULT_SLOTS } from '../components/RosterSheet';
 
 type Num = Record<number, number>;
 interface Fill {
@@ -54,6 +55,27 @@ const has = (m: Num) => Object.values(m).some((v) => v);
 const n = (m: Num, id: number) => m[id] ?? 0;
 
 type Tab = 'start' | 'fill' | 'end';
+
+/** Hôm nay điểm này chưa có ca trong lịch → hiện Ca 1–5 trống để xem trước (không ghi được) */
+const PREVIEW_SHIFTS: ShiftBlock[] = DEFAULT_SLOTS.filter((sl) => sl.kind === 'SHIFT').map((sl, i) => ({
+  scheduleId: -(i + 1),
+  label: sl.label,
+  startTime: sl.startTime,
+  endTime: sl.endTime,
+  leadName: null,
+  memberNames: [],
+  status: 'future',
+  isFirst: i === 0,
+  hasStart: false,
+  mine: false,
+  canEdit: false,
+  before: {},
+  fill: {},
+  total: {},
+  sold: {},
+  after: {},
+  fills: [],
+}));
 
 /** Ô số to có nút − / + */
 function Stepper({ value, onChange, label, max }: { value?: number; onChange: (v: number | undefined) => void; label: string; max?: number }) {
@@ -112,12 +134,14 @@ export default function StockCheckPage() {
   const warehouseId = wParam ?? fallback;
 
   const key = ['stocks', 'day-check', warehouseId, date ?? 'today'];
-  const { data, isLoading } = useQuery({
+  const { data: raw, isLoading } = useQuery({
     queryKey: key,
     queryFn: () => get<DayCheck>('/day-check', { warehouseId, date }),
     enabled: !!warehouseId,
     refetchInterval: 20_000,
   });
+  const preview = !!raw && !raw.shifts.length;
+  const data = useMemo(() => (raw && !raw.shifts.length ? { ...raw, canEditDay: false, shifts: PREVIEW_SHIFTS } : raw), [raw]);
 
   const [recv, setRecv] = useState<Num>({});
   const [startDr, setStartDr] = useState<Record<number, Num>>({});
@@ -717,6 +741,13 @@ export default function StockCheckPage() {
           ]}
         />
       </div>
+      {preview && (
+        <div className="rs-preview-note" role="note">
+          <LockOutlined aria-hidden />
+          <span>Hôm nay điểm này chưa có ca nào trong lịch – các bảng dưới chỉ để xem trước, không ghi được.</span>
+        </div>
+      )}
+      <div className={preview ? 'dc-preview' : undefined}>
       {view === 'table' ? (
         data.shifts.length ? overview : <Empty className="dc-card" description="Hôm nay điểm này chưa có ca bán nào trong lịch" />
       ) : (
@@ -744,6 +775,7 @@ export default function StockCheckPage() {
       </section>
         </>
       )}
+      </div>
     </>
   );
 }

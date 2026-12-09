@@ -44,6 +44,8 @@ export interface User extends AuthUser {
   cohort: string | null;
   zone: Zone | null;
   isActive: boolean;
+  /** tự đăng ký, chờ admin duyệt */
+  pending?: boolean;
   createdAt: string;
 }
 

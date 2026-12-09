@@ -34,17 +34,13 @@ import { AdminOnly, AuthUser, CurrentUser } from '../../common/auth';
 import { likePattern, paginate, PaginationQueryDto } from '../../common/http';
 import { Role, User, Zone } from '../../database/entities';
 import { hashPassword } from '../auth/auth.module';
+import { zoneForCohort } from './zone';
 
 const COHORT = /^S\d{1,2}$/;
 const cohortTransform = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? (value.trim() ? value.trim().toUpperCase().replace(/^K?(\d)/, 'S$1') : null) : value;
 
-/** Khoá từ S15 trở đi trực ở Hoà Lạc (đổi bằng biến môi trường HOA_LAC_FROM_COHORT) */
-export const zoneForCohort = (cohort: string | null | undefined): Zone | null => {
-  const n = cohort ? Number(cohort.replace(/\D/g, '')) : NaN;
-  if (!Number.isFinite(n)) return null;
-  return n >= Number(process.env.HOA_LAC_FROM_COHORT ?? 15) ? Zone.HOA_LAC : Zone.CITY;
-};
+export { zoneForCohort };
 
 const toLowerTrim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
@@ -170,7 +166,8 @@ export class UsersService {
   constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
 
   async list(q: UserQueryDto) {
-    const qb = this.users.createQueryBuilder('u').orderBy('u.role', 'ASC').addOrderBy('u.fullName', 'ASC');
+    // Người chờ duyệt lên đầu
+    const qb = this.users.createQueryBuilder('u').orderBy('u.pending', 'DESC').addOrderBy('u.role', 'ASC').addOrderBy('u.fullName', 'ASC');
     if (q.role) qb.andWhere('u.role = :role', { role: q.role });
     if (q.search) {
       qb.andWhere('(u.username ILIKE :s OR u.fullName ILIKE :s OR u.phone ILIKE :s)', {
@@ -255,6 +252,8 @@ export class UsersService {
       ...(dto.phone !== undefined && { phone: dto.phone.trim() || null }),
       ...(dto.role !== undefined && { role: dto.role }),
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+      // Duyệt / khoá xong thì không còn "chờ duyệt"
+      ...(dto.isActive !== undefined && { pending: false }),
       ...(dto.cohort !== undefined && { cohort: dto.cohort }),
       ...(dto.department !== undefined && { department: dto.department }),
       ...(dto.email !== undefined && { email: dto.email }),

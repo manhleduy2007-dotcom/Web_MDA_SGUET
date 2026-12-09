@@ -815,6 +815,35 @@ body {
   }
 }
 
+/* --- Đăng ký tài khoản --- */
+.reg-form .ant-form-item { margin-bottom: 14px; }
+.reg-chips.ant-radio-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.reg-chips .ant-radio-button-wrapper {
+  height: 38px;
+  line-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px !important;
+  border-inline-start-width: 1px;
+}
+.reg-chips .ant-radio-button-wrapper::before { display: none !important; }
+.reg-points {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: -4px 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.reg-sent { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 8px 0 4px; }
+.reg-sent-icon { font-size: 44px; color: var(--ok, #389e0d); }
+.reg-sent b { font-size: 16px; }
+.reg-sent p { margin: 0 0 8px; color: var(--text-muted); }
+.reg-sent p b { font-size: inherit; color: var(--text, #222); word-break: break-all; }
+
 /* --- Menu trái & ngăn kéo menu: ảnh mờ dưới lớp nâu than --- */
 .app-sider,
 .app-drawer .ant-drawer-body {
@@ -1590,6 +1619,27 @@ table.rs .now { box-shadow: inset 0 0 0 2px #1677ff; }
   .rs-full { display: none; }
   .rs-short { display: inline; }
 }
+
+/* Bảng xem trước khi chưa có lịch / chưa có ca: khoá mờ */
+.rs-preview-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border: 1px dashed #d9b8bd;
+  border-radius: 10px;
+  background: #fbf6f6;
+  color: #6b3a42;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.rs-preview-note .anticon { margin-top: 3px; }
+.rs-wrap.locked { opacity: 0.5; filter: saturate(0.55); pointer-events: none; user-select: none; }
+.rs-wrap.locked .rs-cell.none { background: #fff; }
+.dc-preview .dc-rows,
+.dc-preview .dc-left,
+.dc-preview .ov-wrap { opacity: 0.55; filter: saturate(0.5); }
 
 /* Chọn tuần (Xếp lịch trực / Lịch trực mọi người) */
 .wk-strip {

@@ -1,6 +1,6 @@
 import ScheduleTabs from '../components/ScheduleTabs';
 import RosterSheet from '../components/RosterSheet';
-import { LeftOutlined, LoginOutlined, RightOutlined, StarFilled } from '@ant-design/icons';
+import { LeftOutlined, LockOutlined, LoginOutlined, RightOutlined, StarFilled } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Empty, Row, Typography } from 'antd';
 import dayjs, { type Dayjs } from '../utils/dayjs';
@@ -82,18 +82,19 @@ export default function ShiftsPage() {
   });
   const hasPeople = (s: ScheduleView) => !!s.lead || s.members.length > 0;
 
-  // Chỉ những điểm có lịch (thường G3 · GD4)
-  const points = useMemo(
-    () => warehouses.filter((w) => w.isSalesPoint && all.some((s) => s.warehouseId === w.id && hasPeople(s))),
-    [warehouses, all],
-  );
+  // Những điểm có lịch (thường G3 · GD4); chưa có lịch thì mọi điểm bán mình thấy được (bảng xem trước)
+  const points = useMemo(() => {
+    const sp = warehouses.filter((w) => w.isSalesPoint);
+    const used = sp.filter((w) => all.some((s) => s.warehouseId === w.id && hasPeople(s)));
+    return used.length ? used : sp;
+  }, [warehouses, all]);
   const days = useMemo(() => [...new Set(all.filter(hasPeople).map((s) => s.date))].sort(), [all]);
 
   // Chia theo tuần (theo tuần admin mở; ngày lẻ thì theo tuần T2–CN)
   const { data: rounds = [] } = useRounds();
   const weeks = useMemo(() => {
-    const m = new Map<string, { key: string; title: string; range: string; days: string[] }>();
-    for (const d of days) {
+    const m = new Map<string, { key: string; title: string; range: string; days: Set<string> }>();
+    const add = (d: string) => {
       const r = rounds.find((x) => x.dates.includes(d));
       const mon = dayjs(d).subtract((dayjs(d).day() + 6) % 7, 'day');
       const key = r ? `r${r.id}` : `w${mon.format('YYYY-MM-DD')}`;
@@ -101,12 +102,18 @@ export default function ShiftsPage() {
         const first = r ? dayjs(r.dates[0]) : mon;
         const last = r ? dayjs(r.dates[r.dates.length - 1]) : mon.add(6, 'day');
         const range = `${first.format('D/M')} – ${last.format('D/M')}`;
-        m.set(key, { key, title: r?.title ?? `Tuần ${range}`, range, days: [] });
+        m.set(key, { key, title: r?.title ?? `Tuần ${range}`, range, days: new Set() });
       }
-      m.get(key)!.days.push(d);
-    }
-    return [...m.values()];
-  }, [days, rounds]);
+      m.get(key)!.days.add(d);
+    };
+    // Mọi ngày của các tuần admin đã mở (kể cả chưa công bố → bảng trống, khoá mờ) + ngày đã có lịch
+    for (const r of rounds) r.dates.forEach(add);
+    days.forEach(add);
+    // Chưa có tuần nào: 7 ngày tới, bảng trống để xem trước
+    if (!m.size) for (let i = 0; i < 7; i++) add(dayjs(today).add(i, 'day').format('YYYY-MM-DD'));
+    return [...m.values()].map((w) => ({ ...w, days: [...w.days].sort() })).sort((x, y) => x.days[0].localeCompare(y.days[0]));
+  }, [days, rounds, today]);
+  const hasDay = new Set(days);
   const autoIdx = Math.max(0, weeks.findIndex((w) => w.days[w.days.length - 1] >= today));
   const wi = weekKey && weeks.some((w) => w.key === weekKey) ? weeks.findIndex((w) => w.key === weekKey) : weeks.length && weeks.every((w) => w.days[w.days.length - 1] < today) ? weeks.length - 1 : autoIdx;
   const week = weeks[wi];
@@ -210,7 +217,7 @@ export default function ShiftsPage() {
       {/* Bảng lịch trực – y như sheet chia ca của CLB, mỗi ngày 1 bảng */}
       {isLoading ? (
         <Card loading />
-      ) : !shownDays.length ? (
+      ) : !shownDays.length || !points.length ? (
         <Card styles={{ body: { padding: '28px 16px' } }}>
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -233,13 +240,21 @@ export default function ShiftsPage() {
           </div>
           <Button icon={<RightOutlined />} disabled={wi >= weeks.length - 1} onClick={() => setWeekKey(weeks[wi + 1].key)} aria-label="Tuần sau" />
         </div>
+        {shownDays.some((d) => !hasDay.has(d)) && (
+          <div className="rs-preview-note" role="note">
+            <LockOutlined aria-hidden />
+            <span>
+              {shownDays.every((d) => !hasDay.has(d)) ? 'Lịch tuần này chưa công bố' : 'Một số ngày chưa có lịch'} – bảng mờ chỉ để xem trước. Admin công bố xong, tên mọi người sẽ hiện ở đây.
+            </span>
+          </div>
+        )}
         <div className="rs-grid">
           {shownDays.map((d) => (
-            <div key={d} className="rs-wrap">
+            <div key={d} className={`rs-wrap${hasDay.has(d) ? '' : ' locked'}`} aria-disabled={!hasDay.has(d) || undefined}>
               <RosterSheet
                 date={d}
                 warehouses={points}
-                schedules={all.filter((s) => s.date === d)}
+                schedules={hasDay.has(d) ? all.filter((s) => s.date === d) : []}
                 meId={user?.id}
                 onCellClick={clickCell}
                 clickable={(s) => !!s.shift || (s.date === today && !!myPending(s.id))}
