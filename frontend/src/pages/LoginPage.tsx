@@ -1,5 +1,5 @@
 import { CheckCircleFilled, EnvironmentOutlined, LockOutlined, MailOutlined, UserOutlined } from '@ant-design/icons';
-import { Alert, Button, Form, Input, Radio, Typography } from 'antd';
+import { Alert, Button, Form, Input, Select, Typography } from 'antd';
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { errorMessage, post } from '../api/client';
@@ -24,7 +24,7 @@ function Poster() {
   );
 }
 
-const COHORTS = ['S12', 'S13', 'S14', 'S15', 'S16'];
+const COHORTS = ['S15', 'S14', 'S13', 'S12', 'S11'];
 const DEPARTMENTS = ['Tư vấn - Hỗ trợ', 'Truyền thông', 'Tổ chức sự kiện'];
 /** Khoá S15 trở đi trực ở Hoà Lạc, S14 trở xuống trực Xuân Thuỷ (G3 · GD4) */
 const pointsOf = (cohort?: string) => {
@@ -65,17 +65,19 @@ function RegisterForm({ onDone, onBack }: { onDone: (email: string) => void; onB
         <Form.Item name="email" label="Gmail" rules={[{ required: true, type: 'email', message: 'Nhập Gmail hợp lệ' }]} extra="Dùng Gmail này để đăng nhập">
           <Input prefix={<MailOutlined aria-hidden />} size="large" autoComplete="email" autoCapitalize="none" inputMode="email" placeholder="tenban@gmail.com" />
         </Form.Item>
-        <Form.Item name="cohort" label="Thế hệ" rules={[{ required: true, message: 'Chọn thế hệ' }]}>
-          <Radio.Group optionType="button" buttonStyle="solid" className="reg-chips" options={COHORTS.map((c) => ({ value: c, label: c }))} />
-        </Form.Item>
+        <div className="reg-pair">
+          <Form.Item name="cohort" label="Thế hệ" rules={[{ required: true, message: 'Chọn thế hệ' }]} className="reg-cohort">
+            <Select size="large" placeholder="Chọn" options={COHORTS.map((c) => ({ value: c, label: c }))} />
+          </Form.Item>
+          <Form.Item name="department" label="Ban" rules={[{ required: true, message: 'Chọn ban' }]} className="reg-dept">
+            <Select size="large" placeholder="Chọn ban" options={DEPARTMENTS.map((d) => ({ value: d, label: d }))} />
+          </Form.Item>
+        </div>
         {points && (
           <div className="reg-points" aria-live="polite">
             <EnvironmentOutlined aria-hidden /> Điểm bán của bạn: <b>{points}</b>
           </div>
         )}
-        <Form.Item name="department" label="Ban" rules={[{ required: true, message: 'Chọn ban' }]}>
-          <Radio.Group optionType="button" buttonStyle="solid" className="reg-chips" options={DEPARTMENTS.map((d) => ({ value: d, label: d }))} />
-        </Form.Item>
         <Form.Item name="password" label="Mật khẩu" rules={[{ required: true, min: 6, message: 'Tối thiểu 6 ký tự' }]}>
           <Input.Password prefix={<LockOutlined aria-hidden />} size="large" autoComplete="new-password" />
         </Form.Item>
