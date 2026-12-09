@@ -231,8 +231,9 @@ function RoundForm({ roundId }: { roundId: number }) {
           type="secondary"
           style={{ fontSize: 13, marginBottom: 12 }}
         >
-          Chạm vào các ca bạn <b>rảnh</b> (đỏ = đã chọn). Setup / Thu dọn là ca
-          hỗ trợ dựng – dọn bàn.
+          Chạm vào các ca bạn <b>rảnh</b> (đỏ = đã chọn). Khung{" "}
+          <b>Hỗ trợ</b> riêng bên dưới: Setup sáng (7h–8h) dựng bàn, Thu dọn tối
+          (18h–18h30) dọn bàn.
         </Typography.Paragraph>
       )}
 
@@ -262,17 +263,46 @@ function RoundForm({ roundId }: { roundId: number }) {
                 )
               }
             >
-              <div className="slot-grid">
-                {slots.map((s) => (
-                  <SlotChip
-                    key={s.key}
-                    slot={s}
-                    on={picked.has(`${date}|${s.key}`)}
-                    disabled={locked}
-                    onClick={() => toggle(`${date}|${s.key}`)}
-                  />
-                ))}
+              <div className="slot-group-label">Ca bán hàng</div>
+              <div className="slot-grid sell">
+                {slots
+                  .filter((s) => s.kind !== "SUPPORT")
+                  .map((s) => (
+                    <SlotChip
+                      key={s.key}
+                      slot={s}
+                      on={picked.has(`${date}|${s.key}`)}
+                      disabled={locked}
+                      onClick={() => toggle(`${date}|${s.key}`)}
+                    />
+                  ))}
               </div>
+              {slots.some((s) => s.kind === "SUPPORT") && (
+                <div className="slot-support-box">
+                  <div className="slot-group-label">
+                    Hỗ trợ <span>dựng bàn sáng · thu dọn tối</span>
+                  </div>
+                  <div className="slot-grid support">
+                    {slots
+                      .filter((s) => s.kind === "SUPPORT")
+                      .map((s) => (
+                        <SlotChip
+                          key={s.key}
+                          slot={{
+                            ...s,
+                            label:
+                              s.startTime < "12:00"
+                                ? "Setup sáng"
+                                : "Thu dọn tối",
+                          }}
+                          on={picked.has(`${date}|${s.key}`)}
+                          disabled={locked}
+                          onClick={() => toggle(`${date}|${s.key}`)}
+                        />
+                      ))}
+                  </div>
+                </div>
+              )}
             </Card>
           );
         })}

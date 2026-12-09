@@ -270,6 +270,40 @@ body,
   border-style: dashed;
   background: #fafdf7;
 }
+/* Form lịch rảnh: 5 ca bán + khung Hỗ trợ (setup sáng / thu dọn tối) tách riêng */
+.slot-group-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2, #555);
+  margin: 0 0 6px 2px;
+}
+.slot-group-label span {
+  font-weight: 400;
+  opacity: 0.75;
+  margin-left: 4px;
+}
+.slot-grid.sell {
+  grid-template-columns: repeat(5, 1fr);
+}
+.slot-support-box {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px dashed #f0b8c8;
+  border-radius: 12px;
+  background: #fff6f9;
+}
+.slot-grid.support {
+  grid-template-columns: repeat(2, 1fr);
+}
+@media (max-width: 767px) {
+  .slot-grid.sell {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+  }
+  .slot-grid.sell .slot-chip-time {
+    font-size: 10px;
+  }
+}
 .slot-chip.on {
   background: var(--brand);
   border-color: var(--brand);

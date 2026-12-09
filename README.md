@@ -224,6 +224,23 @@ lịch 2 ngày tới đã công bố, 2 yêu cầu đổi ca đang chờ, 1 đ�
 Chỉ chạy trên DB chưa có đơn hàng. Nếu Cài đặt chưa có số tài khoản, lệnh điền số tài khoản THỬ – nhớ thay trước khi dùng thật.
 **Dùng thật: `npm run db:reset` để xoá sạch.**
 
+### Chạy thử 1 tuần trên web thật (để cả CLB vào kiểm tra)
+
+```bash
+cd backend
+# backend/.env: DATABASE_URL=<chuỗi Session pooler Supabase, cổng 5432>
+npm run demo:week -- --api https://<domain>/api --activate-products --out ../tai-khoan-demo.csv
+```
+
+Máy đóng vai 60 nhân sự (tên bịa, mật khẩu `123456`) + admin, đi đúng thứ tự thật qua API: mở đợt báo lịch rảnh (thông báo tới từng người) →
+nhân sự tick lịch rảnh, admin nhắc người chưa báo → xếp ca + công bố → đổi ca → 6 ngày bán (sáng nhập hàng ở *Thống kê hàng hoá*,
+Vào ca, bày hàng / fill, bán tiền mặt + chuyển khoản có bill, quyên góp, ca tự kết thúc) → hôm nay các ca đã qua giờ.
+Ngày mai để trống cho mọi người tự vào ca bán thử; đợt báo lịch tuần sau đang mở. File `--out` là danh sách tài khoản + ca hôm nay / ngày mai.
+
+- Không cần mật khẩu admin: script đặt mật khẩu tạm ~1 giây để đăng nhập rồi trả lại đúng mật khẩu cũ (tài khoản nhân sự thật cũng vậy, và được xếp vài ca).
+- `--activate-products`: bật các món đã có giá nhưng đang *Ngừng*. Chạy trong 01:00 – 23:00, chỉ trên DB chưa có đơn.
+- Dùng thật: `npm run reset:data -- --keep admin,<tài khoản thật>`, xoá thư mục `private` trong Supabase Storage, tắt lại các món chưa bán.
+
 ### Mở cho người khác xem tạm qua internet (demo, chưa có tên miền)
 
 Web vẫn chạy trên laptop; ngrok cấp một đường link `https://….ngrok-free.dev` cố định cho tài khoản.

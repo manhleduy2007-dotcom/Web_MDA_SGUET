@@ -18,6 +18,7 @@
     "db:reset": "npm run typeorm -- schema:drop && npm run migration:run && npm run seed && node -r dotenv/config -e \"require('fs').rmSync(process.env.UPLOAD_DIR||'uploads',{recursive:true,force:true});console.log('✔ Đã xoá ảnh bill / file tải lên')\"",
     "demo:data": "node scripts/demo-data.mjs",
     "demo:today": "node scripts/demo-today.mjs",
+    "demo:week": "node scripts/demo-week.mjs",
     "check:shift-sales": "node scripts/check-shift-sales.mjs",
     "reset:data": "node scripts/reset-data.mjs"
   },
