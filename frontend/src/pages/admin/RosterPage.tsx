@@ -1,3 +1,4 @@
+import RosterSheet from '../../components/RosterSheet';
 import {
   BellOutlined,
   CheckCircleFilled,
@@ -425,146 +426,6 @@ function AssignModal({
   );
 }
 
-/** "08:00" → "8h", "18:30" → "18h30" */
-const hShort = (t: string) => {
-  const [h, m] = t.split(':');
-  return `${Number(h)}h${m === '00' ? '' : m}`;
-};
-const people = (s: ScheduleView) => [...(s.lead ? [{ ...s.lead, lead: true }] : []), ...s.members.map((m) => ({ ...m, lead: false }))];
-
-/** Một ngày, trình bày giống sheet chia bàn năm trước: ngày (đỏ) · Ca (xanh lá) · mỗi điểm 1 cột · trưởng ca ô vàng · cột HỖ TRỢ (hồng) */
-function SheetDay({
-  date,
-  board,
-  freeAt,
-  onEdit,
-}: {
-  date: string;
-  board: RoundBoard;
-  freeAt: (d: string, slot: string, wid: number) => number;
-  onEdit: (s: ScheduleView) => void;
-}) {
-  const whs = board.warehouses;
-  const shifts = board.slots.filter((sl) => sl.kind === 'SHIFT');
-  const supports = board.slots.filter((sl) => sl.kind === 'SUPPORT');
-  const at = (wid: number, slot: string) => board.schedules.find((x) => x.date === date && x.warehouseId === wid && x.slot === slot);
-  const title = dayjs(date).format('dddd · DD/MM');
-  const supportCell = (slotKey: string | undefined, verb: string) => {
-    if (!slotKey) return null;
-    const items = whs.map((w) => ({ w, sc: at(w.id, slotKey) })).filter((x): x is { w: (typeof whs)[number]; sc: ScheduleView } => !!x.sc);
-    const filledItems = items.filter((x) => people(x.sc).length);
-    const emptyItems = items.filter((x) => !people(x.sc).length);
-    return (
-      <div className="sheet-support-list">
-        {filledItems.map(({ w, sc }) => {
-          const text = `${people(sc).map((p) => p.fullName).join(', ')} (${w.code})`;
-          return (
-            <div
-              key={w.id}
-              role="button"
-              tabIndex={0}
-              title={text}
-              className={`sheet-support-item filled${!sc.published ? ' draft' : ''}`}
-              onClick={() => onEdit(sc)}
-              onKeyDown={(e) => e.key === 'Enter' && onEdit(sc)}
-            >
-              {text}
-            </div>
-          );
-        })}
-        {emptyItems.length > 0 && (
-          // Ô hỗ trợ còn trống gom vào 1 dòng nhỏ để hàng không bị cao
-          <div className="sheet-support-empty">
-            + {verb}:{' '}
-            {emptyItems.map(({ w, sc }, i) => (
-              <span key={w.id}>
-                {i > 0 && ' · '}
-                <a onClick={() => onEdit(sc)}>{w.code}</a>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  };
-  const setup = supports.find((x) => x.startTime < '08:00')?.key;
-  const cleanup = supports.find((x) => x.startTime >= '18:00')?.key;
-  return (
-    <div className="sheet-day">
-      <table className="sheet">
-        <colgroup>
-          <col style={{ width: 100 }} />
-          {whs.map((w) => (
-            <col key={w.id} />
-          ))}
-          <col style={{ width: '30%' }} />
-        </colgroup>
-        <thead>
-          <tr>
-            <th className="sheet-date" colSpan={1 + whs.length}>
-              {title}
-            </th>
-            <th className="sheet-support-h" rowSpan={2}>
-              HỖ TRỢ
-              <br />
-              <span>(7h–8h / 18h–18h30)</span>
-            </th>
-          </tr>
-          <tr>
-            <th className="sheet-ca-h" />
-            {whs.map((w) => (
-              <th key={w.id} className="sheet-wh" title={w.name}>
-                {w.code}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {shifts.map((sl, i) => {
-            const rows = Math.max(2, ...whs.map((w) => (at(w.id, sl.key) ? people(at(w.id, sl.key)!).length : 0)));
-            return Array.from({ length: rows }, (_, r) => (
-              <tr key={`${sl.key}-${r}`} className={r === rows - 1 ? 'sheet-ca-end' : undefined}>
-                {r === 0 && (
-                  <th className="sheet-ca" rowSpan={rows}>
-                    {sl.label}
-                    <span>
-                      {hShort(sl.startTime)} – {hShort(sl.endTime)}
-                    </span>
-                  </th>
-                )}
-                {whs.map((w) => {
-                  const sc = at(w.id, sl.key);
-                  if (!sc) return <td key={w.id} className="sheet-cell none" />;
-                  const p = people(sc)[r];
-                  const empty = !people(sc).length;
-                  return (
-                    <td
-                      key={w.id}
-                      className={`sheet-cell${p?.lead ? ' lead' : ''}${p && !sc.published ? ' draft' : ''}`}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => onEdit(sc)}
-                      onKeyDown={(e) => e.key === 'Enter' && onEdit(sc)}
-                      title={p?.fullName}
-                    >
-                      {p ? p.fullName : empty && r === 0 ? <span className="sheet-add">+ Xếp · {freeAt(date, sl.key, w.id)} rảnh</span> : ''}
-                    </td>
-                  );
-                })}
-                {r === 0 && (
-                  <td className="sheet-support" rowSpan={rows}>
-                    {i === 0 ? supportCell(setup, 'Dựng bàn') : i === shifts.length - 1 ? supportCell(cleanup, 'Thu dọn') : null}
-                  </td>
-                )}
-              </tr>
-            ));
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 function BoardTab({ round, summary }: { round: Round; summary: RoundSummary }) {
   const { message, modal } = App.useApp();
   const qc = useQueryClient();
@@ -612,10 +473,6 @@ function BoardTab({ round, summary }: { round: Round; summary: RoundSummary }) {
   const filled = board.schedules.filter((s) => s.lead || s.members.length);
   const drafts = filled.filter((s) => !s.published);
   const noLead = filled.filter((s) => s.kind === 'SHIFT' && !s.lead);
-  const freeAt = (d: string, slot: string, wid: number) => {
-    const zone = board.warehouses.find((w) => w.id === wid)?.zone;
-    return summary.users.filter((u) => u.entries.includes(`${d}|${slot}`) && (!u.zone || u.zone === zone)).length;
-  };
   // Người tick rảnh nhưng chưa được xếp ca nào
   const idle = summary.users.filter((u) => u.entries.length > 0 && !board.schedules.some((s) => peopleIn(s).includes(u.id)));
 
@@ -675,17 +532,22 @@ function BoardTab({ round, summary }: { round: Round; summary: RoundSummary }) {
         />
       )}
 
-      <div className="sheet-banner">TRƯỞNG CA (Ô VÀNG) CHỊU TRÁCH NHIỆM KIỂM HÀNG ĐẦU CA VÀ CHỐT TIỀN, HÀNG CUỐI CA</div>
-      <div className="sheet-legend">
-        <span><i className="sw lead" /> Trưởng ca</span>
-        <span><i className="sw support" /> Hỗ trợ dựng bàn / thu dọn</span>
-        <span><i className="sw draft" /> Chưa công bố</span>
-        <span>Bấm vào ô để xếp người</span>
-      </div>
+      <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>
+        Bấm vào ô để xem ai rảnh và chọn người · ô vàng = trưởng ca · chữ nghiêng = chưa công bố
+      </Typography.Text>
 
-      <div className="sheet-grid">
+      <div className="rs-grid">
         {round.dates.map((d) => (
-          <SheetDay key={d} date={d} board={board} freeAt={freeAt} onEdit={setEditing} />
+          <div key={d} className="rs-wrap">
+            <RosterSheet
+              date={d}
+              warehouses={board.warehouses}
+              slots={board.slots}
+              schedules={board.schedules.filter((x) => x.date === d)}
+              editable
+              onCellClick={setEditing}
+            />
+          </div>
         ))}
       </div>
 
