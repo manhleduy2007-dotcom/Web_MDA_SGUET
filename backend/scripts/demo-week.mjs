@@ -628,7 +628,7 @@ async function main() {
           s.shiftId = o.shiftId ?? s.shiftId;
           for (const l of lines) s.stock[l.productId] -= l.quantity;
           if (transfer && rnd() < 0.05) {
-            await seller.post(`/orders/${o.id}/cancel`, { reason: pick(['Khách đổi ý', 'Khách không chuyển được tiền, đổi sang trả tiền mặt đơn khác', 'Hết vị khách muốn']) });
+            await seller.post(`/orders/${o.id}/cancel`, { reason: pick(['Khách đổi ý', 'Hết vị khách muốn']) });
             for (const l of lines) s.stock[l.productId] += l.quantity;
             totals.cancelled++;
             return;
