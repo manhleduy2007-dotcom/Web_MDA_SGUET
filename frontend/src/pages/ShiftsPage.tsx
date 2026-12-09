@@ -82,11 +82,12 @@ export default function ShiftsPage() {
   });
   const hasPeople = (s: ScheduleView) => !!s.lead || s.members.length > 0;
 
-  // Những điểm có lịch (thường G3 · GD4); chưa có lịch thì mọi điểm bán mình thấy được (bảng xem trước)
+  // Đủ mọi điểm bán của khu đang có lịch (Xuân Thuỷ: G3 + GD4 – kể cả điểm chưa ai được xếp);
+  // chưa có lịch thì mọi điểm bán mình thấy được (bảng xem trước)
   const points = useMemo(() => {
     const sp = warehouses.filter((w) => w.isSalesPoint);
-    const used = sp.filter((w) => all.some((s) => s.warehouseId === w.id && hasPeople(s)));
-    return used.length ? used : sp;
+    const zones = new Set(sp.filter((w) => all.some((s) => s.warehouseId === w.id && hasPeople(s))).map((w) => w.zone));
+    return zones.size ? sp.filter((w) => zones.has(w.zone)) : sp;
   }, [warehouses, all]);
   const days = useMemo(() => [...new Set(all.filter(hasPeople).map((s) => s.date))].sort(), [all]);
 

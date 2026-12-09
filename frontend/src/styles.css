@@ -1575,7 +1575,7 @@ tr.rs-start > th { border-top-width: 2px; }
 
 .rs-cell.lead { background: #fff2cc; }
 .rs-cell.none { background: #f3f3f3; }
-.rs-sup.on { background: #f4cccc; }
+.rs-sup { background: #f4cccc; } /* ô setup / thu dọn luôn hồng như bảng cũ */
 .rs-sup-gap { background: #fff; }
 .rs-supin { display: flex; justify-content: center; min-width: 0; }
 .rs-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
