@@ -1,6 +1,6 @@
 import ScheduleTabs from '../components/ScheduleTabs';
 import RosterSheet from '../components/RosterSheet';
-import { LoginOutlined, StarFilled } from '@ant-design/icons';
+import { LeftOutlined, LoginOutlined, RightOutlined, StarFilled } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Card, Empty, Row, Typography } from 'antd';
 import dayjs, { type Dayjs } from '../utils/dayjs';
@@ -9,7 +9,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { get } from '../api/client';
 import type { Discrepancy, ScheduleView } from '../api/types';
 import { useAuth } from '../hooks/auth';
-import { useMyDuty, useWarehouses } from '../hooks/queries';
+import { useMyDuty, useRounds, useWarehouses } from '../hooks/queries';
 import { useCheckIn } from '../hooks/duty';
 
 export function DiscrepancyAlert({ items, title }: { items: Discrepancy[]; title: string }) {
@@ -62,7 +62,7 @@ export default function ShiftsPage() {
   const { user, isAdmin } = useAuth();
   const navigate = useNavigate();
   const [now, setNow] = useState(dayjs());
-  const [showPast, setShowPast] = useState(false);
+  const [weekKey, setWeekKey] = useState<string>();
   useEffect(() => {
     const t = setInterval(() => setNow(dayjs()), 30_000);
     return () => clearInterval(t);
@@ -88,8 +88,29 @@ export default function ShiftsPage() {
     [warehouses, all],
   );
   const days = useMemo(() => [...new Set(all.filter(hasPeople).map((s) => s.date))].sort(), [all]);
-  const pastDays = days.filter((d) => d < today);
-  const shownDays = showPast ? days : days.filter((d) => d >= today);
+
+  // Chia theo tuần (theo tuần admin mở; ngày lẻ thì theo tuần T2–CN)
+  const { data: rounds = [] } = useRounds();
+  const weeks = useMemo(() => {
+    const m = new Map<string, { key: string; title: string; range: string; days: string[] }>();
+    for (const d of days) {
+      const r = rounds.find((x) => x.dates.includes(d));
+      const mon = dayjs(d).subtract((dayjs(d).day() + 6) % 7, 'day');
+      const key = r ? `r${r.id}` : `w${mon.format('YYYY-MM-DD')}`;
+      if (!m.has(key)) {
+        const first = r ? dayjs(r.dates[0]) : mon;
+        const last = r ? dayjs(r.dates[r.dates.length - 1]) : mon.add(6, 'day');
+        const range = `${first.format('D/M')} – ${last.format('D/M')}`;
+        m.set(key, { key, title: r?.title ?? `Tuần ${range}`, range, days: [] });
+      }
+      m.get(key)!.days.push(d);
+    }
+    return [...m.values()];
+  }, [days, rounds]);
+  const autoIdx = Math.max(0, weeks.findIndex((w) => w.days[w.days.length - 1] >= today));
+  const wi = weekKey && weeks.some((w) => w.key === weekKey) ? weeks.findIndex((w) => w.key === weekKey) : weeks.length && weeks.every((w) => w.days[w.days.length - 1] < today) ? weeks.length - 1 : autoIdx;
+  const week = weeks[wi];
+  const shownDays = week?.days ?? [];
 
   // ----- Thẻ "Bây giờ" (hôm nay): ai đang trực, nút Vào ca -----
   const todaySch = all.filter((s) => s.date === today && s.kind === 'SHIFT');
@@ -126,9 +147,6 @@ export default function ShiftsPage() {
             Ô vàng = trưởng ca · tên đỏ = bạn · tới ca của bạn thì bấm “Vào ca” để bán.
           </Typography.Text>
         </div>
-        {pastDays.length > 0 && (
-          <Button onClick={() => setShowPast((v) => !v)}>{showPast ? 'Ẩn ngày đã qua' : `Xem ngày đã qua (${pastDays.length})`}</Button>
-        )}
       </Row>
 
       {/* Bây giờ: mỗi điểm 1 dòng – ai đang trực, đã vào ca chưa */}
@@ -206,6 +224,15 @@ export default function ShiftsPage() {
           </Empty>
         </Card>
       ) : (
+        <>
+        <div className="wk-nav">
+          <Button icon={<LeftOutlined />} disabled={wi <= 0} onClick={() => setWeekKey(weeks[wi - 1].key)} aria-label="Tuần trước" />
+          <div className="wk-nav-title">
+            <b>{week.title}</b>
+            {!week.title.includes(week.range) && <span>{week.range}</span>}
+          </div>
+          <Button icon={<RightOutlined />} disabled={wi >= weeks.length - 1} onClick={() => setWeekKey(weeks[wi + 1].key)} aria-label="Tuần sau" />
+        </div>
         <div className="rs-grid">
           {shownDays.map((d) => (
             <div key={d} className="rs-wrap">
@@ -221,6 +248,7 @@ export default function ShiftsPage() {
             </div>
           ))}
         </div>
+        </>
       )}
     </div>
   );

@@ -1,10 +1,11 @@
 import dayjs from '../utils/dayjs';
 import type { ScheduleView, SlotDef } from '../api/types';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 /**
- * Bảng lịch trực 1 ngày – y như sheet chia ca của CLB:
+ * Bảng lịch trực 1 ngày – theo sheet chia ca của CLB:
  *   ngày (đỏ đậm) · Ca 1–5 (xanh lá) · cột nâu "G3 - GD4" · mỗi ca mỗi điểm 1 tên / dòng, trưởng ca ô vàng
- *   cột HỖ TRỢ: Setup ở 2 dòng Ca 1, Thu dọn ở 2 dòng Ca 5 – mỗi dòng 1 điểm, ô hồng "Tên (G3)"
+ *   cột HỖ TRỢ: Setup ở 2 dòng Ca 1, Thu dọn ở 2 dòng Ca 5 (ô hồng "Tên (G3)"), giữa để trống liền 1 khối
  * Dùng chung cho admin xếp lịch (bấm ô để chọn người) và nhân sự xem lịch trực mọi người.
  */
 
@@ -24,6 +25,17 @@ const h = (t: string) => {
   return `${Number(hh)}h${mm === '00' ? '' : mm}`;
 };
 const people = (s?: ScheduleView) => (s ? [...(s.lead ? [{ ...s.lead, lead: true }] : []), ...s.members.map((m) => ({ ...m, lead: false }))] : []);
+
+/** Tên đầy đủ trên máy tính, 2 chữ cuối (VD "Thu Hà") trên điện thoại cho khỏi bị cắt */
+const Name = ({ full }: { full: string }) => {
+  const short = full.trim().split(/\s+/).slice(-2).join(' ');
+  return (
+    <>
+      <span className="rs-full">{full}</span>
+      <span className="rs-short">{short}</span>
+    </>
+  );
+};
 
 type Wh = { id: number; code: string; name?: string };
 
@@ -55,62 +67,91 @@ export default function RosterSheet({
 }) {
   const shifts = slots.filter((s) => s.kind === 'SHIFT');
   const supports = slots.filter((s) => s.kind === 'SUPPORT');
-  const setupKey = supports.find((s) => s.startTime < '12:00')?.key;
-  const cleanupKey = supports.find((s) => s.startTime >= '12:00')?.key;
-  const at = (wid: number, slot?: string) =>
-    slot ? schedules.find((x) => x.warehouseId === wid && x.slot === slot) : undefined;
-  const rowsOf = (slot: string) => Math.max(2, ...warehouses.map((w) => people(at(w.id, slot)).length));
-  const totalRows = shifts.reduce((n, s) => n + rowsOf(s.key), 0);
-  // Như sheet: hỗ trợ GD4 ở dòng trên, G3 ở dòng dưới
+  const setup = supports.find((s) => s.startTime < '12:00');
+  const cleanup = supports.find((s) => s.startTime >= '12:00');
+  const at = (wid: number, slot?: string) => (slot ? schedules.find((x) => x.warehouseId === wid && x.slot === slot) : undefined);
+  // Hỗ trợ: GD4 dòng trên, G3 dòng dưới (như sheet)
   const supportOrder = [...warehouses].reverse();
+  const supRows = Math.max(1, supportOrder.length);
+  const rowsOf = (slot: string, i: number) =>
+    Math.max(2, ...warehouses.map((w) => people(at(w.id, slot)).length), i === 0 || i === shifts.length - 1 ? supRows : 0);
+  const rowCount = shifts.map((s, i) => rowsOf(s.key, i));
+  const totalRows = rowCount.reduce((a, b) => a + b, 0);
+  // Khối trống giữa cột hỗ trợ: từ sau dòng Setup tới trước dòng Thu dọn → 1 ô gộp, không kẻ dòng
+  const lastStart = totalRows - (rowCount[shifts.length - 1] ?? 0);
+  const multi = shifts.length > 1;
   const click = (s?: ScheduleView) => s && onCellClick?.(s);
   const canClick = (s?: ScheduleView) => !!s && !!onCellClick && (editable || (clickable ? clickable(s) : people(s).length > 0));
+  const span = 2 + warehouses.length;
 
-  const supportCell = (slotKey: string | undefined, r: number) => {
+  const act = (sc: ScheduleView | undefined, ok: boolean) =>
+    ok
+      ? {
+          role: 'button' as const,
+          tabIndex: 0,
+          onClick: () => click(sc),
+          onKeyDown: (e: KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && click(sc),
+        }
+      : {};
+
+  const supportCell = (slot: SlotDef | undefined, r: number) => {
     const w = supportOrder[r];
-    const sc = w ? at(w.id, slotKey) : undefined;
-    if (!sc) return <td className="rs-sup" />;
+    const sc = w ? at(w.id, slot?.key) : undefined;
+    if (!sc || !w) return <td key="sup" className="rs-sup" />;
     const ps = people(sc);
-    const text = ps.length ? `${ps.map((p) => p.fullName).join(', ')} (${w!.code})` : '';
     const ok = canClick(sc);
+    const cls = ['rs-sup on', ps.some((p) => p.id === meId) && 'me', ps.length && !sc.published && 'draft', ok && 'click', cellClass?.(sc)]
+      .filter(Boolean)
+      .join(' ');
     return (
-      <td
-        className={`rs-sup on${ps.some((p) => p.id === meId) ? ' me' : ''}${ps.length && !sc.published ? ' draft' : ''}${ok ? ' click' : ''}`}
-        title={text || (editable ? `Xếp hỗ trợ ${w!.code}` : undefined)}
-        role={ok ? 'button' : undefined}
-        tabIndex={ok ? 0 : undefined}
-        onClick={() => ok && click(sc)}
-        onKeyDown={(e) => ok && e.key === 'Enter' && click(sc)}
-      >
-        {text || (editable ? <span className="rs-plus">+ {w!.code}</span> : '')}
+      <td key="sup" className={cls} title={`${slot!.label} ${h(slot!.startTime)}–${h(slot!.endTime)} · ${w.code}${ps.length ? ': ' + ps.map((p) => p.fullName).join(', ') : ''}`} {...act(sc, ok)}>
+        {ps.length ? (
+          <div className="rs-supin">
+            <span className="rs-name">
+              {ps.map((p, k) => (
+                <span key={p.id}>
+                  {k > 0 && ', '}
+                  <Name full={p.fullName} />
+                </span>
+              ))}
+            </span>
+            <span className="rs-code">({w.code})</span>
+          </div>
+        ) : editable ? (
+          <span className="rs-plus">+ {w.code}</span>
+        ) : null}
       </td>
     );
   };
 
+  let row = 0; // dòng thứ mấy (tính từ Ca 1) – để biết ô hỗ trợ nào nằm ở đâu
   return (
     <table className="rs">
       <colgroup>
-        <col style={{ width: 64 }} />
-        <col style={{ width: 50 }} />
+        <col className="rs-col-ca" />
+        <col className="rs-col-brown" />
         {warehouses.map((w) => (
           <col key={w.id} />
         ))}
-        <col style={{ width: '32%' }} />
+        <col className="rs-col-sup" />
       </colgroup>
       {/* 1 tbody: cột nâu rowSpan chạy từ dòng tiêu đề xuống hết bảng */}
       <tbody>
-        <tr>
-          <th className="rs-date" colSpan={2 + warehouses.length}>
-            {dayjs(date).format('D/M')}
+        <tr className="rs-head1">
+          <th className="rs-date" colSpan={span}>
+            <b>{dayjs(date).format('D/M')}</b>
             <span>{dayjs(date).format('dddd')}</span>
           </th>
           <th className="rs-sup-h" rowSpan={2}>
-            HỖ TRỢ
-            <br />
-            (7h-8h / 18h-18h30)
+            <b>HỖ TRỢ</b>
+            <span>
+              {setup ? `${h(setup.startTime)}-${h(setup.endTime)}` : ''}
+              {setup && cleanup ? ' / ' : ''}
+              {cleanup ? `${h(cleanup.startTime)}-${h(cleanup.endTime)}` : ''}
+            </span>
           </th>
         </tr>
-        <tr>
+        <tr className="rs-head2">
           <th className="rs-ca-h" />
           <th className="rs-brown" rowSpan={totalRows + 1}>
             <span>{warehouses.map((w) => w.code).join(' - ')}</span>
@@ -122,53 +163,49 @@ export default function RosterSheet({
           ))}
         </tr>
         {shifts.map((sl, i) => {
-          const rows = rowsOf(sl.key);
-          return Array.from({ length: rows }, (_, r) => (
-            <tr key={`${sl.key}-${r}`} className={r === rows - 1 ? 'rs-end' : undefined}>
-              {r === 0 && (
-                <th className="rs-ca" rowSpan={rows}>
-                  {sl.label}
-                  <span>
-                    {h(sl.startTime)} - {h(sl.endTime)}
-                  </span>
-                </th>
-              )}
-              {warehouses.map((w) => {
-                const sc = at(w.id, sl.key);
-                const p = people(sc)[r];
-                const ok = canClick(sc);
-                const cls = [
-                  'rs-cell',
-                  p?.lead && 'lead',
-                  p && p.id === meId && 'me',
-                  p && sc && !sc.published && 'draft',
-                  ok && 'click',
-                  !sc && 'none',
-                  sc && cellClass?.(sc),
-                ]
-                  .filter(Boolean)
-                  .join(' ');
-                return (
-                  <td
-                    key={w.id}
-                    className={cls}
-                    title={p ? `${p.fullName}${p.lead ? ' · trưởng ca' : ''}` : undefined}
-                    role={ok ? 'button' : undefined}
-                    tabIndex={ok ? 0 : undefined}
-                    onClick={() => ok && click(sc)}
-                    onKeyDown={(e) => ok && e.key === 'Enter' && click(sc)}
-                  >
-                    {p?.fullName ?? ''}
-                  </td>
-                );
-              })}
-              {i === 0 && r < 2
-                ? supportCell(setupKey, r)
-                : i === shifts.length - 1 && r < 2
-                  ? supportCell(cleanupKey, r)
-                  : <td className="rs-sup" />}
-            </tr>
-          ));
+          const rows = rowCount[i];
+          return Array.from({ length: rows }, (_, r) => {
+            const idx = row++;
+            let sup: ReactNode;
+            if (i === 0 && r < supRows) sup = supportCell(setup, r);
+            else if (multi && idx >= lastStart && idx < lastStart + supRows) sup = supportCell(cleanup, idx - lastStart);
+            else if (multi && idx >= supRows && idx < lastStart) sup = idx === supRows ? <td key="sup" className="rs-sup-gap" rowSpan={lastStart - supRows} /> : null;
+            else sup = <td key="sup" className="rs-sup" />;
+            return (
+              <tr key={`${sl.key}-${r}`} className={r === 0 ? 'rs-start' : undefined}>
+                {r === 0 && (
+                  <th className="rs-ca" rowSpan={rows}>
+                    <b>{sl.label}</b>
+                    <span>
+                      {h(sl.startTime)} - {h(sl.endTime)}
+                    </span>
+                  </th>
+                )}
+                {warehouses.map((w) => {
+                  const sc = at(w.id, sl.key);
+                  const p = people(sc)[r];
+                  const ok = canClick(sc);
+                  const cls = [
+                    'rs-cell',
+                    p?.lead && 'lead',
+                    p && p.id === meId && 'me',
+                    p && sc && !sc.published && 'draft',
+                    ok && 'click',
+                    !sc && 'none',
+                    sc && cellClass?.(sc),
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
+                  return (
+                    <td key={w.id} className={cls} title={p ? `${p.fullName}${p.lead ? ' · trưởng ca' : ''}` : undefined} {...act(sc, ok)}>
+                      {p ? <Name full={p.fullName} /> : null}
+                    </td>
+                  );
+                })}
+                {sup}
+              </tr>
+            );
+          });
         })}
       </tbody>
     </table>

@@ -33,7 +33,6 @@ import {
   Space,
   Spin,
   Switch,
-  Tabs,
   Tag,
   Typography,
 } from 'antd';
@@ -59,19 +58,26 @@ const nextSaturdayNight = () => {
   return d;
 };
 
-function CreateRoundModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: number) => void }) {
+/** Thứ 2 → Chủ nhật tuần sau */
+const nextWeek = (): [Dayjs, Dayjs] => {
+  const mon = dayjs().startOf('day').add(1, 'week').day(1);
+  return [mon, mon.add(6, 'day')];
+};
+const daysIn = ([a, b]: [Dayjs, Dayjs]) => Array.from({ length: b.diff(a, 'day') + 1 }, (_, i) => a.add(i, 'day'));
+const weekRange = (dates: string[]) => (dates.length ? `${dayjs(dates[0]).format('D/M')} – ${dayjs(dates[dates.length - 1]).format('D/M')}` : '');
+
+function CreateRoundModal({ open, onClose, onCreated, nextNo }: { open: boolean; onClose: () => void; onCreated: (id: number) => void; nextNo: number }) {
   const { message } = App.useApp();
   const qc = useQueryClient();
   const [form] = Form.useForm();
   const [busy, setBusy] = useState(false);
-  const dates: Dayjs[] | undefined = Form.useWatch('dates', form);
+  const range: [Dayjs, Dayjs] | undefined = Form.useWatch('range', form);
 
-  // Gợi ý tên đợt theo ngày đã chọn
+  // Tên tuần tự điền theo ngày đã chọn
   useEffect(() => {
-    if (!dates?.length || form.isFieldTouched('title')) return;
-    const sorted = [...dates].sort((a, b) => a.valueOf() - b.valueOf());
-    form.setFieldValue('title', `Tuần ${sorted[0].format('DD/MM')} – ${sorted[sorted.length - 1].format('DD/MM')}`);
-  }, [dates, form]);
+    if (!open || !range?.[0] || !range?.[1] || form.isFieldTouched('title')) return;
+    form.setFieldValue('title', `Tuần ${nextNo} (${range[0].format('D/M')} – ${range[1].format('D/M')})`);
+  }, [open, range, form, nextNo]);
 
   const submit = async () => {
     const v = await form.validateFields();
@@ -79,11 +85,11 @@ function CreateRoundModal({ open, onClose, onCreated }: { open: boolean; onClose
     try {
       const r = await post<Round>('/roster/rounds', {
         title: v.title,
-        dates: (v.dates as Dayjs[]).map((d) => d.format('YYYY-MM-DD')),
+        dates: daysIn(v.range).map((d) => d.format('YYYY-MM-DD')),
         deadline: (v.deadline as Dayjs).toISOString(),
         zone: v.zone || null,
       });
-      message.success('Đã mở đợt báo lịch rảnh – nhân sự đã nhận thông báo');
+      message.success('Đã mở tuần mới – nhân sự đã nhận thông báo báo lịch rảnh');
       qc.invalidateQueries({ queryKey: ['roster'] });
       form.resetFields();
       onCreated(r.id);
@@ -96,13 +102,21 @@ function CreateRoundModal({ open, onClose, onCreated }: { open: boolean; onClose
   };
 
   return (
-    <Modal open={open} onCancel={onClose} onOk={submit} confirmLoading={busy} okText="Mở đợt & thông báo" title="Mở đợt báo lịch rảnh" destroyOnHidden>
-      <Form form={form} layout="vertical" initialValues={{ deadline: nextSaturdayNight(), zone: '' }} preserve={false}>
-        <Form.Item name="dates" label="Các ngày có sự kiện" rules={[{ required: true, message: 'Chọn ít nhất 1 ngày' }]} extra="Chọn nhiều ngày, không cần liền nhau (VD 29/12, 30/12, 31/12, 5/1)">
-          <DatePicker multiple format="DD/MM" style={{ width: '100%' }} minDate={dayjs().startOf('day')} maxTagCount="responsive" />
+    <Modal open={open} onCancel={onClose} onOk={submit} confirmLoading={busy} okText="Mở tuần & thông báo" title="Thêm tuần mới" destroyOnHidden>
+      <Form form={form} layout="vertical" initialValues={{ range: nextWeek(), deadline: nextSaturdayNight(), zone: '' }} preserve={false}>
+        <Form.Item
+          name="range"
+          label="Tuần trực"
+          rules={[
+            { required: true, message: 'Chọn ngày bắt đầu và kết thúc' },
+            { validator: (_, v?: [Dayjs, Dayjs]) => (v && v[1].diff(v[0], 'day') > 6 ? Promise.reject(new Error('Tối đa 7 ngày một tuần')) : Promise.resolve()) },
+          ]}
+          extra="Nhân sự tick lịch rảnh cho các ngày này, rồi bạn xếp ca cho cả tuần"
+        >
+          <DatePicker.RangePicker format="DD/MM" style={{ width: '100%' }} minDate={dayjs().startOf('day')} />
         </Form.Item>
-        <Form.Item name="title" label="Tên đợt" rules={[{ required: true, min: 2 }]}>
-          <Input placeholder="VD: Tuần 29/12 – 05/01" maxLength={120} />
+        <Form.Item name="title" label="Tên tuần" rules={[{ required: true, min: 2 }]}>
+          <Input placeholder="VD: Tuần 2 (17/12 – 23/12)" maxLength={120} />
         </Form.Item>
         <Form.Item name="deadline" label="Hạn chót báo lịch" rules={[{ required: true }]}>
           <DatePicker showTime={{ format: 'HH:mm' }} format="HH:mm dddd DD/MM" style={{ width: '100%' }} />
@@ -133,6 +147,7 @@ const heat = (n: number, max: number) => {
 function SummaryTab({ round, summary }: { round: Round; summary: RoundSummary }) {
   const [filter, setFilter] = useState<'all' | 'missing' | 'done'>('all');
   const [search, setSearch] = useState('');
+  const [showList, setShowList] = useState(false);
   const { slots, counts, users } = summary;
   const max = Math.max(0, ...Object.values(counts));
   const namesAt = (key: string) => users.filter((u) => u.entries.includes(key)).map((u) => u.fullName);
@@ -147,9 +162,8 @@ function SummaryTab({ round, summary }: { round: Round; summary: RoundSummary })
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <div>
-        <Typography.Text strong>Số người rảnh từng ca</Typography.Text>
-        <Typography.Text type="secondary" style={{ fontSize: 12, marginLeft: 8 }}>
-          bấm vào ô để xem tên
+        <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+          Số người rảnh từng ca · bấm vào số để xem tên
         </Typography.Text>
         <div style={{ overflowX: 'auto', marginTop: 8 }}>
           <table className="heat-table">
@@ -198,6 +212,12 @@ function SummaryTab({ round, summary }: { round: Round; summary: RoundSummary })
         </div>
       </div>
 
+      <div>
+        <Button onClick={() => setShowList((v) => !v)} style={{ marginBottom: showList ? 12 : 0 }}>
+          {showList ? 'Ẩn danh sách từng người' : `Xem từng người (${users.length - missing.length} đã báo · ${missing.length} chưa báo)`}
+        </Button>
+      </div>
+      {showList && (
       <div>
         <Row gutter={[8, 8]} align="middle" style={{ marginBottom: 10 }}>
           <Col xs={24} md={10}>
@@ -260,6 +280,7 @@ function SummaryTab({ round, summary }: { round: Round; summary: RoundSummary })
           Mỗi ô vuông = 1 khung giờ trong ngày (Setup, Ca 1 → Ca 5, Thu dọn), xanh = rảnh.
         </Typography.Text>
       </div>
+      )}
     </Space>
   );
 }
@@ -457,7 +478,7 @@ function BoardTab({ round, summary }: { round: Round; summary: RoundSummary }) {
       <Empty
         description={
           <>
-            Chưa có bảng xếp ca cho đợt này.
+            Chưa có bảng xếp ca cho tuần này.
             <br />
             Bảng gồm {round.dates.length} ngày × {board.warehouses.map((w) => w.code).join(', ')} × 7 khung giờ (Setup, Ca 1–5, Thu dọn).
           </>
@@ -561,7 +582,6 @@ function BoardTab({ round, summary }: { round: Round; summary: RoundSummary }) {
 function RoundDetail({ round, onDeleted }: { round: Round; onDeleted: () => void }) {
   const { message, modal } = App.useApp();
   const qc = useQueryClient();
-  const [tab, setTab] = useState(round.locked ? 'board' : 'summary');
   const { data: summary, isLoading } = useQuery({
     queryKey: ['roster', 'summary', round.id],
     queryFn: () => get<RoundSummary>(`/roster/rounds/${round.id}/summary`),
@@ -614,10 +634,10 @@ function RoundDetail({ round, onDeleted }: { round: Round; onDeleted: () => void
             <Button
               danger
               icon={<DeleteOutlined />}
-              aria-label="Xoá đợt"
+              aria-label="Xoá tuần"
               onClick={() =>
                 modal.confirm({
-                  title: `Xoá đợt "${round.title}"?`,
+                  title: `Xoá "${round.title}"?`,
                   content: 'Mất toàn bộ lịch rảnh nhân sự đã báo và bảng xếp ca nháp.',
                   okText: 'Xoá',
                   okButtonProps: { danger: true },
@@ -639,20 +659,26 @@ function RoundDetail({ round, onDeleted }: { round: Round; onDeleted: () => void
           <div>
             {dayjs(round.deadline).format('HH:mm dddd DD/MM')} · <b>{timeLeft(round.deadline)}</b>
           </div>
-          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Ngày sự kiện: {round.dates.map(dd).join(', ')}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{round.dates.length} ngày: {round.dates.map(dd).join(', ')}</div>
         </Col>
       </Row>
       {isLoading || !summary ? (
         <Spin style={{ display: 'block', margin: 40 }} />
       ) : (
-        <Tabs
-          activeKey={tab}
-          onChange={setTab}
-          items={[
-            { key: 'summary', label: 'Lịch rảnh', children: <SummaryTab round={round} summary={summary} /> },
-            { key: 'board', label: 'Xếp ca', children: <BoardTab round={round} summary={summary} /> },
-          ]}
-        />
+        <>
+          <section className="wk-sec">
+            <h3 className="wk-sec-h">
+              <span className="wk-no">1</span> Lịch rảnh nhân sự báo
+            </h3>
+            <SummaryTab round={round} summary={summary} />
+          </section>
+          <section className="wk-sec">
+            <h3 className="wk-sec-h">
+              <span className="wk-no">2</span> Xếp ca
+            </h3>
+            <BoardTab round={round} summary={summary} />
+          </section>
+        </>
       )}
     </Card>
   );
@@ -662,7 +688,10 @@ export default function RosterPage() {
   const { data: rounds = [], isLoading } = useRounds();
   const [selected, setSelected] = useState<number>();
   const [creating, setCreating] = useState(false);
-  const current = rounds.find((r) => r.id === selected) ?? rounds[0];
+  // Tuần xếp theo thời gian; mặc định tuần đang diễn ra / sắp tới
+  const weeks = useMemo(() => [...rounds].sort((a, b) => (a.dates[0] ?? '').localeCompare(b.dates[0] ?? '')), [rounds]);
+  const today = dayjs().format('YYYY-MM-DD');
+  const current = weeks.find((r) => r.id === selected) ?? weeks.find((r) => (r.dates[r.dates.length - 1] ?? '') >= today) ?? weeks[weeks.length - 1];
 
   return (
     <>
@@ -672,11 +701,11 @@ export default function RosterPage() {
             Xếp lịch trực
           </Typography.Title>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Thứ 7: mở đợt cho nhân sự tick · Chủ nhật: xếp ca theo lịch rảnh rồi công bố
+            Mỗi tuần: nhân sự tick lịch rảnh → bạn xếp ca ngay bên dưới → công bố
           </Typography.Text>
         </div>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>
-          Mở đợt báo lịch
+          Thêm tuần
         </Button>
       </Row>
 
@@ -684,38 +713,22 @@ export default function RosterPage() {
         <Spin style={{ display: 'block', margin: 40 }} />
       ) : !rounds.length ? (
         <Card>
-          <Empty description="Chưa có đợt nào. Bấm “Mở đợt báo lịch” để nhân sự bắt đầu tick lịch rảnh." />
+          <Empty description="Chưa có tuần nào. Bấm “Thêm tuần” để nhân sự bắt đầu tick lịch rảnh." />
         </Card>
       ) : (
         <>
-          <div className="loc-strip" style={{ margin: '0 0 12px', padding: '2px 0 6px' }}>
-            {rounds.map((r) => {
+          <div className="wk-strip" role="tablist" aria-label="Chọn tuần">
+            {weeks.map((r) => {
               const active = r.id === current?.id;
               return (
-                <div
-                  key={r.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setSelected(r.id)}
-                  onKeyDown={(e) => e.key === 'Enter' && setSelected(r.id)}
-                  style={{
-                    flex: '0 0 auto',
-                    minWidth: 200,
-                    cursor: 'pointer',
-                    padding: '10px 14px',
-                    borderRadius: 12,
-                    border: `${active ? 2 : 1}px solid ${active ? BRAND : '#f0e6e6'}`,
-                    background: active ? '#fff5f6' : '#fff',
-                  }}
-                >
-                  <div style={{ fontWeight: 700 }}>{r.title}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    {r.dates.length} ngày · {r.submitted ?? 0}/{r.eligible ?? 0} đã báo
-                  </div>
-                  <div style={{ marginTop: 4 }}>
-                    {r.publishedAt ? <Tag color="green">Đã công bố</Tag> : r.locked ? <Tag>Đã khoá</Tag> : <Tag color="processing">{timeLeft(r.deadline)}</Tag>}
-                  </div>
-                </div>
+                <button key={r.id} type="button" role="tab" aria-selected={active} className={`wk-chip${active ? ' on' : ''}`} onClick={() => setSelected(r.id)}>
+                  <b>{r.title}</b>
+                  <span>
+                    {r.title.includes(weekRange(r.dates)) ? '' : `${weekRange(r.dates)} · `}
+                    {r.submitted ?? 0}/{r.eligible ?? 0} người đã báo lịch rảnh
+                  </span>
+                  {r.publishedAt ? <Tag color="green">Đã công bố</Tag> : r.locked ? <Tag>Đang xếp ca</Tag> : <Tag color="processing">Nhận lịch rảnh · {timeLeft(r.deadline)}</Tag>}
+                </button>
               );
             })}
           </div>
@@ -723,7 +736,7 @@ export default function RosterPage() {
         </>
       )}
 
-      <CreateRoundModal open={creating} onClose={() => setCreating(false)} onCreated={setSelected} />
+      <CreateRoundModal open={creating} onClose={() => setCreating(false)} onCreated={setSelected} nextNo={rounds.length + 1} />
     </>
   );
 }
