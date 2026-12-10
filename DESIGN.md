@@ -16,35 +16,37 @@ Tài liệu gốc cho mọi thay đổi giao diện. Được đối chiếu b�
 
 | Biến | Giá trị | Dùng cho | Tương phản trên trắng |
 | --- | --- | --- | --- |
-| `--brand` | `#b5203a` | Nút chính, mục đang chọn, số tiền | chữ trắng trên nền: 6.7:1 |
-| `--brand-dark` | `#7a1427` | Menu trái, đầu trang cá nhân | — |
-| `--brand-soft` | `#fff1f3` | Nền nhấn nhẹ | — |
-| `--ember` | `#1a0806` | Nền tối lấy từ poster (menu, đầu trang) | chữ trắng 19:1 |
-| `--glow` | `#f0b44c` | Ánh nến – điểm nhấn trên nền tối | trên `--ember`: 9.9:1 |
+| `--brand` | `#c42a63` | Hồng khăn len 2026 – nút chính, mục đang chọn, số tiền | chữ trắng trên nền: 5.4:1 |
+| `--brand-dark` | `#8f1a47` | Hồng đậm (chữ trên nền hồng nhạt, gradient) | — |
+| `--brand-soft` | `#fff0f5` | Nền nhấn nhẹ | — |
+| `--ember` | `#14331d` | Xanh rừng thông – nền tối (menu, thanh trên, khối đầu trang) | chữ trắng 13:1 |
+| `--glow` | `#ffc1d3` | Hồng phấn – điểm nhấn chỉ trên nền tối | trên `--ember`: 9.1:1 |
+| `--leaf` / `--leaf-strong` | `#b8ec8a` / `#3f8f2a` | Xanh ruộng: `--leaf` chỉ trên nền tối, `--leaf-strong` cho điểm nhấn trên nền sáng | 10:1 / — |
+| `--page-bg` | `#f1e9e6` | Nền trang kem hồng (bầu trời poster) | khối trắng nổi rõ |
 | `--text-muted` | `#5f5f66` | Chữ phụ | 6.4:1 |
 | `--text-faint` | `#767676` | Chữ phụ nhỏ nhất được phép | 4.5:1 |
-| `--ok` / `--warn` / `--danger` | `#237804` / `#8a5300` / `#c41d1d` | Trạng thái (luôn kèm chữ hoặc icon) | ≥ 4.5:1 |
+| `--ok` / `--warn` / `--danger` | `#2e7a1f` / `#8a5300` / `#c41d1d` | Trạng thái (luôn kèm chữ hoặc icon) | ≥ 4.5:1 |
 
 Quy tắc: **không gõ mã màu trực tiếp trong component** – dùng `var(--…)` hoặc token của Ant Design
 (`frontend/src/main.tsx`). Không dùng xám nhạt hơn `--text-faint` cho chữ.
 
-## Ảnh poster "Thắp – Mùa Đông Ấm"
+## Ảnh bộ nhận diện "Mùa Đông Ấm 2026 – Chia sẻ yêu thương"
 
-Ảnh gốc của chương trình, đặt ở `frontend/public/img/` (WebP nhiều cỡ + JPEG dự phòng):
+Tạo từ 2 ảnh gốc (avatar vuông 3000×3000, cover 3000×1111), đặt ở `frontend/public/img/` (WebP nhiều cỡ + JPEG dự phòng).
+Tên file có tiền tố `mda26-` để trình duyệt không dùng lại ảnh cũ trong cache.
 
 | File | Dùng ở | Ghi chú |
 | --- | --- | --- |
-| `poster-640.webp`, `poster-1200.webp`, `poster-1200.jpg` | Màn đăng nhập | Poster trọn vẹn, có `alt`, kích thước khai báo sẵn để trang không nhảy |
-| `poster-blur.webp` (3 KB) | Nền đăng nhập, menu trái, ngăn kéo menu | Ảnh nhỏ làm mờ, phủ nâu than 78–95% |
-| `candle-720.webp`, `candle-1200.webp` | Khối đầu trang Tổng quan (`.hero-ember`) | Vùng ngọn nến bên phải; chữ bên trái trên lớp phủ ≥ 80% |
-| `cover-800.webp`, `cover-1600.webp` | Ảnh bìa Trang cá nhân | Ảnh bìa ngang (banner chương trình), avatar đè lên mép |
-| `kids-640.webp`, `kids-1200.webp` | Đầu trang Ca của tôi (`.member-hero`), dải Lịch rảnh (`.kids-banner`), | Phần các em nhỏ của banner. Điện thoại: ảnh trên, chữ dưới (không đè mặt các em); laptop: ảnh phải, chữ trái |
+| `mda26-poster-640.webp`, `-1200.webp`, `-1200.jpg` | Màn đăng nhập | Avatar vuông trọn vẹn, viền trắng, nền trang là trời hồng kem → ruộng xanh |
+| `mda26-blur.webp` (2 KB) | Nền đăng nhập | Avatar thu nhỏ làm mờ, phủ dải hồng kem → xanh lá |
+| `mda26-scene-720.webp`, `-1200.webp` | `.hero-ember` (Tổng quan, Trang cá nhân), `.member-hero` (Ca của tôi), `.kids-banner` (Lịch rảnh) | Phần ruộng bậc thang bên phải của cover, **không có chữ logo**; chữ đặt bên trái trên lớp phủ xanh rừng thông |
+| `mda26-cover-800.webp`, `-1600.webp` | Ảnh bìa Trang cá nhân | Cover trọn vẹn 1600×593, avatar đè lên mép |
 
-Thanh trên cùng trên điện thoại cũng dùng nền nâu than (`.app-header.dark`).
+Menu trái và thanh trên cùng dùng gradient xanh rừng thông (không dùng ảnh) để chữ trắng luôn rõ.
 
 Quy tắc: ảnh chỉ làm nền ở nơi ít chữ. Màn làm việc (bán hàng, đơn hàng, kho, ca trực) giữ nền sáng để đọc nhanh.
-Chữ trên ảnh luôn trắng, trên lớp phủ tối; vàng nến `--glow` chỉ dùng trên nền tối. Thay poster mùa sau: thay ảnh gốc
-rồi tạo lại các file trên cùng tên.
+Chữ trên ảnh luôn trắng, trên lớp phủ tối; hồng phấn `--glow` chỉ dùng trên nền tối. Đổi bộ nhận diện mùa sau: tạo lại
+các file trên từ ảnh gốc mới (đổi tiền tố năm) và chỉnh các biến màu ở `:root` + token trong `frontend/src/main.tsx`.
 
 ## Chữ
 

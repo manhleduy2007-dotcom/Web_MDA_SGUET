@@ -60,8 +60,8 @@ export default function ProfilePage() {
     <div style={{ maxWidth: 720, margin: '0 auto' }}>
       <div className="profile-top">
         <picture>
-          <source type="image/webp" srcSet="/img/cover-800.webp 800w, /img/cover-1600.webp 1600w" sizes="(min-width: 760px) 720px, 100vw" />
-          <img className="profile-cover" src="/img/cover-800.webp" width={1600} height={608} alt="Ảnh bìa chương trình Thắp – Mùa Đông Ấm 2025" decoding="async" />
+          <source type="image/webp" srcSet="/img/mda26-cover-800.webp 800w, /img/mda26-cover-1600.webp 1600w" sizes="(min-width: 760px) 720px, 100vw" />
+          <img className="profile-cover" src="/img/mda26-cover-800.webp" width={1600} height={593} alt="Ảnh bìa Mùa Đông Ấm 2026 – Chia sẻ yêu thương" decoding="async" />
         </picture>
         <div className="profile-id">
           {isLoading || !p ? (

@@ -38,7 +38,7 @@ function Thumb({ p }: { p: Product }) {
   return p.imageUrl ? (
     <img src={fileUrl(p.imageUrl)} alt="" style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />
   ) : (
-    <div style={{ width: 40, height: 40, borderRadius: 8, flexShrink: 0, background: TINTS[p.id % TINTS.length], display: 'grid', placeItems: 'center', fontWeight: 700, color: '#5c2230' }}>
+    <div style={{ width: 40, height: 40, borderRadius: 8, flexShrink: 0, background: TINTS[p.id % TINTS.length], display: 'grid', placeItems: 'center', fontWeight: 700, color: '#6b1d3f' }}>
       {p.name.charAt(0).toUpperCase()}
     </div>
   );
@@ -71,13 +71,13 @@ function WarehouseBlock({
         height: '100%',
         borderRadius: 12,
         padding: 16,
-        background: active ? '#fff5f6' : '#fff',
-        border: `${active ? 2 : 1}px solid ${active ? BRAND : '#f0e6e6'}`,
+        background: active ? '#fff0f5' : '#fff',
+        border: `${active ? 2 : 1}px solid ${active ? BRAND : '#efdfe4'}`,
         transition: 'border-color .15s, background .15s',
       }}
     >
       <Space align="start" size={12} style={{ width: '100%' }}>
-        <div style={{ width: 40, height: 40, borderRadius: 10, display: 'grid', placeItems: 'center', fontSize: 18, background: active ? BRAND : '#f6f0f0', color: active ? '#fff' : BRAND }}>
+        <div style={{ width: 40, height: 40, borderRadius: 10, display: 'grid', placeItems: 'center', fontSize: 18, background: active ? BRAND : '#fbeef3', color: active ? '#fff' : BRAND }}>
           {icon}
         </div>
         <div style={{ minWidth: 0 }}>

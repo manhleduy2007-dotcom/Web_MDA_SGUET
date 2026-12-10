@@ -41,8 +41,8 @@ export function LocationBlock({
         height: '100%',
         borderRadius: 12,
         padding: compact ? 12 : 16,
-        background: active ? '#fff5f6' : '#fff',
-        border: `${active ? 2 : 1}px solid ${active ? BRAND : '#f0e6e6'}`,
+        background: active ? '#fff0f5' : '#fff',
+        border: `${active ? 2 : 1}px solid ${active ? BRAND : '#efdfe4'}`,
         transition: 'border-color .15s, background .15s',
         position: 'relative',
       }}
@@ -57,7 +57,7 @@ export function LocationBlock({
             placeItems: 'center',
             fontSize: 18,
             flexShrink: 0,
-            background: active ? BRAND : '#f6f0f0',
+            background: active ? BRAND : '#fbeef3',
             color: active ? '#fff' : BRAND,
           }}
         >

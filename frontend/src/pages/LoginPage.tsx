@@ -10,13 +10,13 @@ import { useAuth } from '../hooks/auth';
 function Poster() {
   return (
     <picture>
-      <source type="image/webp" srcSet="/img/poster-640.webp 640w, /img/poster-1200.webp 1200w" sizes="(min-width: 900px) 480px, 300px" />
+      <source type="image/webp" srcSet="/img/mda26-poster-640.webp 640w, /img/mda26-poster-1200.webp 1200w" sizes="(min-width: 900px) 480px, 300px" />
       <img
         className="login-poster"
-        src="/img/poster-1200.jpg"
+        src="/img/mda26-poster-1200.jpg"
         width={1200}
         height={1200}
-        alt="Poster chương trình Thắp – Mùa Đông Ấm 2025: các em nhỏ vùng cao quanh ngọn nến"
+        alt="Poster Mùa Đông Ấm 2026 – Chia sẻ yêu thương: chữ hồng xanh quàng khăn len trên ruộng bậc thang"
         fetchPriority="high"
         decoding="async"
       />

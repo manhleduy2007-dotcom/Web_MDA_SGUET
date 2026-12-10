@@ -34,8 +34,8 @@ createRoot(document.getElementById('root')!).render(
       theme={{
         // Hệ thống thiết kế: xem DESIGN.md (đối chiếu skill UI UX Pro Max – Flat Design, Accessible)
         token: {
-          colorPrimary: '#b5203a', // Ant Design cần mã màu thật để tự tính các sắc độ – giữ khớp với --brand
-          colorLink: '#b5203a',
+          colorPrimary: '#c42a63', // Ant Design cần mã màu thật để tự tính các sắc độ – giữ khớp với --brand
+          colorLink: '#c42a63',
           // Đỏ báo lỗi / nút nguy hiểm đậm hơn mặc định (#ff4d4f chỉ 3.3:1)
           colorError: '#c41d1d',
           borderRadius: 10,
@@ -51,17 +51,17 @@ createRoot(document.getElementById('root')!).render(
           controlHeightSM: touch ? 36 : 28,
           motionDurationMid: '0.18s',
           // Tách khối: xem biến --page-bg / --border-* trong styles.css
-          colorBgLayout: '#e9e2dd',
-          colorBorder: '#958a85', // viền ô nhập / ô chọn / nút viền ≥ 3:1
-          colorBorderSecondary: '#e6dcd6', // kẻ dòng bảng, viền Card mặc định
-          colorSplit: '#e6dcd6',
-          colorFillAlter: '#f3ece8',
+          colorBgLayout: '#f1e9e6',
+          colorBorder: '#978a88', // viền ô nhập / ô chọn / nút viền ≥ 3:1
+          colorBorderSecondary: '#ece0dd', // kẻ dòng bảng, viền Card mặc định
+          colorSplit: '#ece0dd',
+          colorFillAlter: '#f8efec',
         },
         components: {
-          Layout: { siderBg: '#1a0806', headerBg: '#ffffff', bodyBg: '#e9e2dd' },
-          Table: { headerBg: '#f3ece8', headerSplitColor: '#d8ccc6', borderColor: '#e6dcd6', rowHoverBg: '#fbf6f3' },
-          Segmented: { trackBg: '#e6dcd6' },
-          Menu: { darkItemBg: 'transparent', darkSubMenuItemBg: 'transparent', darkItemSelectedBg: '#b5203a' },
+          Layout: { siderBg: '#14331d', headerBg: '#ffffff', bodyBg: '#f1e9e6' },
+          Table: { headerBg: '#f8efec', headerSplitColor: '#dccdca', borderColor: '#ece0dd', rowHoverBg: '#fdf5f6' },
+          Segmented: { trackBg: '#ece0dd' },
+          Menu: { darkItemBg: 'transparent', darkSubMenuItemBg: 'transparent', darkItemSelectedBg: '#c42a63' },
         },
       }}
     >

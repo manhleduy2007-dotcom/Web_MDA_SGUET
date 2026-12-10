@@ -63,7 +63,7 @@ function NoticeLine({ n, onOpen }: { n: AppNotification; onOpen: () => void }) {
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-      style={{ padding: '8px 6px', borderTop: '1px solid #f3f3f3', cursor: 'pointer', background: n.readAt ? undefined : '#fff5f6', borderRadius: 6 }}
+      style={{ padding: '8px 6px', borderTop: '1px solid #f3f3f3', cursor: 'pointer', background: n.readAt ? undefined : '#fff0f5', borderRadius: 6 }}
     >
       <div style={{ display: 'flex', gap: 6, alignItems: 'baseline' }}>
         {!n.readAt && <span style={{ width: 7, height: 7, borderRadius: 4, background: 'var(--brand)', flexShrink: 0 }} />}

@@ -27,7 +27,7 @@ export default function NextShiftChip() {
   if (!next) {
     return (
       <span className="next-chip quiet">
-        <Snowflake size={14} color="var(--glow)" /> Thắp – Mùa Đông Ấm · cảm ơn bạn đã đồng hành cùng các em
+        <Snowflake size={14} color="var(--glow)" /> Mùa Đông Ấm 2026 · cảm ơn bạn đã đồng hành cùng các em
       </span>
     );
   }

@@ -32,7 +32,7 @@ function StatTile({ icon, tint, label, value, hint }: { icon: ReactNode; tint: s
   return (
     <Card styles={{ body: { padding: 18 } }} style={{ height: '100%' }}>
       <Space align="start" size={14}>
-        <div style={{ width: 44, height: 44, borderRadius: 12, background: tint, display: 'grid', placeItems: 'center', fontSize: 20, color: '#5c2230' }}>
+        <div style={{ width: 44, height: 44, borderRadius: 12, background: tint, display: 'grid', placeItems: 'center', fontSize: 20, color: '#6b1d3f' }}>
           {icon}
         </div>
         <div>
@@ -322,7 +322,7 @@ export default function DashboardPage() {
                   {p.imageUrl ? (
                     <img src={fileUrl(p.imageUrl)} alt="" style={{ width: 40, height: 40, borderRadius: 8, objectFit: 'cover' }} />
                   ) : (
-                    <div style={{ width: 40, height: 40, borderRadius: 8, background: TINTS[p.productId % TINTS.length], display: 'grid', placeItems: 'center', fontWeight: 700, color: '#5c2230' }}>
+                    <div style={{ width: 40, height: 40, borderRadius: 8, background: TINTS[p.productId % TINTS.length], display: 'grid', placeItems: 'center', fontWeight: 700, color: '#6b1d3f' }}>
                       {p.name.charAt(0).toUpperCase()}
                     </div>
                   )}

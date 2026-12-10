@@ -72,7 +72,7 @@ function ProductThumb({ s, size = 64 }: { s: StockRow; size?: number }) {
         justifyContent: 'center',
         fontWeight: 700,
         fontSize: size / 2.6,
-        color: '#5c2230',
+        color: '#6b1d3f',
       }}
     >
       {s.name.trim().charAt(0).toUpperCase()}
