@@ -182,7 +182,13 @@ export default function StockSheetPage() {
               {data.products.map((p) => (
                 <div key={p.id} className="sk-prod">
                   <b>{p.name}</b>
-                  <span>{p.costPrice ? `vốn ${money(p.costPrice)}` : 'chưa có giá vốn'}</span>
+                  {p.costPrice ? (
+                    <span>
+                      vốn <strong className="sk-cost">{money(p.costPrice)}</strong>
+                    </span>
+                  ) : (
+                    <span className="sk-nocost">chưa có giá vốn</span>
+                  )}
                 </div>
               ))}
               <div className="sk-r">Tiền nhập</div>

@@ -1753,6 +1753,16 @@ table.rs .now { box-shadow: inset 0 0 0 2px #1677ff; }
   font-weight: 500;
   font-size: 12px;
 }
+/* Giá vốn: số tiền đậm màu hồng thương hiệu cho dễ dò; chưa khai thì chữ nghiêng nhạt */
+.sk-prod .sk-cost {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--brand);
+}
+.sk-prod .sk-nocost {
+  font-style: italic;
+  color: var(--text-faint);
+}
 .sk-r {
   text-align: right;
 }
