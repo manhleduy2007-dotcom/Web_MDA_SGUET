@@ -1,13 +1,9 @@
-import {
-  CameraOutlined,
-  CheckCircleFilled,
-  CopyOutlined,
-} from '@ant-design/icons';
+import { CameraOutlined, CheckCircleFilled, CopyOutlined, GiftOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Modal, Result, Space, Spin, Typography } from 'antd';
+import { Alert, App, Button, Input, InputNumber, Modal, Result, Space, Spin, Switch, Typography } from 'antd';
 import { useRef, useState, type ReactNode } from 'react';
-import { errorMessage, get, post } from '../api/client';
-import type { Donation, Order } from '../api/types';
+import { errorMessage, get, patch, post } from '../api/client';
+import type { Donation, Order, PaymentInfo } from '../api/types';
 import { fileUrl, uploadImage } from '../utils/files';
 import { money, time } from '../utils/format';
 import BillImage from './BillImage';
@@ -63,6 +59,9 @@ export default function PaymentModal({
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Khách chuyển DƯ để quyên góp thêm → QR gốc không cài số tiền, ghi số tiền thực chuyển */
+  const [extraMode, setExtraMode] = useState(false);
+  const [paidAmount, setPaidAmount] = useState<number | null>(null);
 
   const base = target?.kind === 'donation' ? '/donations' : '/orders';
   const { data, isLoading, isError } = useQuery({
@@ -84,7 +83,10 @@ export default function PaymentModal({
   const confirm = async () => {
     setBusy(true);
     try {
-      await post(`${base}/${target!.id}/${target!.kind === 'donation' ? 'confirm' : 'confirm-payment'}`, { fundChecked: true });
+      await post(`${base}/${target!.id}/${target!.kind === 'donation' ? 'confirm' : 'confirm-payment'}`, {
+        fundChecked: true,
+        ...(extraMode && paidAmount ? { paidAmount } : {}),
+      });
       refresh();
       return true;
     } catch (e) {
@@ -109,7 +111,8 @@ export default function PaymentModal({
       if (fileInput.current) fileInput.current.value = '';
     }
     refresh();
-    await confirm();
+    // Chuyển dư: còn phải ghi số tiền khách chuyển rồi mới xác nhận
+    if (!extraMode) await confirm();
   };
 
   /** Bỏ hẳn: đơn chưa có bill bị xoá sạch khỏi hệ thống, hàng về kho */
@@ -131,9 +134,19 @@ export default function PaymentModal({
   const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => message.success('Đã sao chép'));
 
   const r = data;
+  const order = r?.kind === 'order' ? (r as Order) : null;
+  const openQ = useQuery({
+    queryKey: ['order-open-qr', target?.id],
+    queryFn: () => get<PaymentInfo>(`/orders/${target!.id}/open-qr`),
+    enabled: !!order && extraMode && order.status === 'PENDING_PAYMENT',
+    staleTime: Infinity,
+  });
+  const pay = extraMode && order ? openQ.data : r?.payment;
+  const total = r ? amountOf(r) ?? 0 : 0;
+  const extra = extraMode && paidAmount ? paidAmount - total : 0;
   const hasBill = !!r?.bill;
   const needBill = r?.requireBill !== false;
-  const ready = hasBill || !needBill;
+  const ready = (hasBill || !needBill) && (!extraMode || (paidAmount ?? 0) >= total);
   const waiting = !!r && r.paymentMethod === 'TRANSFER' && !isPaid(r) && r.status !== 'CANCELLED';
 
   /** Bấm X / bấm ra ngoài / Esc */
@@ -175,6 +188,7 @@ export default function PaymentModal({
           subTitle={
             <>
               {nameOf(r)} · <b>{money(amountOf(r))}</b>
+              {order?.paidAmount != null && order.paidAmount > order.totalAmount && <ExtraNote order={order} />}
               {r.kind === 'order' && (
                 <div style={{ marginTop: 8 }}>
                   {(r as Order).items.map((i) => (
@@ -187,9 +201,12 @@ export default function PaymentModal({
             </>
           }
           extra={
-            <Button type="primary" size="large" onClick={onClose}>
-              Xong
-            </Button>
+            <Space direction="vertical" style={{ width: '100%' }} size={14}>
+              {order && <BuyerNameBox order={order} onSaved={refresh} />}
+              <Button type="primary" size="large" onClick={onClose}>
+                Xong
+              </Button>
+            </Space>
           }
         />
       ) : r.status === 'CANCELLED' ? (
@@ -199,16 +216,22 @@ export default function PaymentModal({
       ) : (
         <Space direction="vertical" style={{ width: '100%' }} size={12}>
           {/* QR */}
-          {r.payment?.qrUrl ? (
+          {extraMode && openQ.isLoading ? (
+            <div style={{ textAlign: 'center', padding: 40 }}>
+              <Spin />
+            </div>
+          ) : pay?.qrUrl ? (
             <div className="qr-box">
-              <img src={fileUrl(r.payment.qrUrl)} alt={`QR ${r.payment.fundName}`} />
+              <img src={fileUrl(pay.qrUrl)} alt={`QR ${pay.fundName}`} />
             </div>
           ) : (
-            <Alert type="warning" showIcon message={`Chưa cấu hình QR cho ${r.payment?.fundName ?? 'quỹ'}. Admin vào Cài đặt để thêm.`} />
+            <Alert type="warning" showIcon message={`Chưa cấu hình QR cho ${pay?.fundName ?? 'quỹ'}. Admin vào Cài đặt để thêm.`} />
           )}
           <div style={{ textAlign: 'center' }}>
-            <Typography.Text type="secondary">{r.payment?.fundName}</Typography.Text>
-            <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--brand)', lineHeight: 1.2 }}>{money(amountOf(r))}</div>
+            <Typography.Text type="secondary">{pay?.fundName}</Typography.Text>
+            <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--brand)', lineHeight: 1.2 }}>
+              {extraMode ? `Đơn ${money(total)}` : money(total)}
+            </div>
             <Space size={4}>
               <Typography.Text type="secondary">Nội dung CK:</Typography.Text>
               <Typography.Text strong code style={{ fontSize: 15 }}>
@@ -217,7 +240,33 @@ export default function PaymentModal({
               <Button size="small" type="text" icon={<CopyOutlined />} onClick={() => copy(r.code)} aria-label="Sao chép mã" />
             </Space>
           </div>
-          {r.payment && !r.payment.qrHasAmount && r.payment.qrUrl && (
+          {order && (
+            <label className={`extra-switch${extraMode ? ' on' : ''}`}>
+              <Switch
+                checked={extraMode}
+                onChange={(v) => {
+                  setExtraMode(v);
+                  setPaidAmount(null);
+                }}
+              />
+              <span>
+                <GiftOutlined /> Khách chuyển dư để <b>quyên góp thêm</b>
+              </span>
+            </label>
+          )}
+          {extraMode && (
+            <Alert
+              type="warning"
+              showIcon
+              message={
+                <>
+                  QR không cài sẵn số tiền – khách tự nhập, <b>ít nhất {money(total)}</b>, nội dung <b>{r.code}</b>. Chụp bill xong ghi
+                  số tiền khách chuyển.
+                </>
+              }
+            />
+          )}
+          {!extraMode && r.payment && !r.payment.qrHasAmount && r.payment.qrUrl && (
             <Alert
               type="info"
               showIcon
@@ -271,6 +320,33 @@ export default function PaymentModal({
             </Space>
           </Step>
 
+          {extraMode && (
+            <Step done={(paidAmount ?? 0) >= total} title="3. Số tiền khách chuyển (xem trên bill)">
+              <InputNumber
+                size="large"
+                style={{ width: '100%', marginTop: 6 }}
+                min={0}
+                step={1000}
+                value={paidAmount}
+                onChange={(v) => setPaidAmount(v ?? null)}
+                formatter={(v) => (v ? `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '')}
+                parser={(v) => Number((v ?? '').replace(/\D/g, '')) as unknown as 0}
+                addonAfter="đ"
+                placeholder={`vd. ${money(Math.ceil((total + 1) / 50_000) * 50_000)}`}
+              />
+              {paidAmount != null && paidAmount < total && (
+                <Typography.Text type="danger" style={{ fontSize: 12 }}>
+                  Ít hơn tiền đơn {money(total)} – kiểm tra lại bill
+                </Typography.Text>
+              )}
+              {extra > 0 && (
+                <div className="extra-note" style={{ marginTop: 8 }}>
+                  Mua {money(total)}, chuyển {money(paidAmount!)} – quyên góp thêm <b>{money(extra)}</b>
+                </div>
+              )}
+            </Step>
+          )}
+
           {/* Có bill mà chưa xác nhận được (lỗi mạng) / quỹ không bắt buộc bill → nút xác nhận tay */}
           {ready && (
             <Button type="primary" size="large" block loading={busy} onClick={confirm}>
@@ -280,5 +356,57 @@ export default function PaymentModal({
         </Space>
       )}
     </Modal>
+  );
+}
+
+/** Ghi chú đỏ: khách chuyển dư – phần dư đang ở quỹ bán hàng, lead tài chính chuyển sang quỹ quyên góp */
+export function ExtraNote({ order, compact }: { order: Pick<Order, 'totalAmount' | 'paidAmount'>; compact?: boolean }) {
+  if (order.paidAmount == null || order.paidAmount <= order.totalAmount) return null;
+  const extra = order.paidAmount - order.totalAmount;
+  return (
+    <div className={`extra-note${compact ? ' compact' : ''}`}>
+      <GiftOutlined /> Mua {money(order.totalAmount)}, chuyển {money(order.paidAmount)} – <b>dư {money(extra)} quyên góp</b>
+      {!compact && <div className="extra-note-sub">Tiền đang ở quỹ bán hàng → chuyển sang quỹ quyên góp</div>}
+    </div>
+  );
+}
+
+/** Sau khi nhận tiền: hỏi tên người mua – không bắt buộc */
+function BuyerNameBox({ order, onSaved }: { order: Order; onSaved: () => void }) {
+  const { message } = App.useApp();
+  const initial = order.buyerName === 'Khách lẻ' ? '' : order.buyerName;
+  const [name, setName] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    setSaving(true);
+    try {
+      await patch(`/orders/${order.id}/buyer`, { buyerName: name });
+      message.success(name.trim() ? 'Đã lưu tên người mua' : 'Đã để trống tên');
+      onSaved();
+    } catch (e) {
+      message.error(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="buyer-hl" style={{ textAlign: 'left' }}>
+      <div className="buyer-hl-label">
+        Tên người mua <span>(không bắt buộc)</span>
+      </div>
+      <Space.Compact style={{ width: '100%' }}>
+        <Input
+          size="large"
+          placeholder="Khách muốn để lại tên thì điền"
+          value={name}
+          maxLength={120}
+          onChange={(e) => setName(e.target.value)}
+          onPressEnter={save}
+        />
+        <Button size="large" loading={saving} disabled={name.trim() === initial.trim()} onClick={save}>
+          Lưu
+        </Button>
+      </Space.Compact>
+    </div>
   );
 }

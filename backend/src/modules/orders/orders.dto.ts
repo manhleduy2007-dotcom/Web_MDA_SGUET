@@ -9,7 +9,9 @@ import {
   IsUUID,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
   Matches,
@@ -23,10 +25,11 @@ export class CreateOrderDto {
   @IsInt()
   warehouseId: number;
 
+  /** Không bắt buộc – để trống thì ghi "Khách lẻ" */
+  @IsOptional()
   @IsString()
-  @MinLength(1, { message: 'Vui lòng nhập tên người mua' })
   @MaxLength(120)
-  buyerName: string;
+  buyerName?: string;
 
   @IsOptional()
   @IsString()
@@ -63,6 +66,27 @@ export class ConfirmPaymentDto {
   @IsString()
   @MaxLength(120)
   paymentRef?: string;
+
+  /** Khách chuyển DƯ để quyên góp thêm: số tiền khách thực chuyển (≥ tiền đơn) */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000_000)
+  paidAmount?: number;
+}
+
+/** Sửa tên / SĐT người mua sau khi bán (khách đồng ý để lại tên sau khi chuyển khoản) */
+export class UpdateBuyerDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  buyerName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  buyerPhone?: string;
 }
 
 export class CancelOrderDto {

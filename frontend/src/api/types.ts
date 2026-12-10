@@ -224,7 +224,7 @@ export interface PaymentInfo {
   accountNo: string;
   accountName: string;
   fundLink: string;
-  amount: number;
+  amount: number | null;
   content: string;
 }
 
@@ -244,6 +244,8 @@ export interface Order {
   paymentMethod: PaymentMethod;
   status: OrderStatus;
   totalAmount: number;
+  /** Khách chuyển dư để quyên góp: số tiền thực chuyển (null = đúng tiền đơn) */
+  paidAmount?: number | null;
   note: string | null;
   paymentRef: string | null;
   createdById: number;

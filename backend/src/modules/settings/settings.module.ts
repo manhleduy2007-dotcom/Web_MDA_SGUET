@@ -114,7 +114,8 @@ export interface PaymentInfo {
   accountNo: string;
   accountName: string;
   fundLink: string;
-  amount: number;
+  /** null = QR không cài số tiền (khách tự nhập) */
+  amount: number | null;
   content: string;
 }
 
@@ -208,15 +209,16 @@ export class SettingsService {
   }
 
   /** Thông tin thanh toán chuyển khoản hiển thị cho 1 đơn / 1 khoản quyên góp */
-  async paymentInfo(fund: FundType, amount: number, content: string): Promise<PaymentInfo> {
+  async paymentInfo(fund: FundType, amount: number | null, content: string): Promise<PaymentInfo> {
     const s = await this.getFund(fund);
     let qrUrl: string | null = null;
     let qrHasAmount = false;
     if (s.mode === QrMode.VIETQR && s.bankBin && s.accountNo) {
-      const params = new URLSearchParams({ amount: String(amount), addInfo: content });
+      const params = new URLSearchParams({ addInfo: content });
+      if (amount != null) params.set('amount', String(amount));
       if (s.accountName) params.set('accountName', s.accountName);
       qrUrl = `https://img.vietqr.io/image/${s.bankBin}-${encodeURIComponent(s.accountNo)}-compact2.png?${params}`;
-      qrHasAmount = true;
+      qrHasAmount = amount != null;
     } else if (s.mode === QrMode.MOMO_FUND && s.qrPayload) {
       try {
         qrUrl = await QRCode.toDataURL(vietQrWithAmount(s.qrPayload, amount, content), {
@@ -224,7 +226,7 @@ export class SettingsService {
           margin: 2,
           width: 512,
         });
-        qrHasAmount = true;
+        qrHasAmount = amount != null;
       } catch {
         // Mã lỗi → quay về ảnh QR gốc, khách tự nhập số tiền + mã đơn
         qrUrl = s.qrImageUrl;

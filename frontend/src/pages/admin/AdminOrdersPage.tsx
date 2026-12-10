@@ -7,6 +7,7 @@ import {
   StarFilled,
   StopOutlined,
   WarningFilled,
+  GiftOutlined,
 } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Card, DatePicker, Empty, Input, Modal, Segmented, Select, Space, Spin, Tag, Tooltip, Typography } from 'antd';
@@ -14,7 +15,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { errorMessage, get, post } from '../../api/client';
 import type { Order, OrderStatus, Paginated, PaymentMethod } from '../../api/types';
 import BillImage from '../../components/BillImage';
-import PaymentModal from '../../components/PaymentModal';
+import PaymentModal, { ExtraNote } from '../../components/PaymentModal';
 import ResponsiveTable from '../../components/ResponsiveTable';
 import { useOverview } from '../../hooks/queries';
 import dayjs, { type Dayjs } from '../../utils/dayjs';
@@ -31,6 +32,9 @@ interface DayStats {
   pending: number;
   missingBills: number;
   cancelled: number;
+  /** Đơn khách chuyển dư để quyên góp + tổng tiền dư (đang ở quỹ bán hàng) */
+  extraOrders?: number;
+  extra?: number;
 }
 interface DayGroup {
   key: string;
@@ -317,6 +321,11 @@ export default function AdminOrdersPage() {
                 {stats.missingBills} đơn CK thiếu bill
               </Tag>
             )}
+            {pay !== 'CASH' && !!stats.extraOrders && (
+              <Tag color="red" icon={<GiftOutlined />}>
+                {stats.extraOrders} đơn chuyển dư · {money(stats.extra ?? 0)} cần chuyển sang quỹ quyên góp
+              </Tag>
+            )}
             {stats.cancelled > 0 && <span className="muted">{stats.cancelled} đơn đã huỷ</span>}
           </div>
         )}
@@ -358,6 +367,7 @@ export default function AdminOrdersPage() {
                 </Tag>
               </div>
               <div style={{ fontSize: 13, color: '#555', lineHeight: 1.5 }}>{items(o)}</div>
+              <ExtraNote order={o} compact />
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, gap: 8 }}>
                 <div>
                   <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--brand)' }}>{money(o.totalAmount)}</div>
@@ -378,6 +388,7 @@ export default function AdminOrdersPage() {
                     {i.product.name} × {i.quantity} = <b>{money(i.lineTotal)}</b>
                   </span>
                 ))}
+                <ExtraNote order={o} />
                 {o.note && <Typography.Text type="secondary">Ghi chú: {o.note}</Typography.Text>}
                 {o.confirmedBy && <Typography.Text type="secondary">Xác nhận tiền: {o.confirmedBy.fullName}</Typography.Text>}
                 {o.paymentRef && <Typography.Text type="secondary">Mã GD: {o.paymentRef}</Typography.Text>}
@@ -398,7 +409,23 @@ export default function AdminOrdersPage() {
               ),
             },
             { title: 'Hàng', key: 'items', render: (_, o) => <div style={{ minWidth: 180, maxWidth: 320 }}>{items(o)}</div> },
-            { title: 'Tổng tiền', dataIndex: 'totalAmount', align: 'right', render: (v) => <b style={{ whiteSpace: 'nowrap' }}>{money(v)}</b> },
+            {
+              title: 'Tổng tiền',
+              dataIndex: 'totalAmount',
+              align: 'right',
+              render: (v, o) => (
+                <>
+                  <b style={{ whiteSpace: 'nowrap' }}>{money(v)}</b>
+                  {o.paidAmount != null && o.paidAmount > o.totalAmount && (
+                    <div className="extra-cell">
+                      <GiftOutlined /> chuyển {money(o.paidAmount)}
+                      <br />
+                      dư {money(o.paidAmount - o.totalAmount)}
+                    </div>
+                  )}
+                </>
+              ),
+            },
             {
               title: 'Thanh toán · bill',
               dataIndex: 'paymentMethod',

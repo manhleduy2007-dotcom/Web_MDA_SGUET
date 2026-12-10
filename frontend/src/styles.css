@@ -2648,3 +2648,67 @@ html, body { overscroll-behavior-y: none; }
   .dl-people { flex: 1 1 calc(100% - 64px); }
   .dl-pt .duty-st { margin-left: 62px; }
 }
+
+/* ---------- Tên người mua: khung nhấn nhẹ (không bắt buộc) ---------- */
+.buyer-hl {
+  padding: 10px 12px 12px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fff6f9 0%, #fffafb 100%);
+  border: 1px solid #f5c0d3;
+  box-shadow: 0 0 0 3px rgba(196, 42, 99, 0.05);
+}
+.buyer-hl-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand-dark);
+  margin-bottom: 6px;
+}
+.buyer-hl-label span {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* ---------- Khách chuyển dư để quyên góp: đỏ để lead tài chính dễ thấy ---------- */
+.extra-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-soft);
+  cursor: pointer;
+  font-size: 14px;
+}
+.extra-switch.on {
+  border: 1px solid #ffa39e;
+  background: #fff1f0;
+}
+.extra-note {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff1f0;
+  border: 1px solid #ffa39e;
+  border-left: 4px solid var(--danger);
+  color: #a8071a;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+.extra-note.compact {
+  margin-top: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.extra-note-sub {
+  font-size: 12px;
+  color: #a8071a;
+  opacity: 0.85;
+}
+.extra-cell {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #a8071a;
+  white-space: nowrap;
+}

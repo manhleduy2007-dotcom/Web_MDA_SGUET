@@ -77,7 +77,8 @@ function cleanPurpose(s: string) {
 }
 
 /** Tạo mã VietQR "động" từ mã tĩnh: thêm số tiền + nội dung, giữ nguyên các thông tin khác */
-export function vietQrWithAmount(staticPayload: string, amount: number, purpose: string) {
+/** amount = null → không cài số tiền (khách tự nhập), vẫn cài nội dung chuyển khoản */
+export function vietQrWithAmount(staticPayload: string, amount: number | null, purpose: string) {
   inspectVietQr(staticPayload);
   const p = staticPayload.trim();
   const top = parse(p.slice(0, -8)).filter(([t]) => t !== '54');
@@ -92,7 +93,7 @@ export function vietQrWithAmount(staticPayload: string, amount: number, purpose:
     return [t, v];
   });
   if (!items.some(([t]) => t === '62')) items.push(['62', build([['08', cleanPurpose(purpose)]])]);
-  items.push(['54', String(Math.round(amount))]);
+  if (amount != null) items.push(['54', String(Math.round(amount))]);
   items.sort((a, b) => a[0].localeCompare(b[0]));
   const body = `${build(items)}6304`;
   const out = body + crc16(body);

@@ -47,6 +47,10 @@ export class Order {
   @Column({ name: 'total_amount', type: 'int' })
   totalAmount: number;
 
+  /** Số tiền khách thực chuyển khi chuyển DƯ để quyên góp thêm (null = chuyển đúng tiền đơn). Phần dư vẫn nằm ở quỹ bán hàng – lead tài chính chuyển sang quỹ quyên góp sau */
+  @Column({ name: 'paid_amount', type: 'int', nullable: true })
+  paidAmount: number | null;
+
   @Column({ type: 'varchar', length: 500, nullable: true })
   note: string | null;
 

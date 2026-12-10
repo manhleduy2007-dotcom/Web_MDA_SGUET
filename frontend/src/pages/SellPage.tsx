@@ -234,7 +234,6 @@ export default function SellPage() {
   const checkout = () => {
     if (!warehouseId) return setPickOpen(true);
     if (!cart.length) return message.warning('Giỏ hàng trống');
-    if (!buyerName.trim()) return message.warning('Nhập tên người mua');
     if (method === 'CASH') setCashOpen(true);
     else void submit();
   };
@@ -246,7 +245,7 @@ export default function SellPage() {
     try {
       const order = await post<Order>('/orders', {
         warehouseId,
-        buyerName: buyerName.trim(),
+        buyerName: buyerName.trim() || undefined,
         buyerPhone: buyerPhone.trim() || undefined,
         paymentMethod: method,
         note: note.trim() || undefined,
@@ -361,7 +360,12 @@ export default function SellPage() {
           ))}
         </div>
       )}
-      <Input placeholder="Tên người mua *" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} size="large" maxLength={120} />
+      <div className="buyer-hl">
+        <div className="buyer-hl-label">
+          Tên người mua <span>(không bắt buộc – khách chuyển khoản có thể điền sau khi chụp bill)</span>
+        </div>
+        <Input placeholder="Để trống = Khách lẻ" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} size="large" maxLength={120} />
+      </div>
       <Input placeholder="SĐT (không bắt buộc)" value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} inputMode="tel" maxLength={20} />
       <Input.TextArea placeholder="Ghi chú" value={note} onChange={(e) => setNote(e.target.value)} autoSize={{ minRows: 1, maxRows: 3 }} maxLength={500} />
       <Segmented
@@ -611,7 +615,7 @@ export default function SellPage() {
         <Space direction="vertical" style={{ width: '100%' }}>
           <Row justify="space-between">
             <span>
-              Khách: <b>{buyerName}</b>
+              Khách: <b>{buyerName.trim() || 'Khách lẻ'}</b>
             </span>
             <b style={{ color: 'var(--brand)', fontSize: 18 }}>{money(total)}</b>
           </Row>

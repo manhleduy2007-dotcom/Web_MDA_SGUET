@@ -29,7 +29,7 @@ import { normalizeLines, StockLedgerService } from '../inventory/stock-ledger.se
 import { SettingsService } from '../settings/settings.module';
 import { inShift, resolveSellingShift } from '../shifts/shift-access';
 import { DayCheckService } from '../inventory/day-check';
-import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderDayQueryDto, OrderQueryDto } from './orders.dto';
+import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderDayQueryDto, OrderQueryDto, UpdateBuyerDto } from './orders.dto';
 
 export interface SepayPayload {
   id: number | string;
@@ -57,6 +57,9 @@ export interface MyShiftRef {
   memberNames: string[] | null;
 }
 
+
+/** Tên ghi cho đơn khi khách không để lại tên */
+const WALK_IN = 'Khách lẻ';
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -118,7 +121,7 @@ export class OrdersService {
             clientRequestId: dto.clientRequestId ?? null,
             warehouseId: wh.id,
             shiftId: shift?.id ?? null,
-            buyerName: dto.buyerName.trim(),
+            buyerName: dto.buyerName?.trim() || WALK_IN,
             buyerPhone: dto.buyerPhone?.trim() || null,
             paymentMethod: dto.paymentMethod,
             note: dto.note?.trim() || null,
@@ -193,6 +196,7 @@ export class OrdersService {
     const stats: {
       shiftId: number | null; warehouseId: number; orders: number; cash: number; transfer: number;
       cashOrders: number; transferOrders: number; pending: number; missingBills: number; cancelled: number;
+      extraOrders: number; extra: number;
     }[] = await this.ds.query(
       `SELECT o.shift_id AS "shiftId", o.warehouse_id AS "warehouseId",
               COUNT(*) FILTER (WHERE o.status <> 'CANCELLED')::int AS orders,
@@ -203,14 +207,16 @@ export class OrdersService {
               COUNT(*) FILTER (WHERE o.status = 'PENDING_PAYMENT')::int AS pending,
               COUNT(*) FILTER (WHERE o.status = 'PAID' AND o.payment_method = 'TRANSFER'
                                  AND NOT EXISTS (SELECT 1 FROM payment_bills b WHERE b.order_id = o.id))::int AS "missingBills",
-              COUNT(*) FILTER (WHERE o.status = 'CANCELLED')::int AS cancelled
+              COUNT(*) FILTER (WHERE o.status = 'CANCELLED')::int AS cancelled,
+              COUNT(*) FILTER (WHERE o.status = 'PAID' AND o.paid_amount > o.total_amount)::int AS "extraOrders",
+              COALESCE(SUM(o.paid_amount - o.total_amount) FILTER (WHERE o.status = 'PAID' AND o.paid_amount > o.total_amount), 0)::int AS extra
          FROM orders o
         WHERE (o.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $1::date AND ($2::int IS NULL OR o.warehouse_id = $2)
         GROUP BY o.shift_id, o.warehouse_id`,
       [q.date, wid],
     );
 
-    const empty = { orders: 0, cash: 0, transfer: 0, cashOrders: 0, transferOrders: 0, pending: 0, missingBills: 0, cancelled: 0 };
+    const empty = { orders: 0, cash: 0, transfer: 0, cashOrders: 0, transferOrders: 0, pending: 0, missingBills: 0, cancelled: 0, extraOrders: 0, extra: 0 };
     type Stats = typeof empty;
     const add = (a: Stats, b: Stats) => {
       for (const k of Object.keys(a) as (keyof Stats)[]) a[k] += b[k];
@@ -251,7 +257,7 @@ export class OrdersService {
     function pick(x: Stats): Stats {
       return {
         orders: x.orders, cash: x.cash, transfer: x.transfer, cashOrders: x.cashOrders, transferOrders: x.transferOrders,
-        pending: x.pending, missingBills: x.missingBills, cancelled: x.cancelled,
+        pending: x.pending, missingBills: x.missingBills, cancelled: x.cancelled, extraOrders: x.extraOrders, extra: x.extra,
       };
     }
   }
@@ -369,11 +375,20 @@ export class OrdersService {
           throw new BadRequestException('Chưa chụp bill chuyển khoản');
         }
       }
+      // Khách chuyển dư để quyên góp thêm → ghi số tiền thực chuyển (phần dư vẫn ở quỹ bán hàng)
+      let paidAmount: number | null = null;
+      if (dto.paidAmount != null) {
+        if (order.paymentMethod !== PaymentMethod.TRANSFER) throw new BadRequestException('Chỉ đơn chuyển khoản mới ghi số tiền khách chuyển');
+        if (dto.paidAmount < order.totalAmount)
+          throw new BadRequestException(`Khách chuyển ít hơn tiền đơn (${order.totalAmount.toLocaleString('vi-VN')}đ) – kiểm tra lại bill`);
+        if (dto.paidAmount > order.totalAmount) paidAmount = dto.paidAmount;
+      }
       await em.update(Order, id, {
         status: OrderStatus.PAID,
         paidAt: new Date(),
         confirmedById: user.id,
         paymentRef: dto.paymentRef?.trim() || null,
+        paidAmount,
       });
       return order.shiftId;
     });
@@ -508,6 +523,32 @@ export class OrdersService {
     );
     const map = new Map(rows.map((r) => [r.orderId, r.id]));
     for (const o of orders) (o as Order & { billId: number | null }).billId = map.get(o.id) ?? null;
+  }
+
+  /** QR gốc (không cài số tiền) cho đơn chuyển khoản đang chờ – khách tự nhập số tiền để chuyển dư quyên góp */
+  async openQr(id: number) {
+    const order = await this.ds.getRepository(Order).findOneBy({ id });
+    if (!order) throw new NotFoundException('Không tìm thấy đơn hàng');
+    if (order.paymentMethod !== PaymentMethod.TRANSFER || order.status !== OrderStatus.PENDING_PAYMENT)
+      throw new BadRequestException('Đơn không còn chờ chuyển khoản');
+    return this.settings.paymentInfo(FundType.SALES, null, order.code);
+  }
+
+  /** Ghi tên / SĐT người mua sau khi bán (không bắt buộc) */
+  async updateBuyer(id: number, dto: UpdateBuyerDto, user: AuthUser) {
+    const shiftId = await this.ds.transaction(async (em) => {
+      const order = await this.lock(em, id);
+      if (order.status === OrderStatus.CANCELLED) throw new BadRequestException('Đơn đã bị huỷ');
+      if (!isAdmin(user) && order.createdById !== user.id && !(await this.isShiftLead(em, order, user)))
+        throw new ForbiddenException('Chỉ người bán đơn, trưởng ca hoặc admin được sửa tên người mua');
+      const patch: Partial<Order> = {};
+      if (dto.buyerName !== undefined) patch.buyerName = dto.buyerName.trim() || WALK_IN;
+      if (dto.buyerPhone !== undefined) patch.buyerPhone = dto.buyerPhone.trim() || null;
+      if (Object.keys(patch).length) await em.update(Order, id, patch);
+      return order.shiftId;
+    });
+    this.events.emit({ type: 'order', id, status: 'UPDATED', shiftId });
+    return this.detail(id);
   }
 
   private async isShiftLead(em: EntityManager, order: Order, user: AuthUser) {

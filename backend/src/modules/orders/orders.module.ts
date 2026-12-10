@@ -6,6 +6,7 @@ import {
   HttpCode,
   Module,
   Param,
+  Patch,
   ParseIntPipe,
   Post,
   Query,
@@ -18,7 +19,7 @@ import { AdminOnly, AuthUser, CurrentUser, Public } from '../../common/auth';
 import { BillsModule } from '../bills/bills.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { SettingsModule } from '../settings/settings.module';
-import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderDayQueryDto, OrderQueryDto } from './orders.dto';
+import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderDayQueryDto, OrderQueryDto, UpdateBuyerDto } from './orders.dto';
 import { OrdersService, SepayPayload } from './orders.service';
 
 @Controller('orders')
@@ -51,6 +52,17 @@ export class OrdersController {
   @Get(':id')
   detail(@Param('id', ParseIntPipe) id: number) {
     return this.service.detail(id);
+  }
+
+  /** QR gốc của quỹ bán hàng, không cài số tiền – khách muốn chuyển dư để quyên góp thêm */
+  @Get(':id/open-qr')
+  openQr(@Param('id', ParseIntPipe) id: number) {
+    return this.service.openQr(id);
+  }
+
+  @Patch(':id/buyer')
+  updateBuyer(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateBuyerDto, @CurrentUser() user: AuthUser) {
+    return this.service.updateBuyer(id, dto, user);
   }
 
   @Post(':id/confirm-payment')
