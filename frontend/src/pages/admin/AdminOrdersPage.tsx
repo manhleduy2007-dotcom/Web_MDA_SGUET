@@ -425,7 +425,7 @@ export default function AdminOrdersPage() {
         />
       </Card>
 
-      <PaymentModal target={qrOrderId ? { kind: 'order', id: qrOrderId } : null} onClose={() => setQrOrderId(null)} />
+      <PaymentModal target={qrOrderId ? { kind: 'order', id: qrOrderId } : null} onClose={() => setQrOrderId(null)} askOnClose={false} />
       <Modal
         title={`Huỷ đơn ${cancelling?.code ?? ''}`}
         open={!!cancelling}

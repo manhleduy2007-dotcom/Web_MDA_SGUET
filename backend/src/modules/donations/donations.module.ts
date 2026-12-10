@@ -219,7 +219,7 @@ export class DonationsService {
   }
 
   async cancel(id: number, dto: CancelDonationDto, user: AuthUser) {
-    const shiftId = await this.ds.transaction(async (em) => {
+    const { shiftId, deleted } = await this.ds.transaction(async (em) => {
       const d = await this.lock(em, id);
       if (d.status === DonationStatus.CANCELLED) throw new BadRequestException('Đã huỷ trước đó');
       if (d.status === DonationStatus.CONFIRMED && !isAdmin(user)) {
@@ -230,11 +230,16 @@ export class DonationsService {
         const shift = await em.findOneBy(Shift, { id: d.shiftId });
         if (shift?.status === ShiftStatus.CLOSED) throw new ForbiddenException('Ca đã kết thúc, liên hệ admin');
       }
+      // Chuyển khoản chưa nhận tiền (chưa có bill) → "bỏ hẳn": xoá sạch, không để lại khoản huỷ
+      if (d.status === DonationStatus.PENDING_PAYMENT && !(await this.bills.hasBill(em, { donationId: id }))) {
+        await em.query(`DELETE FROM donations WHERE id = $1`, [id]);
+        return { shiftId: d.shiftId, deleted: true };
+      }
       await em.update(Donation, id, { status: DonationStatus.CANCELLED, cancelledAt: new Date(), cancelReason: dto.reason.trim() });
-      return d.shiftId;
+      return { shiftId: d.shiftId, deleted: false };
     });
-    this.events.emit({ type: 'donation', id, status: DonationStatus.CANCELLED, shiftId });
-    return this.detail(id);
+    this.events.emit({ type: 'donation', id, status: deleted ? 'DELETED' : DonationStatus.CANCELLED, shiftId });
+    return deleted ? { id, deleted: true } : this.detail(id);
   }
 
   points(): Promise<{ id: number; code: string; name: string }[]> {

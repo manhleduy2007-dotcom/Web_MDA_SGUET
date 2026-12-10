@@ -382,7 +382,7 @@ export class OrdersService {
   }
 
   async cancel(id: number, dto: CancelOrderDto, user: AuthUser) {
-    const { warehouseId, shiftId } = await this.ds.transaction(async (em) => {
+    const { warehouseId, shiftId, deleted } = await this.ds.transaction(async (em) => {
       const order = await this.lock(em, id);
       if (order.status === OrderStatus.CANCELLED) throw new BadRequestException('Đơn đã bị huỷ');
 
@@ -401,6 +401,13 @@ export class OrdersService {
         `SELECT product_id AS "productId", quantity FROM order_items WHERE order_id = $1`,
         [id],
       );
+
+      // Chuyển khoản chưa trả tiền (chưa có bill) → "bỏ hẳn": xoá sạch đơn như chưa từng bán, hàng về kho
+      if (order.status === OrderStatus.PENDING_PAYMENT && !(await this.bills.hasBill(em, { orderId: id }))) {
+        await discardPendingOrder(em, order.id, order.warehouseId, items);
+        return { warehouseId: order.warehouseId, shiftId: order.shiftId, deleted: true };
+      }
+
       await this.ledger.applyMany(
         em,
         items.map((i) => ({
@@ -415,11 +422,11 @@ export class OrdersService {
         })),
       );
       await em.update(Order, id, { status: OrderStatus.CANCELLED, cancelledAt: new Date(), cancelReason: dto.reason.trim() });
-      return { warehouseId: order.warehouseId, shiftId: order.shiftId };
+      return { warehouseId: order.warehouseId, shiftId: order.shiftId, deleted: false };
     });
     this.events.emit({ type: 'stock', warehouseIds: [warehouseId] });
-    this.events.emit({ type: 'order', id, status: OrderStatus.CANCELLED, shiftId });
-    return this.detail(id);
+    this.events.emit({ type: 'order', id, status: deleted ? 'DELETED' : OrderStatus.CANCELLED, shiftId });
+    return deleted ? { id, deleted: true } : this.detail(id);
   }
 
   /**
@@ -521,4 +528,25 @@ export class OrdersService {
     }
     throw new Error('Không sinh được mã đơn duy nhất');
   }
+}
+
+/**
+ * Xoá hẳn 1 đơn chuyển khoản chưa thanh toán: trả hàng về kho, xoá các dòng trừ kho của đơn
+ * (không để lại dấu vết "bán rồi huỷ"), xoá đơn (dòng hàng / bill xoá theo nhờ ON DELETE CASCADE).
+ * Cùng logic với hàm SQL purge_stale_pending() (tự xoá đơn treo) – sửa ở đây thì sửa cả ở đó.
+ */
+export async function discardPendingOrder(
+  em: EntityManager,
+  orderId: number,
+  warehouseId: number,
+  items: { productId: number; quantity: number }[],
+) {
+  for (const i of items)
+    await em.query(`UPDATE stocks SET quantity = quantity + $3, updated_at = now() WHERE warehouse_id = $1 AND product_id = $2`, [
+      warehouseId,
+      i.productId,
+      i.quantity,
+    ]);
+  await em.query(`DELETE FROM stock_movements WHERE reference_type = 'ORDER' AND reference_id = $1`, [orderId]);
+  await em.query(`DELETE FROM orders WHERE id = $1`, [orderId]);
 }
