@@ -63,3 +63,28 @@ export class RolesGuard implements CanActivate {
 }
 
 export const isAdmin = (u: AuthUser) => u.role === Role.ADMIN;
+
+/**
+ * Cache ngắn thông tin người dùng cho bước kiểm tra JWT (mỗi request trước đây đều SELECT users → truy vấn
+ * nhiều nhất của cả hệ thống, tốn băng thông Supabase). Mỗi instance giữ tối đa AUTH_CACHE_MS;
+ * khoá tài khoản / đổi mật khẩu / đổi quyền xoá cache ngay trên instance xử lý, instance khác chậm tối đa AUTH_CACHE_MS.
+ */
+const AUTH_CACHE_MS = Number(process.env.AUTH_CACHE_MS ?? 15_000);
+type CachedAuth = { id: number; username: string; fullName: string; role: Role; isActive: boolean; tokenVersion: number };
+const authCache = new Map<number, { at: number; user: CachedAuth }>();
+
+export async function cachedAuthUser(id: number, load: () => Promise<CachedAuth | null>): Promise<CachedAuth | null> {
+  const now = Date.now();
+  const hit = authCache.get(id);
+  if (hit && now - hit.at < AUTH_CACHE_MS) return hit.user;
+  const user = await load();
+  if (authCache.size > 500) authCache.clear();
+  if (user) authCache.set(id, { at: now, user });
+  else authCache.delete(id);
+  return user;
+}
+
+export function forgetAuthUser(id?: number) {
+  if (id === undefined) authCache.clear();
+  else authCache.delete(id);
+}

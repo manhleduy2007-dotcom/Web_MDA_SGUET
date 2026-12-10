@@ -21,7 +21,7 @@ import { Transform } from 'class-transformer';
 import { IsEmail, IsIn, IsNotEmpty, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { Repository } from 'typeorm';
-import { AuthUser, CurrentUser, Public } from '../../common/auth';
+import { AuthUser, cachedAuthUser, CurrentUser, forgetAuthUser, Public } from '../../common/auth';
 import { NotificationsService } from '../../common/notifications';
 import { Role, User } from '../../database/entities';
 import { zoneForCohort } from '../users/zone';
@@ -100,12 +100,19 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  /** Kiểm tra lại DB mỗi request để khoá tài khoản / đổi mật khẩu có hiệu lực ngay */
+  /** Kiểm tra lại DB (có cache ngắn, xem cachedAuthUser) để khoá tài khoản / đổi mật khẩu có hiệu lực */
   async validate(payload: JwtPayload): Promise<AuthUser> {
-    const user = await this.users.findOne({
-      where: { id: payload.sub },
-      select: ['id', 'username', 'fullName', 'role', 'isActive', 'tokenVersion'],
-    });
+    const load = () =>
+      this.users.findOne({
+        where: { id: payload.sub },
+        select: ['id', 'username', 'fullName', 'role', 'isActive', 'tokenVersion'],
+      });
+    let user = await cachedAuthUser(payload.sub, load);
+    // Cache cũ (vd. vừa đăng nhập lại sau khi đổi mật khẩu ở instance khác) → đọc lại DB một lần cho chắc
+    if (!user || !user.isActive || user.tokenVersion !== payload.ver) {
+      forgetAuthUser(payload.sub);
+      user = await cachedAuthUser(payload.sub, load);
+    }
     if (!user || !user.isActive || user.tokenVersion !== payload.ver) {
       throw new UnauthorizedException('Phiên đăng nhập đã hết hạn');
     }
@@ -216,6 +223,7 @@ export class AuthService {
       passwordHash: await hashPassword(dto.newPassword),
       tokenVersion: user.tokenVersion + 1,
     });
+    forgetAuthUser(userId);
     return { success: true };
   }
 

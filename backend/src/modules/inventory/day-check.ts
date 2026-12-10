@@ -120,13 +120,21 @@ const add = (a: Num, b: Num, sign = 1): Num => {
 const vnHm = (d: Date) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
 
+/** Mặc định 4 giây; 0 = tắt cache */
+const DAY_CHECK_CACHE_MS = Number(process.env.DAY_CHECK_CACHE_MS ?? 4_000);
+
 @Injectable()
 export class DayCheckService {
   constructor(
     @InjectDataSource() private readonly ds: DataSource,
     private readonly sheet: DailySheetService,
     private readonly events: EventsService,
-  ) {}
+  ) {
+    // Có bán hàng / nhập kho / ca / lịch / danh mục thay đổi (trên instance này) → bỏ cache ngay
+    this.events.stream().subscribe((e) => {
+      if (e.type !== 'notification' && e.type !== 'availability' && e.type !== 'donation') this.rawCache.clear();
+    });
+  }
 
   private async schedules(warehouseId: number, date: string): Promise<ScheduleRow[]> {
     return this.ds.query(
@@ -150,20 +158,33 @@ export class DayCheckService {
     return isAdmin(user) || (date === vnToday() && list.some((s) => this.inSchedule(s, user.id)));
   }
 
-  async get(warehouseId: number, dateIn: string | undefined, user: AuthUser) {
-    const today = vnToday();
-    const date = dateIn ?? today;
-    if (!isAdmin(user) && date !== today) throw new ForbiddenException('Nhân sự chỉ xem được kiểm hàng của hôm nay');
-    await assertWarehouseVisible(this.ds, user, warehouseId);
+  /**
+   * Số liệu thô của 1 điểm / 1 ngày (8 truy vấn) – giống nhau cho mọi người xem, nên cache ngắn + gộp các
+   * request trùng lúc (mọi máy ở điểm cùng làm mới mỗi vài giây). Có thay đổi hàng / đơn / ca → xoá cache ngay.
+   * Kiểm tra trước khi ghi (mang lên bàn, bày đầu ca, bán) luôn đọc mới (fresh).
+   */
+  private readonly rawCache = new Map<string, { at: number; value: ReturnType<DayCheckService['loadRaw']> }>();
+
+  private raw(warehouseId: number, date: string, fresh: boolean) {
+    const key = `${warehouseId}|${date}`;
+    const now = Date.now();
+    const hit = this.rawCache.get(key);
+    if (!fresh && hit && now - hit.at < DAY_CHECK_CACHE_MS) return hit.value;
+    if (this.rawCache.size > 50) this.rawCache.clear();
+    const value = this.loadRaw(warehouseId, date);
+    this.rawCache.set(key, { at: now, value });
+    value.catch(() => this.rawCache.get(key)?.value === value && this.rawCache.delete(key));
+    return value;
+  }
+
+  private async loadRaw(warehouseId: number, date: string) {
     const [wh] = await this.ds.query(`SELECT id, code, name FROM warehouses WHERE id = $1`, [warehouseId]);
-    if (!wh) throw new NotFoundException('Không tìm thấy điểm bán');
+    if (!wh) return null;
 
     const dayStart = `${date} 00:00:00+07`;
     const nextDay = new Date(new Date(`${date}T00:00:00+07:00`).getTime() + 86_400_000).toISOString();
     const all = await this.schedules(warehouseId, date);
-    const shifts = all.filter((s) => s.kind === 'SHIFT');
-    const support = all.filter((s) => s.kind === 'SUPPORT');
-    const ids = shifts.map((s) => s.id);
+    const ids = all.filter((s) => s.kind === 'SHIFT').map((s) => s.id);
 
     const products: { id: number; name: string; unit: string }[] = await this.ds.query(
       `SELECT p.id, p.name, p.unit FROM products p
@@ -203,6 +224,20 @@ export class DayCheckService {
           )
         : Promise.resolve([]),
     ]);
+    return { wh: wh as { id: number; code: string; name: string }, all, products, cur, afterStart, afterEnd, received, sales, fills };
+  }
+
+  async get(warehouseId: number, dateIn: string | undefined, user: AuthUser, fresh = false) {
+    const today = vnToday();
+    const date = dateIn ?? today;
+    if (!isAdmin(user) && date !== today) throw new ForbiddenException('Nhân sự chỉ xem được kiểm hàng của hôm nay');
+    await assertWarehouseVisible(this.ds, user, warehouseId);
+    const raw = await this.raw(warehouseId, date, fresh);
+    if (!raw) throw new NotFoundException('Không tìm thấy điểm bán');
+    const { wh, all, products, cur, afterStart, afterEnd, received, sales, fills } = raw;
+    const shifts = all.filter((s) => s.kind === 'SHIFT');
+    const support = all.filter((s) => s.kind === 'SUPPORT');
+    const ids = shifts.map((s) => s.id);
 
     const curM = toMap(cur);
     const aS = toMap(afterStart);
@@ -307,7 +342,7 @@ export class DayCheckService {
     const list = await this.schedules(warehouseId, date);
     if (!this.canEditDay(list, date, user)) throw new ForbiddenException('Chỉ người có lịch trực ở điểm này hôm nay mới ghi được hàng đầu ngày');
     await this.sheet.saveDay(warehouseId, date, { items: dto.items }, user);
-    return this.get(warehouseId, date, user);
+    return this.get(warehouseId, date, user, true);
   }
 
   private async scheduleFor(scheduleId: number, user: AuthUser) {
@@ -331,7 +366,7 @@ export class DayCheckService {
     const sc = await this.scheduleFor(scheduleId, user);
     if (sc.date === vnToday() && sc.startTime > vnHm(new Date(Date.now() + 15 * 60_000)) && !isAdmin(user))
       throw new BadRequestException('Ca chưa tới giờ – 15 phút trước giờ ca mới ghi được');
-    const state = await this.get(sc.warehouseId, sc.date, user);
+    const state = await this.get(sc.warehouseId, sc.date, user, true);
     const want: Num = {};
     for (const l of dto.items) want[l.productId] = (want[l.productId] ?? 0) + l.quantity;
     for (const [pid, q] of Object.entries(want)) {
@@ -346,13 +381,13 @@ export class DayCheckService {
         await em.query(`INSERT INTO table_fills (schedule_id, product_id, qty, created_by_id, kind) VALUES ($1, $2, $3, $4, 'FILL')`, [scheduleId, +pid, q, user.id]);
     });
     this.events.emit({ type: 'stock', warehouseIds: [sc.warehouseId] });
-    return this.get(sc.warehouseId, sc.date, user);
+    return this.get(sc.warehouseId, sc.date, user, true);
   }
 
   /** ① Đầu ca của ca đầu tiên trong ngày: số bày ra bàn (ghi đè, sửa được) */
   async saveStart(scheduleId: number, dto: QtyLinesDto, user: AuthUser) {
     const sc = await this.scheduleFor(scheduleId, user);
-    const state = await this.get(sc.warehouseId, sc.date, user);
+    const state = await this.get(sc.warehouseId, sc.date, user, true);
     const block = state.shifts.find((b) => b.scheduleId === scheduleId);
     if (!block?.isFirst) throw new BadRequestException('Ca này nhận hàng của ca trước – chỉ ca đầu tiên trong ngày mới ghi số bày lên bàn. Mang thêm thì ghi ở “Fill thêm”.');
     for (const l of dto.items) {
@@ -375,7 +410,7 @@ export class DayCheckService {
       }
     });
     this.events.emit({ type: 'stock', warehouseIds: [sc.warehouseId] });
-    return this.get(sc.warehouseId, sc.date, user);
+    return this.get(sc.warehouseId, sc.date, user, true);
   }
 
   /**
@@ -384,7 +419,7 @@ export class DayCheckService {
    */
   async tableShortage(warehouseId: number, scheduleId: number | null, lines: { productId: number; quantity: number }[], user: AuthUser) {
     if (!scheduleId) return null;
-    const state = await this.get(warehouseId, undefined, user);
+    const state = await this.get(warehouseId, undefined, user, true);
     const block = state.shifts.find((b) => b.scheduleId === scheduleId);
     if (!block) return null;
     const want: Num = {};
@@ -413,7 +448,7 @@ export class DayCheckService {
     if (!isAdmin(user) && (f.byId !== user.id || f.date !== vnToday())) throw new ForbiddenException('Chỉ người ghi mới xoá được, và chỉ trong hôm nay');
     await this.ds.query(`DELETE FROM table_fills WHERE id = $1`, [id]);
     this.events.emit({ type: 'stock', warehouseIds: [f.warehouseId] });
-    return this.get(f.warehouseId, f.date, user);
+    return this.get(f.warehouseId, f.date, user, true);
   }
 }
 

@@ -30,7 +30,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { In, Repository } from 'typeorm';
-import { AdminOnly, AuthUser, CurrentUser } from '../../common/auth';
+import { AdminOnly, AuthUser, CurrentUser, forgetAuthUser } from '../../common/auth';
 import { likePattern, paginate, PaginationQueryDto } from '../../common/http';
 import { Role, User, Zone } from '../../database/entities';
 import { hashPassword } from '../auth/auth.module';
@@ -264,6 +264,7 @@ export class UsersService {
     });
     await this.users.save(user);
     if (revoke) await this.users.increment({ id }, 'tokenVersion', 1);
+    forgetAuthUser(id);
     return this.findOne(id);
   }
 
@@ -271,6 +272,7 @@ export class UsersService {
     await this.findOne(id);
     await this.users.update(id, { passwordHash: await hashPassword(dto.password) });
     await this.users.increment({ id }, 'tokenVersion', 1);
+    forgetAuthUser(id);
     return { success: true };
   }
 }
