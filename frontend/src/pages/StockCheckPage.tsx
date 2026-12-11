@@ -264,7 +264,7 @@ export default function StockCheckPage() {
         <>
           <div className="dc-ask">
             Mỗi món mang tới bao nhiêu?
-            {!data.canEditDay && <span className="dc-lock">Chỉ xem – người có lịch trực ở điểm này hôm nay mới ghi được</span>}
+            {!data.canEditDay && <span className="dc-lock">Chỉ xem – chỉ ghi được cho hôm nay</span>}
           </div>
           <div className="dc-rows">
             {P.map((p) => (
@@ -385,7 +385,7 @@ export default function StockCheckPage() {
         </div>
         <div className="dc-ask">
           {ASK[tab]}
-          {tab !== 'end' && !(tab === 'start' && !s.isFirst) && !s.canEdit && <span className="dc-lock">Chỉ xem – người trong {s.label} mới ghi được</span>}
+          {tab !== 'end' && !(tab === 'start' && !s.isFirst) && !s.canEdit && <span className="dc-lock">Chỉ xem – chỉ ghi được cho ca hôm nay</span>}
         </div>
         <div className="dc-rows">
           {P.map((p) => {

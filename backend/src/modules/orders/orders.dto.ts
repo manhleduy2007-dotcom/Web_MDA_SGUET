@@ -158,3 +158,9 @@ export class BankMatchDto {
   @MaxLength(20)
   code: string;
 }
+
+export class SellingShiftQueryDto {
+  @Type(() => Number)
+  @IsInt()
+  warehouseId: number;
+}

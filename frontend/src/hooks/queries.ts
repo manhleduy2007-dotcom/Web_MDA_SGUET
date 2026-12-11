@@ -42,6 +42,24 @@ export const useCurrentShifts = () =>
   });
 
 /** Ca trực của tôi hôm nay + trạng thái được bán (admin: luôn rỗng) */
+export interface SellingTarget {
+  scheduleId: number;
+  label: string;
+  start: string;
+  end: string;
+  leadName: string | null;
+  /** false = ngoài giờ ca, đơn tính vào ca gần nhất */
+  inWindow: boolean;
+  hasFill: boolean;
+}
+/** Đơn bán lúc này ở điểm này tính vào ca nào (theo giờ) – làm mới khi lịch đổi / mỗi mốc 15 phút */
+export const useSellingTarget = (warehouseId?: number) =>
+  useQuery({
+    queryKey: ['duty', 'selling-shift', warehouseId],
+    queryFn: () => get<{ target: SellingTarget | null }>('/orders/selling-shift', { warehouseId }).then((r) => r.target),
+    enabled: !!warehouseId,
+  });
+
 export const useMyDuty = (enabled = true) =>
   useQuery({
     queryKey: ['duty', 'me'],

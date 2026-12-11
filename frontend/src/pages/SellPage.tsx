@@ -28,12 +28,11 @@ import type { Order, PaymentMethod, StockRow } from '../api/types';
 import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import QtyStepper from '../components/QtyStepper';
 import { useAuth } from '../hooks/auth';
-import { useCurrentShifts, useMyDuty, useStocks, useWarehouses } from '../hooks/queries';
+import { useCurrentShifts, useMyDuty, useSellingTarget, useStocks, useWarehouses } from '../hooks/queries';
 import TableShortModal, { tableShortOf, type TableShort } from '../components/TableShortModal';
-import { hm, minutesLeft, SELL_WH_EVENT, SELL_WH_KEY, useCheckIn } from '../hooks/duty';
+import { SELL_WH_EVENT, SELL_WH_KEY, useCheckIn } from '../hooks/duty';
 import { fileUrl, newRequestId } from '../utils/files';
 import { money, moneyInput } from '../utils/format';
-import dayjs from '../utils/dayjs';
 
 const WH_KEY = SELL_WH_KEY;
 const ALL = '__all__';
@@ -131,11 +130,11 @@ export default function SellPage() {
   }, [warehouseId]);
 
   const here = duty.filter((d) => d.warehouse.id === warehouseId);
-  const sellingItem = here.find((d) => d.selling);
+  // "Vào ca" giờ chỉ để điểm danh – không còn là điều kiện để bán
   const checkInItem = here.find((d) => d.canCheckIn && !d.checkedIn);
-  const nextItem = here.find((d) => !d.selling && !d.canCheckIn && minutesLeft(d.startsAt) > 0);
-  const openHere = shifts.filter((s) => s.warehouseId === warehouseId);
-  const canSell = isAdmin || !!sellingItem;
+  // Ai cùng khu cũng bán được; đơn tính vào ca theo GIỜ bán tại điểm này
+  const { data: target, isSuccess: targetLoaded } = useSellingTarget(warehouseId);
+  const canSell = !!warehouseId;
 
   const { data: allStocks = [], isLoading } = useStocks(warehouseId);
   // Mỗi điểm chỉ bán những món đã nhập/chuyển về điểm đó (Hoà Lạc không hiện hàng chỉ bán ở Xuân Thuỷ)
@@ -272,72 +271,49 @@ export default function SellPage() {
     }
   };
 
-  const shiftBanner = isAdmin ? (
-    <div style={{ marginBottom: 12 }}>
-      {openHere.length ? (
-        openHere.map((s) => (
-          <Tag key={s.id} color="green">
-            Ca #{s.id} đang trực · TC {s.lead.fullName}
-          </Tag>
-        ))
-      ) : (
-        <Tag>Chưa có ai vào ca ở đây – admin vẫn bán được (đơn không gắn ca)</Tag>
-      )}
-    </div>
-  ) : sellingItem ? (
-    sellingItem.inGrace ? (
-      <Alert
-        type="warning"
-        showIcon
-        style={{ marginBottom: 12 }}
-        message={`${sellingItem.label} đã hết giờ lúc ${sellingItem.endTime} — còn ${minutesLeft(sellingItem.sellUntil)} phút để bán nốt`}
-        description={`Sau ${hm(sellingItem.sellUntil)} quyền bán của ca này sẽ khoá. Ca sau vào ca là bán tiếp được.`}
-      />
-    ) : (
-      <div style={{ marginBottom: 12 }}>
-        <Tag color="green">
-          Đang trực {sellingItem.label} · {sellingItem.startTime}–{sellingItem.endTime}
-        </Tag>
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {sellingItem.leadName ? `Trưởng ca ${sellingItem.leadName} · ` : ''}tự kết thúc lúc {sellingItem.endTime}
-        </Typography.Text>
-      </div>
-    )
-  ) : checkInItem ? (
-    <Card style={{ marginBottom: 12, borderColor: 'var(--brand)' }} styles={{ body: { padding: 14 } }}>
-      <Row align="middle" gutter={[12, 12]}>
+  const shiftBanner = !targetLoaded ? null : (
+    <Card style={{ marginBottom: 12, borderColor: target?.inWindow ? '#b7eb8f' : '#ffd591' }} styles={{ body: { padding: '10px 14px' } }}>
+      <Row align="middle" gutter={[12, 8]} wrap>
         <Col flex="auto">
-          <div style={{ fontWeight: 600 }}>
-            Đã đến {checkInItem.label} của bạn ({checkInItem.startTime}–{checkInItem.endTime})
-          </div>
-          <Typography.Text type="secondary">Bấm "Vào ca" để bắt đầu bán hàng.</Typography.Text>
+          {target ? (
+            <>
+              <div style={{ fontWeight: 600 }}>
+                {target.inWindow ? (
+                  <Tag color="green">Đang trong giờ ca</Tag>
+                ) : (
+                  <Tag color="orange">Ngoài giờ ca</Tag>
+                )}
+                Đơn bán bây giờ tính vào <b>{target.label}</b> ({target.start}–{target.end})
+              </div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {target.inWindow ? 'Ai cùng khu cũng bán được, không cần có tên trong ca' : 'Chưa / đã hết giờ ca – đơn tính vào ca gần nhất'}
+                {target.leadName ? ` · Trưởng ca ${target.leadName}` : ''}
+              </Typography.Text>
+            </>
+          ) : (
+            <>
+              <div style={{ fontWeight: 600 }}>
+                <Tag>Ngoài ca</Tag>Hôm nay điểm này chưa có ca trực nào
+              </div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                Vẫn bán được – đơn ghi là "ngoài ca", admin đối soát sau
+              </Typography.Text>
+            </>
+          )}
         </Col>
-        <Col>
-          <Button
-            type="primary"
-            size="large"
-            icon={<LoginOutlined />}
-            loading={busyId === checkInItem.scheduleId}
-            onClick={() => checkIn(checkInItem.scheduleId)}
-          >
-            Vào ca
-          </Button>
-        </Col>
+        {checkInItem && (
+          <Col>
+            <Button
+              icon={<LoginOutlined />}
+              loading={busyId === checkInItem.scheduleId}
+              onClick={() => checkIn(checkInItem.scheduleId)}
+            >
+              Vào ca (điểm danh)
+            </Button>
+          </Col>
+        )}
       </Row>
     </Card>
-  ) : (
-    <Alert
-      type="info"
-      showIcon
-      style={{ marginBottom: 12 }}
-      message={
-        nextItem
-          ? `${nextItem.label} của bạn bắt đầu lúc ${nextItem.startTime} — mở vào ca từ ${dayjs(nextItem.startsAt).subtract(10, 'minute').format('HH:mm')}`
-          : 'Bây giờ bạn không có ca trực ở điểm bán này'
-      }
-      description={nextItem ? 'Tới giờ sẽ có thông báo "Vào ca", vào ca xong là bán được.' : 'Chỉ người có tên trong ca đang diễn ra mới bán được.'}
-      action={<Link to="/shifts">Lịch hôm nay</Link>}
-    />
   );
 
   const cartPanel = (
@@ -463,7 +439,7 @@ export default function SellPage() {
           description="Chọn điểm bạn đang trực ở ô phía trên (hoặc bấm nút bên dưới) để xem hàng và bán."
         />
       )}
-      {sellingItem && !sellingItem.hasFill && (
+      {warehouseId && target && !target.hasFill && (
         <Alert
           type="info"
           showIcon
@@ -471,7 +447,7 @@ export default function SellPage() {
           message="Ghi hàng lên bàn"
           description="Bày / mang hàng lên bàn thì ghi số lượng ở trang Kiểm hàng – web tự trừ khi bán và tự chuyển phần còn lại sang ca sau."
           action={
-            <Link to={`/stock-check?w=${sellingItem.warehouse.id}`}>
+            <Link to={`/stock-check?w=${warehouseId}`}>
               <Button type="primary" size="small">
                 Ghi ngay
               </Button>

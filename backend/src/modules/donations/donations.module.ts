@@ -37,7 +37,7 @@ import { inShift } from '../shifts/shift-access';
 import { Donation, DonationStatus, FundType, PaymentMethod, Shift, ShiftStatus } from '../../database/entities';
 import { BillsModule, BillsService } from '../bills/bills.module';
 import { SettingsModule, SettingsService } from '../settings/settings.module';
-import { resolveShiftById } from '../shifts/shift-access';
+import { resolveSellingShift, resolveShiftById } from '../shifts/shift-access';
 
 class CreateDonationDto {
   /** Gắn vào ca trực để đối soát. Bỏ trống chỉ khi admin ghi nhận ngoài ca. */
@@ -137,7 +137,7 @@ export class DonationsService {
     let saved: Donation;
     try {
       saved = await this.ds.transaction(async (em) => {
-        // Chọn điểm nhận: gắn vào ca của mình đang mở ở điểm đó (nếu có), không thì ca đang mở ở điểm đó, không bắt buộc
+        // Chọn điểm nhận: tính vào ca theo giờ tại điểm đó (không bắt buộc có ca)
         let shiftId: number | null = null;
         let warehouseId: number | null = dto.warehouseId ?? null;
         if (dto.shiftId) {
@@ -147,14 +147,8 @@ export class DonationsService {
         } else if (warehouseId) {
           const wh = await em.query(`SELECT id FROM warehouses WHERE id = $1 AND is_active`, [warehouseId]);
           if (!wh.length) throw new BadRequestException('Điểm nhận không tồn tại');
-          const [s] = await em.query(
-            `SELECT s.id FROM shifts s
-              WHERE s.warehouse_id = $1 AND s.status = 'OPEN'
-              ORDER BY EXISTS (SELECT 1 FROM shift_members m WHERE m.shift_id = s.id AND m.user_id = $2) DESC, s.opened_at DESC
-              LIMIT 1`,
-            [warehouseId, user.id],
-          );
-          shiftId = s?.id ?? null;
+          // Giống đơn bán: tính vào ca theo GIỜ nhận tại điểm đó (ngoài giờ → ca gần nhất)
+          shiftId = (await resolveSellingShift(em, warehouseId, user))?.id ?? null;
         } else if (!isAdmin(user)) throw new BadRequestException('Vui lòng chọn điểm nhận quyên góp');
         return em.save(
           em.create(Donation, {

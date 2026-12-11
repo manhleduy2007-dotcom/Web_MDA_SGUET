@@ -27,7 +27,7 @@ import {
 import { BillsService } from '../bills/bills.module';
 import { normalizeLines, StockLedgerService } from '../inventory/stock-ledger.service';
 import { SettingsService } from '../settings/settings.module';
-import { inShift, resolveSellingShift } from '../shifts/shift-access';
+import { inShift, resolveSellingShift, sellingTarget } from '../shifts/shift-access';
 import { DayCheckService } from '../inventory/day-check';
 import { NotificationsService } from '../../common/notifications';
 import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderDayQueryDto, OrderQueryDto, UpdateBuyerDto } from './orders.dto';
@@ -103,9 +103,10 @@ export class OrdersService {
     // Nhân sự bán quá số đang trên bàn (quên ghi bày đầu ca / fill) → chặn, bắt ghi trước rồi mới bán.
     // Kiểm tra TRƯỚC giao dịch: đọc bằng kết nối riêng trong giao dịch sẽ làm cạn pool khi nhiều đơn tới cùng lúc.
     if (!isAdmin(user)) {
-      const shift = await resolveSellingShift(this.ds.manager, dto.warehouseId, user);
-      if (shift?.scheduleId) {
-        const short = await this.dayCheck.tableShortage(dto.warehouseId, shift.scheduleId, lines, user);
+      // Chỉ đọc ca đích (không tự mở ca ở bước này – đơn bị chặn thì không để lại ca rỗng)
+      const target = await sellingTarget(this.ds, dto.warehouseId);
+      if (target) {
+        const short = await this.dayCheck.tableShortage(dto.warehouseId, target.scheduleId, lines, user);
         if (short)
           throw new ConflictException({
             statusCode: 409,

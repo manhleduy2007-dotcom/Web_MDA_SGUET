@@ -8,6 +8,7 @@ import {
   Param,
   ParseIntPipe,
   Patch,
+  Delete,
   Post,
   Query,
   UploadedFile,
@@ -29,7 +30,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { AdminOnly, AuthUser, CurrentUser } from '../../common/auth';
 import { visibleWarehouseIds } from '../../common/zones';
 import { EventsService } from '../../common/events';
@@ -164,7 +165,7 @@ export class CatalogService {
 
   listProducts(activeOnly = true) {
     return this.products.find({
-      where: activeOnly ? { isActive: true } : {},
+      where: activeOnly ? { isActive: true, deletedAt: IsNull() } : { deletedAt: IsNull() },
       order: { sortOrder: 'ASC', name: 'ASC' },
     });
   }
@@ -173,7 +174,7 @@ export class CatalogService {
     const rows: { category: string }[] = await this.products
       .createQueryBuilder('p')
       .select('DISTINCT p.category', 'category')
-      .where('p.category IS NOT NULL')
+      .where('p.category IS NOT NULL AND p.deleted_at IS NULL')
       .orderBy('category')
       .getRawMany();
     return rows.map((r) => r.category);
@@ -191,6 +192,38 @@ export class CatalogService {
     const saved = await this.products.save(Object.assign(p, dto));
     this.events.emit({ type: 'catalog' });
     return saved;
+  }
+
+  /**
+   * Xoá mặt hàng. Chưa từng bán / nhập / kiểm kê → xoá hẳn. Đã có lịch sử → ẩn hẳn (ngừng bán + đánh dấu đã xoá):
+   * không còn hiện ở bán hàng, kho, kiểm hàng, danh sách mặt hàng; đơn cũ vẫn giữ đúng tên & giá.
+   */
+  async deleteProduct(id: number) {
+    const p = await this.products.findOneBy({ id });
+    if (!p || p.deletedAt) throw new NotFoundException('Không tìm thấy mặt hàng');
+    const [ref] = await this.products.query(
+      `SELECT EXISTS (SELECT 1 FROM order_items WHERE product_id = $1)
+           OR EXISTS (SELECT 1 FROM stock_movements WHERE product_id = $1)
+           OR EXISTS (SELECT 1 FROM stock_receipt_items WHERE product_id = $1)
+           OR EXISTS (SELECT 1 FROM stock_transfer_items WHERE product_id = $1)
+           OR EXISTS (SELECT 1 FROM shift_stock_checks WHERE product_id = $1)
+           OR EXISTS (SELECT 1 FROM table_fills WHERE product_id = $1) AS used`,
+      [id],
+    );
+    let mode: 'deleted' | 'archived';
+    if (!ref.used) {
+      await this.products.manager.transaction(async (em) => {
+        await em.query(`DELETE FROM stocks WHERE product_id = $1`, [id]);
+        await em.query(`DELETE FROM products WHERE id = $1`, [id]);
+      });
+      await this.storage.remove(p.imageUrl?.startsWith('/api/files/') ? p.imageUrl.replace('/api/files/', '') : null);
+      mode = 'deleted';
+    } else {
+      await this.products.update(id, { isActive: false, deletedAt: new Date() });
+      mode = 'archived';
+    }
+    this.events.emit({ type: 'catalog' });
+    return { id, mode };
   }
 
   /** Tải ảnh sản phẩm lên server (ảnh public, hiển thị ở màn bán hàng) */
@@ -255,6 +288,12 @@ export class CatalogController {
   @Patch('products/:id')
   updateProduct(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateProductDto) {
     return this.service.updateProduct(id, dto);
+  }
+
+  @AdminOnly()
+  @Delete('products/:id')
+  deleteProduct(@Param('id', ParseIntPipe) id: number) {
+    return this.service.deleteProduct(id);
   }
 }
 

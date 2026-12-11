@@ -3,7 +3,7 @@ import { Button, Modal } from 'antd';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/auth';
-import { hm, minutesLeft, pendingCheckIn, useCheckIn } from '../hooks/duty';
+import { minutesLeft, pendingCheckIn, useCheckIn } from '../hooks/duty';
 import { useMyDuty } from '../hooks/queries';
 
 const KEY = 'duty-dismissed';
@@ -17,7 +17,7 @@ const readDismissed = (): number[] => {
 
 /**
  * Thẻ thông báo to "Đã đến ca trực của bạn" — hiện khi nhân sự đăng nhập / đang dùng web
- * và tới giờ ca (từ 10 phút trước giờ bắt đầu). Chưa bấm "Vào ca" thì chưa bán được.
+ * và tới giờ ca (từ 10 phút trước giờ bắt đầu). "Vào ca" để điểm danh – bán hàng thì ai cùng khu cũng bán được.
  */
 export default function DutyGate() {
   const { isAdmin } = useAuth();
@@ -67,7 +67,7 @@ export default function DutyGate() {
         <h2>{started ? 'Đã đến ca trực của bạn!' : 'Sắp đến ca trực của bạn'}</h2>
         <p className="duty-gate-sub">
           {started
-            ? 'Bấm "Vào ca" để bắt đầu bán hàng.'
+            ? 'Bấm "Vào ca" để điểm danh có mặt.'
             : `Ca bắt đầu sau ${minutesLeft(item.startsAt)} phút — bạn có thể vào ca ngay.`}
         </p>
         <div className="duty-gate-card">
@@ -96,13 +96,13 @@ export default function DutyGate() {
           loading={busyId === item.scheduleId}
           onClick={go}
         >
-          Vào ca & bắt đầu bán
+          Vào ca (điểm danh)
         </Button>
         <Button type="text" block onClick={later} style={{ marginTop: 6 }}>
           Để sau
         </Button>
         <p className="duty-gate-note">
-          Vào ca xong, bày / mang hàng lên bàn thì ghi số ở <b>Kiểm hàng</b> – còn lại web tự tính. Ca tự kết thúc theo giờ, hết giờ vẫn bán nốt được 15 phút (đến {hm(item.sellUntil)}).
+          Vào ca xong, bày / mang hàng lên bàn thì ghi số ở <b>Kiểm hàng</b> – còn lại web tự tính. Ca tự kết thúc theo giờ; đơn bán ra tự tính vào ca đúng khung giờ.
         </p>
       </div>
     </Modal>

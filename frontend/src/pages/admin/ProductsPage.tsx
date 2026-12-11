@@ -1,8 +1,8 @@
-import { EditOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, AutoComplete, Button, Card, Col, Form, Input, InputNumber, Modal, Row, Space, Switch, Tag, Typography } from 'antd';
+import { App, AutoComplete, Button, Card, Col, Form, Input, InputNumber, Modal, Popconfirm, Row, Space, Switch, Tag, Typography } from 'antd';
 import { useRef, useState } from 'react';
-import { errorMessage, get, patch, post } from '../../api/client';
+import { del, errorMessage, get, patch, post } from '../../api/client';
 import type { Product } from '../../api/types';
 import ResponsiveTable from '../../components/ResponsiveTable';
 import { useProducts } from '../../hooks/queries';
@@ -12,6 +12,17 @@ import { money, moneyInput } from '../../utils/format';
 export default function ProductsPage() {
   const { message } = App.useApp();
   const qc = useQueryClient();
+
+  const removeProduct = async (id: number) => {
+    try {
+      const r = await del<{ mode: 'deleted' | 'archived' }>(`/products/${id}`);
+      message.success(r.mode === 'deleted' ? 'Đã xoá mặt hàng' : 'Đã xoá (ẩn) mặt hàng – lịch sử bán vẫn giữ');
+      qc.invalidateQueries({ queryKey: ['products'] });
+      qc.invalidateQueries({ queryKey: ['stocks'] });
+    } catch (e) {
+      message.error(errorMessage(e));
+    }
+  };
   const { data = [], isLoading } = useProducts(false);
   const [editing, setEditing] = useState<Product | 'new' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -136,7 +147,25 @@ export default function ProductsPage() {
             { title: 'Lãi/sp', key: 'margin', align: 'right', render: (_, p) => money(p.price - p.costPrice) },
             { title: 'Cảnh báo ≤', dataIndex: 'lowStockThreshold', align: 'right' },
             { title: 'Trạng thái', dataIndex: 'isActive', render: (v) => (v ? <Tag color="green">Đang bán</Tag> : <Tag>Ngừng</Tag>) },
-            { title: '', key: 'e', render: (_, p) => <Button size="small" icon={<EditOutlined />} onClick={() => openForm(p)} /> },
+            {
+              title: '',
+              key: 'e',
+              render: (_, p) => (
+                <Space size={4}>
+                  <Button size="small" icon={<EditOutlined />} onClick={() => openForm(p)} />
+                  <Popconfirm
+                    title={`Xoá "${p.name}"?`}
+                    description="Đã từng bán / nhập kho thì mặt hàng bị ẩn hẳn, đơn cũ vẫn giữ tên & giá. Không hoàn tác được."
+                    okText="Xoá"
+                    okButtonProps={{ danger: true }}
+                    cancelText="Huỷ"
+                    onConfirm={() => removeProduct(p.id)}
+                  >
+                    <Button size="small" danger icon={<DeleteOutlined />} aria-label="Xoá mặt hàng" />
+                  </Popconfirm>
+                </Space>
+              ),
+            },
           ]}
         />
       </Card>

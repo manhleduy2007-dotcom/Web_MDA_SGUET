@@ -79,6 +79,10 @@ export class Product {
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 
+  /** Admin đã xoá mặt hàng nhưng còn lịch sử bán / kho → ẩn khỏi mọi danh sách, giữ tên cho đơn cũ */
+  @Column({ name: 'deleted_at', type: 'timestamptz', nullable: true })
+  deletedAt: Date | null;
+
   @Column({ name: 'sort_order', type: 'int', default: 0 })
   sortOrder: number;
 

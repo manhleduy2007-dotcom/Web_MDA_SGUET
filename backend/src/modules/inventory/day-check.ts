@@ -153,9 +153,9 @@ export class DayCheckService {
 
   private inSchedule = (s: ScheduleRow, uid: number) => s.leadId === uid || (s.memberIds ?? []).includes(uid);
 
-  /** Ghi đầu ngày: admin; nhân sự có tên trong lịch (ca bán hoặc hỗ trợ) ở điểm này, chỉ trong hôm nay */
-  private canEditDay(list: ScheduleRow[], date: string, user: AuthUser) {
-    return isAdmin(user) || (date === vnToday() && list.some((s) => this.inSchedule(s, user.id)));
+  /** Ghi đầu ngày: admin; nhân sự cùng khu (ai bán được ở điểm này), chỉ trong hôm nay – khu đã kiểm ở get / saveReceived */
+  private canEditDay(_list: ScheduleRow[], date: string, user: AuthUser) {
+    return isAdmin(user) || date === vnToday();
   }
 
   /**
@@ -188,7 +188,8 @@ export class DayCheckService {
 
     const products: { id: number; name: string; unit: string }[] = await this.ds.query(
       `SELECT p.id, p.name, p.unit FROM products p
-        WHERE p.is_active OR EXISTS (SELECT 1 FROM stocks st WHERE st.product_id = p.id AND st.warehouse_id = $1 AND st.quantity <> 0)
+        WHERE p.deleted_at IS NULL
+          AND (p.is_active OR EXISTS (SELECT 1 FROM stocks st WHERE st.product_id = p.id AND st.warehouse_id = $1 AND st.quantity <> 0))
         ORDER BY p.id`,
       [warehouseId],
     );
@@ -282,7 +283,8 @@ export class DayCheckService {
       const before = isFirst ? start : carry;
       const total = add(before, fillSum);
       const after = add(total, sold, -1);
-      const canEdit = isAdmin(user) || (date === today && this.inSchedule(s, user.id));
+      // Ai cùng khu bán được thì ghi được hàng lên bàn của ca hôm nay (bán hộ khi người ca sau chưa tới)
+      const canEdit = isAdmin(user) || date === today;
       if (status !== 'future') {
         carry = after;
         onTable = after;
@@ -339,8 +341,9 @@ export class DayCheckService {
   /** ① Đầu ngày: số hàng mang tới điểm hôm nay (ghi đè tổng nhập trong ngày của từng món) */
   async saveReceived(warehouseId: number, dto: QtyLinesDto, user: AuthUser) {
     const date = dto.date && isAdmin(user) ? dto.date : vnToday();
+    await assertWarehouseVisible(this.ds, user, warehouseId);
     const list = await this.schedules(warehouseId, date);
-    if (!this.canEditDay(list, date, user)) throw new ForbiddenException('Chỉ người có lịch trực ở điểm này hôm nay mới ghi được hàng đầu ngày');
+    if (!this.canEditDay(list, date, user)) throw new ForbiddenException('Chỉ ghi được hàng đầu ngày của hôm nay');
     await this.sheet.saveDay(warehouseId, date, { items: dto.items }, user);
     return this.get(warehouseId, date, user, true);
   }
@@ -355,7 +358,8 @@ export class DayCheckService {
     );
     if (!sc || sc.kind !== 'SHIFT') throw new NotFoundException('Không tìm thấy ca');
     if (!isAdmin(user)) {
-      if (sc.leadId !== user.id && !sc.member) throw new ForbiddenException('Chỉ người trong ca này mới ghi được hàng lên bàn của ca');
+      // Ai cùng khu bán được thì ghi được hàng lên bàn (bán hộ khi người ca sau chưa tới)
+      await assertWarehouseVisible(this.ds, user, sc.warehouseId);
       if (sc.date !== vnToday()) throw new ForbiddenException('Chỉ ghi được cho ca hôm nay');
     }
     return sc as { id: number; warehouseId: number; date: string; startTime: string };

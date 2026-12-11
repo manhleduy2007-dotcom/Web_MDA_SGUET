@@ -18,17 +18,32 @@ import { ConfigService } from '@nestjs/config';
 import { SkipThrottle } from '@nestjs/throttler';
 import { createHmac, timingSafeEqual } from 'crypto';
 import type { Request } from 'express';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { vnToday } from '../../common/codes';
-import { AdminOnly, AuthUser, CurrentUser, Public } from '../../common/auth';
+import { assertWarehouseVisible } from '../../common/zones';
+import { sellingTarget } from '../shifts/shift-access';
+import { AdminOnly, AuthUser, CurrentUser, isAdmin, Public } from '../../common/auth';
 import { BillsModule } from '../bills/bills.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { SettingsModule } from '../settings/settings.module';
-import { BankDayQueryDto, BankMatchDto, CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderDayQueryDto, OrderQueryDto, UpdateBuyerDto } from './orders.dto';
+import { BankDayQueryDto, BankMatchDto, CancelOrderDto, SellingShiftQueryDto, ConfirmPaymentDto, CreateOrderDto, OrderDayQueryDto, OrderQueryDto, UpdateBuyerDto } from './orders.dto';
 import { OrdersService, SepayPayload } from './orders.service';
 
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly service: OrdersService) {}
+  constructor(
+    private readonly service: OrdersService,
+    @InjectDataSource() private readonly ds: DataSource,
+  ) {}
+
+  /** Đơn bán lúc này ở điểm này sẽ tính vào ca nào (theo giờ) – hiện trên màn bán hàng */
+  @Get('selling-shift')
+  async sellingShift(@Query() q: SellingShiftQueryDto, @CurrentUser() user: AuthUser) {
+    if (!isAdmin(user)) await assertWarehouseVisible(this.ds, user, q.warehouseId);
+    return { target: await sellingTarget(this.ds, q.warehouseId) };
+  }
+
 
   @Post()
   create(@Body() dto: CreateOrderDto, @CurrentUser() user: AuthUser) {
