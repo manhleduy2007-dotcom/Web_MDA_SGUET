@@ -190,9 +190,13 @@ export default function SettingsPage() {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ['settings'], queryFn: () => get<AppSettings>('/settings') });
 
-  const toggleBill = async (v: boolean) => {
+  const saveGeneral = async (patch: { requireBillForTransfer?: boolean; bankAutoConfirm?: boolean }) => {
     try {
-      await put('/settings/general', { requireBillForTransfer: v });
+      await put('/settings/general', {
+        requireBillForTransfer: data?.general.requireBillForTransfer ?? true,
+        bankAutoConfirm: data?.general.bankAutoConfirm ?? false,
+        ...patch,
+      });
       qc.invalidateQueries({ queryKey: ['settings'] });
       message.success('Đã lưu');
     } catch (e) {
@@ -229,11 +233,28 @@ export default function SettingsPage() {
         <Col xs={24}>
           <Card title="Quy trình xác nhận chuyển khoản">
             <Space align="center">
-              <Switch checked={data?.general.requireBillForTransfer ?? true} onChange={toggleBill} />
+              <Switch checked={!!data?.general.bankAutoConfirm} onChange={(v) => saveGeneral({ bankAutoConfirm: v })} />
+              <span>
+                <b>Tự xác nhận qua ngân hàng (GPM Pay)</b> – ẩn bước chụp bill
+              </span>
+            </Space>
+            <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
+              Bật: đơn chuyển khoản <b>chỉ</b> chuyển “Đã nhận tiền” khi tiền THẬT về tài khoản ngân hàng của CLB (đúng tài khoản trong QR quỹ bán hàng) và khớp mã đơn + đủ số tiền
+              (GPM Pay báo về). Nhân sự không chụp bill, không tự bấm xác nhận; người bán nhận thông báo khi tiền về. Khoản khách ghi sai nội
+              dung: admin khớp tay ở “Tiền về tài khoản”. Cần đặt <code>GPMPAY_WEBHOOK_SECRET</code> trên Vercel trước khi bật.
+            </Typography.Paragraph>
+            <Space align="center" style={{ opacity: data?.general.bankAutoConfirm ? 0.5 : 1 }}>
+              <Switch
+                checked={data?.general.requireBillForTransfer ?? true}
+                disabled={!!data?.general.bankAutoConfirm}
+                onChange={(v) => saveGeneral({ requireBillForTransfer: v })}
+              />
               <span>Bắt buộc chụp ảnh bill trước khi xác nhận đơn chuyển khoản</span>
             </Space>
             <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
-              Nhân sự chụp bill của khách rồi bấm xác nhận là giao hàng; admin đối soát tiền vào quỹ sau ở “Đơn hàng & bill”. Không nên tắt: tắt thì đơn chuyển khoản không còn bằng chứng nào.
+              {data?.general.bankAutoConfirm
+                ? 'Đang tắt vì dùng tự xác nhận qua ngân hàng (bước chụp bill được giữ lại, tắt tự xác nhận là dùng lại ngay).'
+                : 'Nhân sự chụp bill của khách là giao hàng; admin đối soát tiền vào quỹ sau ở “Đơn hàng & bill”.'}
             </Typography.Paragraph>
           </Card>
         </Col>

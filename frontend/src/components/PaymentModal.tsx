@@ -1,7 +1,7 @@
-import { CameraOutlined, CheckCircleFilled, CopyOutlined, GiftOutlined } from '@ant-design/icons';
+import { BankOutlined, CameraOutlined, CheckCircleFilled, CopyOutlined, GiftOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Input, InputNumber, Modal, Result, Space, Spin, Switch, Typography } from 'antd';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { errorMessage, get, patch, post } from '../api/client';
 import type { Donation, Order, PaymentInfo } from '../api/types';
 import { fileUrl, uploadImage } from '../utils/files';
@@ -69,8 +69,9 @@ export default function PaymentModal({
     queryFn: async () => ({ ...(await get<Order | Donation>(`${base}/${target!.id}`)), kind: target!.kind }) as Record_,
     enabled: !!target,
     retry: 1,
-    // Dự phòng khi mất kết nối real-time
-    refetchInterval: (q) => (q.state.data && !isPaid(q.state.data) && q.state.data.status !== 'CANCELLED' ? 5000 : false),
+    // Dự phòng khi mất kết nối real-time; chờ tiền về ngân hàng thì hỏi dày hơn để báo nhanh
+    refetchInterval: (q) =>
+      q.state.data && !isPaid(q.state.data) && q.state.data.status !== 'CANCELLED' ? ((q.state.data as Order).bankAuto ? 3000 : 5000) : false,
   });
 
   const refresh = () => {
@@ -142,11 +143,14 @@ export default function PaymentModal({
     staleTime: Infinity,
   });
   const pay = extraMode && order ? openQ.data : r?.payment;
+  /** Tự xác nhận qua ngân hàng (GPM Pay): không chụp bill, chờ tiền THẬT về tài khoản */
+  const bankMode = !!order?.bankAuto;
+  const waitedSec = useElapsed(order?.createdAt, bankMode && order?.status === 'PENDING_PAYMENT');
   const total = r ? amountOf(r) ?? 0 : 0;
   const extra = extraMode && paidAmount ? paidAmount - total : 0;
   const hasBill = !!r?.bill;
   const needBill = r?.requireBill !== false;
-  const ready = (hasBill || !needBill) && (!extraMode || (paidAmount ?? 0) >= total);
+  const ready = !bankMode && (hasBill || !needBill) && (!extraMode || (paidAmount ?? 0) >= total);
   const waiting = !!r && r.paymentMethod === 'TRANSFER' && !isPaid(r) && r.status !== 'CANCELLED';
 
   /** Bấm X / bấm ra ngoài / Esc */
@@ -156,7 +160,9 @@ export default function PaymentModal({
       title: r!.kind === 'order' ? 'Bỏ đơn này?' : 'Bỏ khoản quyên góp này?',
       content:
         r!.kind === 'order'
-          ? 'Khách chưa chuyển khoản (chưa có bill). Bỏ hẳn thì đơn bị xoá khỏi hệ thống, hàng trả về bàn.'
+          ? bankMode
+            ? 'Chưa thấy tiền về tài khoản. Nếu khách ĐÃ chuyển thì chọn "Tiếp tục đơn" và chờ thêm. Bỏ hẳn thì đơn bị xoá, hàng trả về bàn.'
+            : 'Khách chưa chuyển khoản (chưa có bill). Bỏ hẳn thì đơn bị xoá khỏi hệ thống, hàng trả về bàn.'
           : 'Chưa có bill chuyển khoản. Bỏ hẳn thì khoản này bị xoá khỏi hệ thống.',
       okText: 'Bỏ hẳn đơn',
       okButtonProps: { danger: true },
@@ -188,6 +194,13 @@ export default function PaymentModal({
           subTitle={
             <>
               {nameOf(r)} · <b>{money(amountOf(r))}</b>
+              {order?.bankAmount != null && (
+                <div className="bank-ok">
+                  <BankOutlined /> Số tiền <b>{money(order.bankAmount)}</b> đã về tài khoản ngân hàng CLB
+                  {order.bankAt && <> lúc {time(order.bankAt)}</>}
+                  {order.paymentRef && <div className="bank-ok-sub">Mã giao dịch ngân hàng: {order.paymentRef}</div>}
+                </div>
+              )}
               {order?.paidAmount != null && order.paidAmount > order.totalAmount && <ExtraNote order={order} />}
               {r.kind === 'order' && (
                 <div style={{ marginTop: 8 }}>
@@ -260,8 +273,8 @@ export default function PaymentModal({
               showIcon
               message={
                 <>
-                  QR không cài sẵn số tiền – khách tự nhập, <b>ít nhất {money(total)}</b>, nội dung <b>{r.code}</b>. Chụp bill xong ghi
-                  số tiền khách chuyển.
+                  QR không cài sẵn số tiền – khách tự nhập, <b>ít nhất {money(total)}</b>, nội dung <b>{r.code}</b>.
+                  {bankMode ? ' Tiền về là web tự ghi phần dư quyên góp.' : ' Chụp bill xong ghi số tiền khách chuyển.'}
                 </>
               }
             />
@@ -284,6 +297,20 @@ export default function PaymentModal({
               Tạo lúc {time(r.createdAt)} bởi {r.createdBy.fullName}
             </Typography.Text>
           </Step>
+          {bankMode && (
+            <Step done={false} title="2. Chờ tiền về tài khoản CLB">
+              <div className="bank-wait">
+                <Spin size="small" /> <span>Tiền về là tự chuyển “Đã nhận” – không cần chụp bill</span>
+              </div>
+              {waitedSec >= 60 && (
+                <Typography.Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 6 }}>
+                  Đã {Math.floor(waitedSec / 60)} phút chưa thấy tiền: hỏi khách đã chuyển chưa, nội dung có ghi đúng <b>{r.code}</b> không. Khách đã chuyển
+                  mà ghi sai nội dung → báo admin “khớp tay” ở mục Tiền về tài khoản.
+                </Typography.Text>
+              )}
+            </Step>
+          )}
+          {!bankMode && (
           <Step
             done={hasBill}
             title={
@@ -319,8 +346,9 @@ export default function PaymentModal({
               )}
             </Space>
           </Step>
+          )}
 
-          {extraMode && (
+          {extraMode && !bankMode && (
             <Step done={(paidAmount ?? 0) >= total} title="3. Số tiền khách chuyển (xem trên bill)">
               <InputNumber
                 size="large"
@@ -409,4 +437,15 @@ function BuyerNameBox({ order, onSaved }: { order: Order; onSaved: () => void })
       </Space.Compact>
     </div>
   );
+}
+
+/** Số giây kể từ lúc tạo đơn (đếm khi đang chờ tiền về) */
+function useElapsed(since: string | undefined, on: boolean) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const t = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, [on]);
+  return since ? Math.max(0, Math.round((now - Date.parse(since)) / 1000)) : 0;
 }

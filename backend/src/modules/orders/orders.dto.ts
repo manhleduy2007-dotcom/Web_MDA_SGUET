@@ -146,3 +146,15 @@ export class OrderDayQueryDto {
   @IsInt()
   warehouseId?: number;
 }
+
+export class BankDayQueryDto {
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Ngày dạng YYYY-MM-DD' })
+  date?: string;
+}
+
+export class BankMatchDto {
+  @IsString()
+  @MaxLength(20)
+  code: string;
+}

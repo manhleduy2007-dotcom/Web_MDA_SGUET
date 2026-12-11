@@ -10,6 +10,8 @@ import { StorageService } from './common/storage';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // Giữ nguyên byte body (req.rawBody) để kiểm chữ ký HMAC webhook GPM Pay
+    rawBody: true,
     // Serverless (Vercel): mỗi lần khởi động lạnh Nest in ~200 dòng "Mapped route" → chỉ giữ cảnh báo / lỗi
     logger: process.env.VERCEL ? ['error', 'warn'] : undefined,
   });

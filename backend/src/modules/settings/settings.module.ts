@@ -83,6 +83,11 @@ export class GeneralSettingsDto {
   /** Bắt buộc chụp bill trước khi xác nhận đơn chuyển khoản */
   @IsBoolean()
   requireBillForTransfer: boolean;
+
+  /** Tự xác nhận chuyển khoản theo tiền về tài khoản ngân hàng (GPM Pay) – ẩn bước chụp bill */
+  @IsOptional()
+  @IsBoolean()
+  bankAutoConfirm?: boolean;
 }
 
 export interface FundSettings {
@@ -100,6 +105,8 @@ export interface FundSettings {
 
 export interface GeneralSettings {
   requireBillForTransfer: boolean;
+  /** Bật: chỉ xác nhận khi tiền THẬT về tài khoản ngân hàng (webhook GPM Pay), nhân sự không chụp bill / tự bấm xác nhận */
+  bankAutoConfirm: boolean;
 }
 
 export interface PaymentInfo {
@@ -125,7 +132,7 @@ const DEFAULT_NAMES: Record<FundType, string> = {
   [FundType.SALES]: 'Quỹ bán hàng',
   [FundType.DONATION]: 'Quỹ quyên góp',
 };
-const DEFAULT_GENERAL: GeneralSettings = { requireBillForTransfer: true };
+const DEFAULT_GENERAL: GeneralSettings = { requireBillForTransfer: true, bankAutoConfirm: false };
 
 @Injectable()
 export class SettingsService {
@@ -204,7 +211,11 @@ export class SettingsService {
   }
 
   async updateGeneral(dto: GeneralSettingsDto) {
-    await this.writeJson(GENERAL_KEY, { requireBillForTransfer: dto.requireBillForTransfer });
+    const cur = await this.getGeneral();
+    await this.writeJson(GENERAL_KEY, {
+      requireBillForTransfer: dto.requireBillForTransfer,
+      bankAutoConfirm: dto.bankAutoConfirm ?? cur.bankAutoConfirm,
+    });
     return this.getGeneral();
   }
 

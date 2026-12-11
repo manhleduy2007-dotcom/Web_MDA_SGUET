@@ -2,6 +2,7 @@ import {
   AuditOutlined,
   AppstoreOutlined,
   BarChartOutlined,
+  BankOutlined,
   CalendarOutlined,
   CarryOutOutlined,
   DashboardOutlined,
@@ -107,6 +108,11 @@ export default function AppLayout() {
                 key: "/admin/roster",
                 icon: <CalendarOutlined />,
                 label: "Xếp lịch trực",
+              },
+              {
+                key: "/admin/bank",
+                icon: <BankOutlined />,
+                label: "Tiền về tài khoản",
               },
               {
                 key: "/admin/reports",

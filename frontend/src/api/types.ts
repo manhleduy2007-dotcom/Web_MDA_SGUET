@@ -246,6 +246,11 @@ export interface Order {
   totalAmount: number;
   /** Khách chuyển dư để quyên góp: số tiền thực chuyển (null = đúng tiền đơn) */
   paidAmount?: number | null;
+  /** Tiền THẬT về tài khoản ngân hàng đã khớp đơn (webhook GPM Pay) */
+  bankAmount?: number | null;
+  bankAt?: string | null;
+  /** Chi tiết đơn: đang bật tự xác nhận qua ngân hàng */
+  bankAuto?: boolean;
   note: string | null;
   paymentRef: string | null;
   createdById: number;
@@ -311,7 +316,7 @@ export interface FundSettings {
 
 export interface AppSettings {
   funds: Record<FundType, FundSettings>;
-  general: { requireBillForTransfer: boolean };
+  general: { requireBillForTransfer: boolean; bankAutoConfirm?: boolean };
 }
 
 export interface BillRow {

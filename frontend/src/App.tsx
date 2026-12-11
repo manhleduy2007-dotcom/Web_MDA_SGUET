@@ -17,6 +17,7 @@ const StockSheetPage = lazy(() => import('./pages/admin/StockSheetPage'));
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
 const ReportsPage = lazy(() => import('./pages/admin/ReportsPage'));
+const BankPage = lazy(() => import('./pages/admin/BankPage'));
 const RosterPage = lazy(() => import('./pages/admin/RosterPage'));
 const AvailabilityPage = lazy(() => import('./pages/AvailabilityPage'));
 const MyShiftsPage = lazy(() => import('./pages/MyShiftsPage'));
@@ -65,6 +66,7 @@ export default function App() {
           ['/admin/users', <UsersPage />],
           ['/admin/settings', <SettingsPage />],
           ['/admin/reports', <ReportsPage />],
+          ['/admin/bank', <BankPage />],
           ['/admin/roster', <RosterPage />],
         ].map(([path, el]) => (
           <Route

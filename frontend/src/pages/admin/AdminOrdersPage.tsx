@@ -8,6 +8,7 @@ import {
   StopOutlined,
   WarningFilled,
   GiftOutlined,
+  BankOutlined,
 } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Card, DatePicker, Empty, Input, Modal, Segmented, Select, Space, Spin, Tag, Tooltip, Typography } from 'antd';
@@ -416,6 +417,11 @@ export default function AdminOrdersPage() {
               render: (v, o) => (
                 <>
                   <b style={{ whiteSpace: 'nowrap' }}>{money(v)}</b>
+                  {o.bankAmount != null && (
+                    <div className="bank-cell" title={o.paymentRef ? `Mã NH ${o.paymentRef}` : undefined}>
+                      <BankOutlined /> NH nhận {money(o.bankAmount)}
+                    </div>
+                  )}
                   {o.paidAmount != null && o.paidAmount > o.totalAmount && (
                     <div className="extra-cell">
                       <GiftOutlined /> chuyển {money(o.paidAmount)}

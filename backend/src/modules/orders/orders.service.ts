@@ -29,6 +29,7 @@ import { normalizeLines, StockLedgerService } from '../inventory/stock-ledger.se
 import { SettingsService } from '../settings/settings.module';
 import { inShift, resolveSellingShift } from '../shifts/shift-access';
 import { DayCheckService } from '../inventory/day-check';
+import { NotificationsService } from '../../common/notifications';
 import { CancelOrderDto, ConfirmPaymentDto, CreateOrderDto, OrderDayQueryDto, OrderQueryDto, UpdateBuyerDto } from './orders.dto';
 
 export interface SepayPayload {
@@ -42,6 +43,22 @@ export interface SepayPayload {
   transferAmount?: number;
   referenceCode?: string;
 }
+
+/** Giao dịch ngân hàng đã chuẩn hoá (GPM Pay / SePay) */
+export interface BankTransferInput {
+  id: string;
+  transferType?: 'in' | 'out';
+  amount: number;
+  content: string;
+  bankRef: string | null;
+  transactionDate: string | null;
+  accountNumber: string | null;
+  /** false = giao dịch thử (GPM Pay "SIMULATED") – không xác nhận đơn */
+  real: boolean;
+  raw: unknown;
+}
+
+const money = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
 export interface MyShiftRef {
   id: number;
@@ -71,6 +88,7 @@ export class OrdersService {
     private readonly bills: BillsService,
     private readonly events: EventsService,
     private readonly dayCheck: DayCheckService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async create(dto: CreateOrderDto, user: AuthUser) {
@@ -361,7 +379,7 @@ export class OrdersService {
       order.paymentMethod === PaymentMethod.TRANSFER ? this.bills.findForRef({ orderId: id }) : null,
       this.settings.getGeneral(),
     ]);
-    return { ...order, payment, bill, requireBill: general.requireBillForTransfer };
+    return { ...order, payment, bill, requireBill: general.requireBillForTransfer, bankAuto: general.bankAutoConfirm };
   }
 
   async confirmPayment(id: number, dto: ConfirmPaymentDto, user: AuthUser) {
@@ -370,7 +388,10 @@ export class OrdersService {
       const order = await this.lock(em, id);
       if (order.status === OrderStatus.PAID) throw new BadRequestException('Đơn đã được thanh toán');
       if (order.status === OrderStatus.CANCELLED) throw new BadRequestException('Đơn đã bị huỷ');
-      if (order.paymentMethod === PaymentMethod.TRANSFER) {
+      // Chế độ tự xác nhận qua ngân hàng: chỉ tiền THẬT về tài khoản mới xác nhận – nhân sự không tự bấm được
+      if (order.paymentMethod === PaymentMethod.TRANSFER && general.bankAutoConfirm && !isAdmin(user))
+        throw new BadRequestException('Đang bật tự xác nhận qua ngân hàng – đơn tự chuyển "Đã nhận" khi tiền về tài khoản');
+      if (order.paymentMethod === PaymentMethod.TRANSFER && !general.bankAutoConfirm) {
         if (general.requireBillForTransfer && !(await this.bills.hasBill(em, { orderId: id }))) {
           throw new BadRequestException('Chưa chụp bill chuyển khoản');
         }
@@ -444,16 +465,36 @@ export class OrdersService {
     return deleted ? { id, deleted: true } : this.detail(id);
   }
 
+  /** Webhook SePay – chuẩn hoá rồi dùng chung logic khớp tiền với GPM Pay */
+  handleSepayWebhook(payload: SepayPayload) {
+    return this.handleBankTransfer('sepay', {
+      id: String(payload.id),
+      transferType: payload.transferType,
+      amount: payload.transferAmount ?? 0,
+      content: `${payload.content ?? ''} ${payload.description ?? ''}`,
+      bankRef: payload.referenceCode ?? null,
+      transactionDate: payload.transactionDate ?? null,
+      accountNumber: payload.accountNumber ?? null,
+      real: true,
+      raw: payload,
+    });
+  }
+
   /**
-   * Webhook SePay (chỉ dùng khi nhận tiền qua tài khoản ngân hàng – MoMo không có webhook).
-   * Tự xác nhận đơn (MDA...) hoặc khoản quyên góp (MDQ...) khi tiền về đủ.
-   * Idempotent theo (provider, externalId).
+   * Tiền về tài khoản ngân hàng (webhook GPM Pay / SePay). Idempotent theo (provider, id giao dịch).
+   * Chỉ tự xác nhận khi là giao dịch THẬT, tiền VÀO, nội dung có mã đơn MDA… / MDQ… và đủ tiền.
+   * Chuyển dư → ghi paidAmount (phần dư quyên góp, vẫn nằm ở quỹ bán hàng).
+   * Báo riêng cho người bán đơn đó (chuông thông báo).
    */
-  async handleSepayWebhook(payload: SepayPayload) {
-    if (payload.transferType !== 'in' || !payload.transferAmount) return { success: true, result: 'IGNORED' };
-    const content = `${payload.content ?? ''} ${payload.description ?? ''}`.toUpperCase().replace(/\s+/g, '');
+  async handleBankTransfer(provider: string, tx: BankTransferInput) {
+    if (tx.transferType !== 'in' || !tx.amount) return { success: true, result: 'IGNORED' };
+    const accountFilter = (process.env.BANK_ACCOUNT_NO ?? '').replace(/\D/g, '');
+    if (accountFilter && tx.accountNumber && tx.accountNumber.replace(/\D/g, '') !== accountFilter)
+      return { success: true, result: 'OTHER_ACCOUNT' };
+    const content = tx.content.toUpperCase().replace(/\s+/g, '');
     const code = content.match(PAYMENT_CODE_REGEX)?.[0] ?? null;
-    const amount = Math.round(payload.transferAmount);
+    const amount = Math.round(tx.amount);
+    const bankAt = tx.transactionDate && !Number.isNaN(Date.parse(tx.transactionDate)) ? new Date(tx.transactionDate) : new Date();
 
     const outcome = await this.ds.transaction(async (em) => {
       const inserted = await em
@@ -461,49 +502,140 @@ export class OrdersService {
         .insert()
         .into(PaymentTransaction)
         .values({
-          provider: 'sepay',
-          externalId: String(payload.id),
+          provider,
+          externalId: tx.id,
           amount,
-          content: (payload.content ?? '').slice(0, 500),
+          content: tx.content.trim().slice(0, 500),
           matchedOrderCode: code,
-          raw: payload as object,
+          bankRef: tx.bankRef?.slice(0, 60) ?? null,
+          transferredAt: bankAt,
+          raw: tx.raw as object,
         })
         .orIgnore()
         .returning(['id'])
         .execute();
       if (!inserted.raw.length) return { result: 'DUPLICATE' };
       const txId = inserted.raw[0].id as number;
-      const done = async (result: string, event?: Parameters<EventsService['emit']>[0]) => {
-        await em.update(PaymentTransaction, txId, { result });
-        return { result, event };
-      };
-
-      if (!code) return done('NO_CODE');
-      const ref = payload.referenceCode ?? String(payload.id);
-
-      if (code.startsWith(CODE_PREFIX.DONATION)) {
-        const d = await em.findOne(Donation, { where: { code }, lock: { mode: 'pessimistic_write' } });
-        if (!d) return done('DONATION_NOT_FOUND');
-        if (d.status !== DonationStatus.PENDING_PAYMENT) return done(`DONATION_${d.status}`);
-        if (d.amount && amount < d.amount) return done(`UNDERPAID:${amount}/${d.amount}`);
-        // Khoản không ghi số tiền: lấy đúng số tiền nhận được
-        await em.update(Donation, d.id, { status: DonationStatus.CONFIRMED, confirmedAt: new Date(), paymentRef: ref, ...(d.amount ? {} : { amount }) });
-        return done('MATCHED', { type: 'donation', id: d.id, status: DonationStatus.CONFIRMED, shiftId: d.shiftId });
-      }
-
-      const order = await em.findOne(Order, { where: { code }, lock: { mode: 'pessimistic_write' } });
-      if (!order) return done('ORDER_NOT_FOUND');
-      if (order.status !== OrderStatus.PENDING_PAYMENT) {
-        this.logger.warn(`Nhận tiền cho đơn ${code} đang ở trạng thái ${order.status} – cần kiểm tra thủ công`);
-        return done(`ORDER_${order.status}`);
-      }
-      if (amount < order.totalAmount) return done(`UNDERPAID:${amount}/${order.totalAmount}`);
-      await em.update(Order, order.id, { status: OrderStatus.PAID, paidAt: new Date(), paymentRef: ref });
-      return done('MATCHED', { type: 'order', id: order.id, status: OrderStatus.PAID, shiftId: order.shiftId });
+      return this.applyBankTransfer(em, txId, code, amount, tx.bankRef ?? tx.id, bankAt, tx.real);
     });
 
     if ('event' in outcome && outcome.event) this.events.emit(outcome.event);
+    if ('notifyUserId' in outcome && outcome.notifyUserId) this.notifications.flush([outcome.notifyUserId]);
     return { success: true, result: outcome.result };
+  }
+
+  /** Khớp 1 giao dịch ngân hàng (đã ghi nhật ký) với đơn / khoản quyên góp theo mã. Dùng cho webhook và khớp tay. */
+  private async applyBankTransfer(
+    em: EntityManager,
+    txId: number,
+    code: string | null,
+    amount: number,
+    ref: string,
+    bankAt: Date,
+    real: boolean,
+    manualBy?: AuthUser,
+  ): Promise<{ result: string; event?: Parameters<EventsService['emit']>[0]; notifyUserId?: number }> {
+    const done = async (result: string, extra?: { event?: Parameters<EventsService['emit']>[0]; notifyUserId?: number }) => {
+      await em.update(PaymentTransaction, txId, { result: manualBy ? `${result} (khớp tay: ${manualBy.fullName})`.slice(0, 200) : result, matchedOrderCode: code });
+      return { result, ...extra };
+    };
+    // Giao dịch thử (SIMULATED) không bao giờ xác nhận đơn – chỉ tiền thật mới tính
+    if (!real) return done('SIMULATED');
+    if (!code) return done('NO_CODE');
+
+    if (code.startsWith(CODE_PREFIX.DONATION)) {
+      const d = await em.findOne(Donation, { where: { code }, lock: { mode: 'pessimistic_write' } });
+      if (!d) return done('DONATION_NOT_FOUND');
+      if (d.status !== DonationStatus.PENDING_PAYMENT) return done(`DONATION_${d.status}`);
+      if (d.amount && amount < d.amount) return done(`UNDERPAID:${amount}/${d.amount}`);
+      await em.update(Donation, d.id, {
+        status: DonationStatus.CONFIRMED,
+        confirmedAt: new Date(),
+        confirmedById: manualBy?.id ?? null,
+        paymentRef: ref,
+        ...(d.amount ? {} : { amount }),
+      });
+      await this.notifications.send(
+        [d.createdById],
+        { type: 'payment', title: `Đã nhận ${money(amount)} quyên góp ${d.code}`, body: 'Tiền đã về tài khoản ngân hàng của CLB.', link: '/donations' },
+        em,
+      );
+      return done('MATCHED', { event: { type: 'donation', id: d.id, status: DonationStatus.CONFIRMED, shiftId: d.shiftId }, notifyUserId: d.createdById });
+    }
+
+    const order = await em.findOne(Order, { where: { code }, lock: { mode: 'pessimistic_write' } });
+    if (!order) return done('ORDER_NOT_FOUND');
+    if (order.status !== OrderStatus.PENDING_PAYMENT) {
+      this.logger.warn(`Nhận tiền cho đơn ${code} đang ở trạng thái ${order.status} – cần kiểm tra thủ công`);
+      return done(`ORDER_${order.status}`);
+    }
+    if (order.paymentMethod !== PaymentMethod.TRANSFER) return done('ORDER_NOT_TRANSFER');
+    if (amount < order.totalAmount) return done(`UNDERPAID:${amount}/${order.totalAmount}`);
+    await em.update(Order, order.id, {
+      status: OrderStatus.PAID,
+      paidAt: new Date(),
+      paymentRef: ref,
+      confirmedById: manualBy?.id ?? null,
+      bankAmount: amount,
+      bankAt,
+      paidAmount: amount > order.totalAmount ? amount : null,
+    });
+    const extra = amount - order.totalAmount;
+    await this.notifications.send(
+      [order.createdById],
+      {
+        type: 'payment',
+        title: `Đã nhận ${money(amount)} – đơn ${order.code}`,
+        body: `Tiền đã về tài khoản ngân hàng, khớp đơn ${money(order.totalAmount)}${extra > 0 ? ` (dư ${money(extra)} quyên góp)` : ''}. Giao hàng cho khách.`,
+        link: '/my-sales',
+      },
+      em,
+    );
+    return done('MATCHED', { event: { type: 'order', id: order.id, status: OrderStatus.PAID, shiftId: order.shiftId }, notifyUserId: order.createdById });
+  }
+
+  /** Admin: tiền về tài khoản trong 1 ngày (giờ VN) – kèm trạng thái khớp */
+  async bankTransactions(date: string) {
+    const rows = await this.ds.query(
+      `SELECT t.id, t.provider, t.amount, t.content, t.matched_order_code AS "code", t.result, t.bank_ref AS "bankRef",
+              COALESCE(t.transferred_at, t.created_at) AS "at",
+              o.id AS "orderId", o.total_amount AS "orderTotal", o.status AS "orderStatus", u.full_name AS "sellerName"
+         FROM payment_transactions t
+         LEFT JOIN orders o ON o.code = t.matched_order_code
+         LEFT JOIN users u ON u.id = o.created_by_id
+        WHERE (COALESCE(t.transferred_at, t.created_at) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $1::date
+        ORDER BY COALESCE(t.transferred_at, t.created_at) DESC
+        LIMIT 1000`,
+      [date],
+    );
+    const matched = rows.filter((r: { result: string | null }) => r.result?.startsWith('MATCHED'));
+    // Giao dịch thử (SIMULATED) không phải tiền thật → không cộng vào tổng
+    const real = rows.filter((r: { result: string | null }) => r.result !== 'SIMULATED');
+    return {
+      items: rows,
+      total: real.reduce((a: number, r: { amount: number }) => a + r.amount, 0),
+      count: real.length,
+      matched: matched.length,
+      matchedAmount: matched.reduce((a: number, r: { amount: number }) => a + r.amount, 0),
+    };
+  }
+
+  /** Admin: gán tay 1 khoản tiền "chưa khớp" (khách ghi sai nội dung) cho đơn / khoản quyên góp đang chờ */
+  async matchBankTransaction(id: number, rawCode: string, user: AuthUser) {
+    const code = rawCode.toUpperCase().replace(/\s+/g, '').match(PAYMENT_CODE_REGEX)?.[0];
+    if (!code) throw new BadRequestException('Mã đơn không hợp lệ (dạng MDA…… hoặc MDQ……)');
+    const outcome = await this.ds.transaction(async (em) => {
+      const t = await em.findOne(PaymentTransaction, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!t) throw new NotFoundException('Không tìm thấy giao dịch');
+      if (t.result?.startsWith('MATCHED')) throw new BadRequestException('Giao dịch này đã khớp đơn');
+      if (t.result === 'SIMULATED') throw new BadRequestException('Giao dịch thử (SIMULATED) – không phải tiền thật');
+      const r = await this.applyBankTransfer(em, t.id, code, t.amount, t.bankRef ?? t.externalId, t.transferredAt ?? t.createdAt, true, user);
+      if (r.result !== 'MATCHED') throw new BadRequestException(`Không khớp được: ${r.result}`);
+      return r;
+    });
+    if (outcome.event) this.events.emit(outcome.event);
+    if (outcome.notifyUserId) this.notifications.flush([outcome.notifyUserId]);
+    return { success: true };
   }
 
   // ---------------- helpers ----------------

@@ -51,6 +51,13 @@ export class Order {
   @Column({ name: 'paid_amount', type: 'int', nullable: true })
   paidAmount: number | null;
 
+  /** Tiền THẬT về tài khoản ngân hàng (webhook GPM Pay/SePay) đã khớp đơn: số tiền & thời điểm ngân hàng ghi nhận */
+  @Column({ name: 'bank_amount', type: 'int', nullable: true })
+  bankAmount: number | null;
+
+  @Column({ name: 'bank_at', type: 'timestamptz', nullable: true })
+  bankAt: Date | null;
+
   @Column({ type: 'varchar', length: 500, nullable: true })
   note: string | null;
 
@@ -137,7 +144,7 @@ export class OrderItem {
   product: Product;
 }
 
-/** Nhật ký giao dịch từ webhook ngân hàng (SePay...) – chống xử lý trùng & đối soát */
+/** Nhật ký tiền về tài khoản từ webhook ngân hàng (GPM Pay / SePay) – chống xử lý trùng & đối soát */
 @Entity('payment_transactions')
 @Unique(['provider', 'externalId'])
 export class PaymentTransaction {
@@ -161,6 +168,14 @@ export class PaymentTransaction {
 
   @Column({ type: 'varchar', length: 200, nullable: true })
   result: string | null;
+
+  /** Mã giao dịch của ngân hàng (FT…) */
+  @Column({ name: 'bank_ref', type: 'varchar', length: 60, nullable: true })
+  bankRef: string | null;
+
+  /** Thời điểm ngân hàng ghi nhận giao dịch */
+  @Column({ name: 'transferred_at', type: 'timestamptz', nullable: true })
+  transferredAt: Date | null;
 
   @Column({ type: 'jsonb' })
   raw: unknown;
