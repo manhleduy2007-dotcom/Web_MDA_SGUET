@@ -27,6 +27,14 @@ const queryClient = new QueryClient({
   },
 });
 
+
+/**
+ * Máy bật "giảm chuyển động" (Windows: tắt Hiệu ứng hoạt ảnh) → tắt hẳn hiệu ứng của Ant Design.
+ * Nếu chỉ rút thời lượng hiệu ứng về ~0 bằng CSS, một số bản Chrome trên Windows không phát sự kiện kết thúc
+ * hiệu ứng → danh sách thả xuống (Select) mở nhưng kẹt ở trạng thái trong suốt: bấm "không ra gì".
+ */
+const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ConfigProvider
@@ -34,6 +42,7 @@ createRoot(document.getElementById('root')!).render(
       theme={{
         // Hệ thống thiết kế: xem DESIGN.md (đối chiếu skill UI UX Pro Max – Flat Design, Accessible)
         token: {
+          motion: !reduceMotion,
           colorPrimary: '#c42a63', // Ant Design cần mã màu thật để tự tính các sắc độ – giữ khớp với --brand
           colorLink: '#c42a63',
           // Đỏ báo lỗi / nút nguy hiểm đậm hơn mặc định (#ff4d4f chỉ 3.3:1)

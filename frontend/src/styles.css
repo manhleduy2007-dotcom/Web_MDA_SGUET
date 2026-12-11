@@ -704,9 +704,10 @@ a:focus-visible {
 }
 /* Người dùng bật "giảm chuyển động" → tắt hiệu ứng */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  /* Không đụng tới hiệu ứng của Ant Design (đã tắt bằng token motion=false ở main.tsx) – ép ~0ms làm kẹt Select */
+  *:not([class*='ant-']):not([class*='-motion']),
+  *:not([class*='ant-'])::before,
+  *:not([class*='ant-'])::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
