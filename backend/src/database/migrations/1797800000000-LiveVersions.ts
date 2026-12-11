@@ -19,6 +19,8 @@ export class LiveVersions1797800000000 implements MigrationInterface {
       "created_at" timestamptz NOT NULL DEFAULT now()
     )`);
     await q.query(`CREATE INDEX IF NOT EXISTS "IDX_live_events_k_id" ON "live_events" ("k", "id" DESC)`);
+    // Chỉ backend (chủ bảng) đọc/ghi; bật RLS để API công khai của Supabase không đụng tới được
+    await q.query(`ALTER TABLE "live_events" ENABLE ROW LEVEL SECURITY`);
 
     await q.query(`CREATE OR REPLACE FUNCTION live_bump(p_key text) RETURNS void
       LANGUAGE sql SET search_path = public, pg_temp AS $fn$
