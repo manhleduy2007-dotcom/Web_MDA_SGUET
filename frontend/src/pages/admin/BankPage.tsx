@@ -64,7 +64,6 @@ export default function BankPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['bank', date],
     queryFn: () => get<BankDay>(`/payments/bank?date=${date}`),
-    refetchInterval: isToday ? 30_000 : false,
   });
   const items = useMemo(() => (data?.items ?? []).filter((t) => filter === 'ALL' || kindOf(t) === filter), [data, filter]);
   const unmatched = (data?.items ?? []).filter((t) => kindOf(t) === 'unmatched');

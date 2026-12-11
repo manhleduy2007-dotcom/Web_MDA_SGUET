@@ -138,7 +138,6 @@ export default function StockCheckPage() {
     queryKey: key,
     queryFn: () => get<DayCheck>('/day-check', { warehouseId, date }),
     enabled: !!warehouseId,
-    refetchInterval: 20_000,
   });
   const preview = !!raw && !raw.shifts.length;
   const data = useMemo(() => (raw && !raw.shifts.length ? { ...raw, canEditDay: false, shifts: PREVIEW_SHIFTS } : raw), [raw]);

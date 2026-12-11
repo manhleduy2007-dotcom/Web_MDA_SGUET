@@ -33,14 +33,12 @@ export const useStocks = (warehouseId?: number) =>
   useQuery({
     queryKey: ['stocks', warehouseId ?? 'all'],
     queryFn: () => get<StockRow[]>('/inventory/stocks', { warehouseId }),
-    refetchInterval: 30_000,
   });
 
 export const useCurrentShifts = () =>
   useQuery({
     queryKey: ['shifts', 'current'],
     queryFn: () => get<Shift[]>('/shifts/current'),
-    refetchInterval: 60_000,
   });
 
 /** Ca trực của tôi hôm nay + trạng thái được bán (admin: luôn rỗng) */
@@ -48,7 +46,6 @@ export const useMyDuty = (enabled = true) =>
   useQuery({
     queryKey: ['duty', 'me'],
     queryFn: () => get<DutyItem[]>('/duty/me'),
-    refetchInterval: 30_000,
     enabled,
   });
 
@@ -64,7 +61,6 @@ export const useOverview = (date?: string) =>
   useQuery({
     queryKey: ['overview', date ?? 'today'],
     queryFn: () => get<LocationOverview[]>('/locations/overview', { date }),
-    refetchInterval: 60_000,
   });
 
 /** Lịch trực của tôi từ hôm nay (cho thông báo) */
@@ -73,7 +69,6 @@ export const useMySchedules = (enabled = true) =>
     queryKey: ['schedules', 'me'],
     queryFn: () => get<ScheduleView[]>('/schedules/me'),
     enabled,
-    refetchInterval: 5 * 60_000,
   });
 
 /** Các đợt báo lịch rảnh (nhân sự: đợt thuộc khu vực của mình) */
@@ -90,7 +85,6 @@ export const useNotifications = (enabled = true) =>
     queryKey: ['notifications'],
     queryFn: () => get<{ unread: number; items: AppNotification[] }>('/notifications'),
     enabled,
-    refetchInterval: 5 * 60_000,
   });
 
 /** Ca của tôi (đã công bố) kèm trạng thái đổi ca */

@@ -23,7 +23,8 @@ const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coar
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, refetchOnWindowFocus: true, staleTime: 10_000 },
+    // Dữ liệu được làm mới theo "có gì thay đổi" (hooks/live.ts) → không tự tải lại mỗi lần quay lại tab / mở lại trang
+    queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 60_000 },
   },
 });
 

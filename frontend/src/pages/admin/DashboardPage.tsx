@@ -90,7 +90,6 @@ export default function DashboardPage() {
   const { data, isLoading, dataUpdatedAt } = useQuery({
     queryKey: ['dashboard', params],
     queryFn: () => get<Dashboard>('/reports/dashboard', params),
-    refetchInterval: 60_000,
   });
 
   const singleDay = !!range && range[0].isSame(range[1], 'day');

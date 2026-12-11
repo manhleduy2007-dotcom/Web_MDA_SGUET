@@ -83,7 +83,7 @@ export default function MyShiftsBell() {
   const { user } = useAuth();
   const { notification } = App.useApp();
   const navigate = useNavigate();
-  const { data = [], refetch } = useMySchedules(!!user);
+  const { data = [] } = useMySchedules(!!user);
   const { data: notices } = useNotifications(!!user);
   const { data: rounds = [] } = useRounds(!!user);
   const qc = useQueryClient();
@@ -189,12 +189,7 @@ export default function MyShiftsBell() {
     storage.set(key, [...seen].join(','));
   }, [today, user, notification, navigate]);
 
-  // Làm mới lịch mỗi phút
-  useEffect(() => {
-    const t = setInterval(() => refetch(), 60_000);
-    return () => clearInterval(t);
-  }, [refetch]);
-
+  // Lịch tự làm mới khi có thay đổi (hooks/live.ts) và ở mỗi mốc 15 phút – không cần hỏi riêng mỗi phút
   const go = (path: string) => {
     setOpen(false);
     navigate(path);

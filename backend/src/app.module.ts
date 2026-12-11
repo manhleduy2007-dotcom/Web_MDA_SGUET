@@ -6,6 +6,7 @@ import { UserThrottlerGuard } from './common/throttle';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { JwtAuthGuard, Public, RolesGuard } from './common/auth';
 import { EventsModule } from './common/events';
+import { LiveModule } from './common/live';
 import { NotificationsModule } from './common/notifications';
 import { RosterModule } from './modules/roster/roster.module';
 import { AllExceptionsFilter } from './common/http';
@@ -44,6 +45,7 @@ class HealthController {
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     StorageModule,
     EventsModule,
+    LiveModule,
     NotificationsModule,
     AuthModule,
     UsersModule,

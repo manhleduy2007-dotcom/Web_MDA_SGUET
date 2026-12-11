@@ -130,7 +130,6 @@ export default function ShiftDetailPage() {
   } = useQuery({
     queryKey: ["shift", id],
     queryFn: () => get<Shift>(`/shifts/${id}`),
-    refetchInterval: (q) => (q.state.data?.status === "OPEN" ? 20_000 : false),
   });
   const { data: orders } = useQuery({
     queryKey: ["orders", { shiftId: id }],

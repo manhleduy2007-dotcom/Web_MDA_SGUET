@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { post } from '../api/client';
+import { get, post } from '../api/client';
 
 type LiveEvent =
   | { type: 'stock'; warehouseIds: number[] }
@@ -18,15 +18,79 @@ const API_BASE = import.meta.env.VITE_API_URL ?? '';
 
 /**
  * VITE_LIVE_MODE=poll: máy chủ chạy serverless (Vercel) không giữ được kết nối SSE lâu dài
- * → thay bằng tự làm mới các dữ liệu hay đổi sau mỗi POLL_MS khi tab đang mở.
+ * → định kỳ hỏi 1 API nhẹ "có gì thay đổi?" (/api/live), nhóm dữ liệu nào đổi mới tải lại đúng phần đó.
  */
 const POLL =
   import.meta.env.VITE_LIVE_MODE === 'poll' ||
   // Chạy trên Vercel (backend serverless) mà quên đặt biến → vẫn tự làm mới định kỳ thay vì SSE lỗi liên tục
   (import.meta.env.VITE_LIVE_MODE !== 'sse' && location.hostname.endsWith('.vercel.app'));
-const POLL_MS = Number(import.meta.env.VITE_POLL_MS ?? 10_000);
-/** Dữ liệu hay đổi trong lúc bán (danh mục, cài đặt, báo cáo nặng thì không làm mới định kỳ) */
-const POLL_KEYS = ['stocks', 'inventory', 'orders', 'order', 'donations', 'donation', 'duty', 'shifts', 'shift', 'schedules', 'notifications', 'bills', 'dashboard', 'overview'];
+/** Chu kỳ hỏi "có gì thay đổi" khi đang dùng (mỗi lần chỉ 1 lượt gọi rất nhẹ) */
+const POLL_MS = Math.max(5_000, Number(import.meta.env.VITE_POLL_MS ?? 15_000));
+/** Không chạm / gõ gì quá 3 phút → hỏi thưa hơn; chạm lại là hỏi ngay */
+const IDLE_AFTER_MS = 3 * 60_000;
+const IDLE_POLL_MS = Math.max(POLL_MS * 3, 60_000);
+
+type QC = ReturnType<typeof useQueryClient>;
+const inv = (qc: QC, ...roots: string[]) => roots.forEach((r) => qc.invalidateQueries({ queryKey: [r] }));
+/** Màn kiểm hàng (key ['stocks','day-check', điểm, ngày]) – wh undefined = mọi điểm */
+const invDayCheck = (qc: QC, wh?: number) =>
+  qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'stocks' && q.queryKey[1] === 'day-check' && (wh === undefined || q.queryKey[2] === wh) });
+
+/**
+ * Nhóm dữ liệu (do trigger DB đánh số – xem migration LiveVersions) → các màn hình cần tải lại.
+ * Nhóm theo điểm bán (stock:3, order:3…) chỉ làm mới dữ liệu của đúng điểm đó khi có thể.
+ */
+function applyGroup(qc: QC, key: string) {
+  const [group, idRaw] = key.split(':');
+  const wh = idRaw !== undefined ? Number(idRaw) : undefined;
+  switch (group) {
+    case 'stock':
+      qc.invalidateQueries({
+        predicate: (q) => q.queryKey[0] === 'stocks' && (q.queryKey[1] === 'all' || q.queryKey[1] === wh || (q.queryKey[1] === 'day-check' && q.queryKey[2] === wh)),
+      });
+      inv(qc, 'inventory', 'dashboard', 'overview');
+      break;
+    case 'order':
+      inv(qc, 'orders', 'order', 'bills', 'shift', 'dashboard', 'overview', 'bank');
+      // Danh sách ca có doanh số; ['shifts','current'] (ca đang mở, không có doanh số) thì không cần tải lại
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'shifts' && q.queryKey[1] !== 'current' });
+      invDayCheck(qc, wh);
+      break;
+    case 'donation':
+      inv(qc, 'donations', 'donation', 'bills', 'shift', 'dashboard');
+      break;
+    case 'bill':
+      inv(qc, 'orders', 'order', 'donations', 'donation', 'bills');
+      break;
+    case 'shift':
+      inv(qc, 'duty', 'shifts', 'shift', 'schedules', 'overview');
+      invDayCheck(qc, wh);
+      break;
+    case 'schedule':
+      inv(qc, 'duty', 'schedules', 'shifts', 'roster', 'overview');
+      invDayCheck(qc);
+      break;
+    case 'daycheck':
+      invDayCheck(qc);
+      break;
+    case 'avail':
+      inv(qc, 'roster');
+      break;
+    case 'notif':
+      inv(qc, 'notifications');
+      qc.invalidateQueries({ queryKey: ['roster', 'rounds'] });
+      break;
+    case 'catalog':
+      inv(qc, 'products', 'warehouses', 'stocks');
+      break;
+    case 'settings':
+      inv(qc, 'settings', 'order');
+      break;
+    case 'bank':
+      inv(qc, 'bank');
+      break;
+  }
+}
 
 /**
  * Kết nối real-time (Server-Sent Events). Máy khác bán hàng / nhập kho → màn hình này
@@ -40,28 +104,99 @@ export function useLiveEvents(enabled: boolean): LiveStatus {
 
   useEffect(() => {
     if (!enabled || mode !== 'poll') return;
-    setStatus(navigator.onLine ? 'online' : 'offline');
-    const refresh = () => {
-      if (document.visibilityState !== 'visible') return;
-      for (const k of POLL_KEYS) qc.invalidateQueries({ queryKey: [k], refetchType: 'active' });
+    let last: Record<string, string> | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let inFlight = false;
+    let lastCheck = 0;
+    let lastInput = Date.now();
+    let stopped = false;
+
+    const schedule = () => {
+      clearTimeout(timer);
+      if (stopped) return;
+      timer = setTimeout(check, Date.now() - lastInput > IDLE_AFTER_MS ? IDLE_POLL_MS : POLL_MS);
     };
-    const t = setInterval(refresh, POLL_MS);
-    const onVisible = () => document.visibilityState === 'visible' && refresh();
+
+    /** 1 lượt gọi: so phiên bản từng nhóm, nhóm nào đổi mới tải lại */
+    async function check() {
+      if (stopped) return;
+      if (document.visibilityState !== 'visible' || inFlight) return schedule();
+      inFlight = true;
+      lastCheck = Date.now();
+      try {
+        const { v } = await get<{ v: Record<string, string> }>('/live');
+        if (last) {
+          const changed = Object.keys(v).filter((k) => v[k] !== last![k]);
+          // Nhóm biến mất (dữ liệu cũ được dọn) – không cần làm gì
+          changed.forEach((k) => applyGroup(qc, k));
+        }
+        last = v;
+        setStatus('online');
+      } catch {
+        setStatus(navigator.onLine ? 'connecting' : 'offline');
+      } finally {
+        inFlight = false;
+        schedule();
+      }
+    }
+
+    /** Hỏi ngay (quay lại tab, có mạng lại, chạm màn hình sau lúc để không) – tối đa 1 lần / 3 giây */
+    const checkSoon = () => {
+      if (Date.now() - lastCheck > 3_000) check();
+    };
+    const onVisible = () => document.visibilityState === 'visible' && checkSoon();
     const onOnline = () => {
       setStatus('online');
-      refresh();
+      checkSoon();
     };
     const onOffline = () => setStatus('offline');
+    const onInput = () => {
+      const wasIdle = Date.now() - lastInput > IDLE_AFTER_MS;
+      lastInput = Date.now();
+      if (wasIdle) checkSoon();
+    };
+
+    check();
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('pointerdown', onInput, { passive: true });
+    window.addEventListener('keydown', onInput, { passive: true });
     return () => {
-      clearInterval(t);
+      stopped = true;
+      clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('pointerdown', onInput);
+      window.removeEventListener('keydown', onInput);
     };
   }, [enabled, mode, qc]);
+
+  // Dữ liệu đổi theo GIỜ (ca bắt đầu / kết thúc, được ghi từ 15 phút trước ca) mà DB không đổi:
+  // tới mỗi mốc 15 phút (…:00, :15, :30, :45) thì làm mới các màn hình phụ thuộc giờ
+  useEffect(() => {
+    if (!enabled) return;
+    let t: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      const now = new Date();
+      const next = new Date(now);
+      next.setMinutes(Math.floor(now.getMinutes() / 15) * 15 + 15, 5, 0);
+      t = setTimeout(() => {
+        if (document.visibilityState === 'visible') {
+          inv(qc, 'duty', 'overview');
+          qc.invalidateQueries({ queryKey: ['schedules', 'me'] });
+          qc.invalidateQueries({ queryKey: ['shifts', 'current'] });
+          invDayCheck(qc);
+        }
+        arm();
+      }, next.getTime() - now.getTime());
+    };
+    arm();
+    return () => clearTimeout(t);
+  }, [enabled, qc]);
 
   useEffect(() => {
     if (!enabled || mode !== 'sse') return;
