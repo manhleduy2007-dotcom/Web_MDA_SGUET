@@ -330,7 +330,7 @@ export default function AppLayout() {
         <Content
           style={{
             padding: isMobile ? 12 : 24,
-            paddingBottom: isMobile ? 150 : 24,
+            paddingBottom: isMobile ? 96 : 24,
           }}
         >
           <Outlet />

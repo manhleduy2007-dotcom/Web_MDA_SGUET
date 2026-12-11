@@ -2519,20 +2519,47 @@ table.sheet.duty .sheet-ca span {
 .ts-warn { margin: 0 0 12px; font-size: 13px; color: #a8071a; text-align: left; }
 .ts-more { display: flex; justify-content: space-between; margin-top: 6px; }
 
-/* Thanh dưới luôn dính đáy (giống app): lớp riêng để iPhone không kéo theo khi cuộn, ẩn khi bàn phím mở */
-.bottom-nav {
-  -webkit-transform: translateZ(0);
-  transform: translateZ(0);
-  will-change: transform;
-  transition: transform 0.18s ease, opacity 0.18s ease;
+/*
+ * Điện thoại: khung app cố định đúng bằng màn hình, chỉ VÙNG NỘI DUNG cuộn, thanh điều hướng là phần tử
+ * thường nằm cuối khung (không dùng position: fixed).
+ * Lý do: trên iPhone (Safari), khi cả trang cuộn thì thanh địa chỉ co/giãn làm "đáy màn hình" của phần tử
+ * fixed bị lệch → thanh dưới trôi lơ lửng giữa màn hình, lộ nội dung bên dưới. Trang không cuộn thì
+ * Safari không co thanh địa chỉ nữa → thanh dưới luôn dính đáy.
+ */
+html:has(.has-bottom-nav),
+html:has(.has-bottom-nav) body,
+html:has(.has-bottom-nav) #root {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.ant-layout.has-bottom-nav {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0 !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* Vùng nội dung (header dính trên + trang) tự cuộn bên trong khung */
+.has-bottom-nav > .ant-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+.has-bottom-nav > .bottom-nav {
+  position: relative;
+  flex: none;
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
 }
-.bottom-nav.kb-hidden { transform: translate3d(0, 110%, 0); opacity: 0; pointer-events: none; }
+/* Bàn phím mở: bỏ hẳn thanh dưới để ô nhập có thêm chỗ */
+.has-bottom-nav.kb-open > .bottom-nav { display: none; }
 /* Thanh giỏ hàng / thanh hành động dính đáy cũng hạ xuống sát đáy khi bàn phím mở */
 .kb-open .pos-mobile-bar, .kb-open .sticky-action { bottom: 0 !important; }
-html, body { overscroll-behavior-y: none; }
-@media (prefers-reduced-motion: reduce) { .bottom-nav { transition: none; } }
 
 /* Nhận quyên góp: ảnh QR cố định */
 .don-qr { text-align: center; margin: -4px 0 16px; padding: 14px; border: 1px dashed #f5c0d3; border-radius: 14px; background: #fff7fa; }
