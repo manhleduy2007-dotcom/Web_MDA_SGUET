@@ -224,6 +224,7 @@ export class OrdersService {
               COUNT(*) FILTER (WHERE o.status <> 'CANCELLED' AND o.payment_method = 'TRANSFER')::int AS "transferOrders",
               COUNT(*) FILTER (WHERE o.status = 'PENDING_PAYMENT')::int AS pending,
               COUNT(*) FILTER (WHERE o.status = 'PAID' AND o.payment_method = 'TRANSFER'
+                                 AND o.bank_amount IS NULL
                                  AND NOT EXISTS (SELECT 1 FROM payment_bills b WHERE b.order_id = o.id))::int AS "missingBills",
               COUNT(*) FILTER (WHERE o.status = 'CANCELLED')::int AS cancelled,
               COUNT(*) FILTER (WHERE o.status = 'PAID' AND o.paid_amount > o.total_amount)::int AS "extraOrders",

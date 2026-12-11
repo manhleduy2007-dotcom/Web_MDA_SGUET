@@ -240,6 +240,7 @@ export class BillsService {
               COUNT(o.id) FILTER (WHERE o.status = 'PAID' AND o.payment_method = 'TRANSFER')::int AS "transferOrders",
               COALESCE(SUM(o.total_amount) FILTER (WHERE o.status = 'PAID' AND o.payment_method = 'TRANSFER'), 0)::int AS "transferAmount",
               COUNT(o.id) FILTER (WHERE o.status = 'PAID' AND o.payment_method = 'TRANSFER'
+                                   AND o.bank_amount IS NULL
                                    AND NOT EXISTS (SELECT 1 FROM payment_bills b WHERE b.order_id = o.id))::int AS "missingBills"
        FROM shifts s
        JOIN warehouses w ON w.id = s.warehouse_id

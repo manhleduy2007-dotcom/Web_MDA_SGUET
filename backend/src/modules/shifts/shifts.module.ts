@@ -368,6 +368,7 @@ export class ShiftsService {
                 COUNT(*) FILTER (WHERE status = 'CANCELLED') AS "cancelledOrders",
                 COUNT(*) FILTER (WHERE status = 'PAID' AND payment_method = 'TRANSFER') AS "transferOrders",
                 COUNT(*) FILTER (WHERE status = 'PAID' AND payment_method = 'TRANSFER'
+                                 AND bank_amount IS NULL
                                  AND NOT EXISTS (SELECT 1 FROM payment_bills b WHERE b.order_id = orders.id)) AS "transferMissingBills"
          FROM orders WHERE shift_id = s.id
        ) o ON true

@@ -162,6 +162,10 @@ export default function AdminOrdersPage() {
     o.paymentMethod === 'TRANSFER' &&
     (o.billId ? (
       <BillImage billId={o.billId} size={size} />
+    ) : o.bankAmount != null ? (
+      <Tag icon={<BankOutlined />} color="green" style={{ marginInlineEnd: 0 }}>
+        khớp NH
+      </Tag>
     ) : o.status === 'PAID' ? (
       <Tag icon={<WarningFilled />} color="orange" style={{ marginInlineEnd: 0 }}>
         thiếu bill
