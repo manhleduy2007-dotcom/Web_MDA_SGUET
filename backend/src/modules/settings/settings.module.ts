@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   Injectable,
   Module,
@@ -22,6 +23,7 @@ import { MAX_IMAGE_BYTES, StorageService } from '../../common/storage';
 import { inspectVietQr, vietQrWithAmount } from '../../common/vietqr';
 import * as QRCode from 'qrcode';
 import { FundType, Setting } from '../../database/entities';
+import { GUIDE_KEY, GuideContent, normalizeGuide, SaveGuideDto, uploadedKeys } from './guide';
 
 /**
  * Cách hiển thị QR thanh toán của mỗi quỹ:
@@ -274,6 +276,38 @@ export class SettingsService {
     };
   }
 
+  // ---------------- Trang Hướng dẫn ----------------
+
+  /** null = chưa sửa lần nào → frontend dùng bản mặc định */
+  getGuide() {
+    return this.readJson<GuideContent>(GUIDE_KEY);
+  }
+
+  async saveGuide(dto: SaveGuideDto) {
+    const prev = await this.getGuide();
+    const next = normalizeGuide(dto, prev?.rev ?? 1);
+    const json = JSON.stringify(next);
+    if (json.length > 200_000) throw new BadRequestException('Hướng dẫn quá dài');
+    await this.repo.upsert({ key: GUIDE_KEY, value: json }, ['key']);
+    // Dọn ảnh admin đã tải lên nhưng không còn dùng
+    const keep = uploadedKeys(next);
+    for (const k of uploadedKeys(prev)) if (!keep.has(k)) await this.storage.remove(k);
+    return next;
+  }
+
+  /** Về bản mặc định trong code (giữ số lần "hiện lại" để không bật lại cho người đã xem) */
+  async resetGuide() {
+    const prev = await this.getGuide();
+    await this.repo.delete({ key: GUIDE_KEY });
+    for (const k of uploadedKeys(prev)) await this.storage.remove(k);
+    return null;
+  }
+
+  async uploadGuideImage(file: Express.Multer.File | undefined) {
+    const stored = await this.storage.saveImage(file?.buffer, 'public', 'guide');
+    return { url: this.storage.publicUrl(stored.key) };
+  }
+
   private async readJson<T>(key: string): Promise<T | null> {
     const row = await this.repo.findOneBy({ key });
     if (!row) return null;
@@ -323,6 +357,35 @@ export class SettingsController {
   @Get('funds/:fund/preview')
   preview(@Param('fund', new ParseEnumPipe(FundType)) fund: FundType) {
     return this.service.paymentInfo(fund, 10000, 'MDATEST01');
+  }
+
+  /** Nội dung trang Hướng dẫn – mọi người đăng nhập đều đọc được */
+  @Get('guide')
+  async guide() {
+    return { content: await this.service.getGuide() };
+  }
+
+  @AdminOnly()
+  @Put('guide')
+  async saveGuide(@Body() dto: SaveGuideDto) {
+    const content = await this.service.saveGuide(dto);
+    this.events.emit({ type: 'catalog' });
+    return { content };
+  }
+
+  @AdminOnly()
+  @Delete('guide')
+  async resetGuide() {
+    await this.service.resetGuide();
+    this.events.emit({ type: 'catalog' });
+    return { content: null };
+  }
+
+  @AdminOnly()
+  @Post('guide/image')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES } }))
+  uploadGuideImage(@UploadedFile() file?: Express.Multer.File) {
+    return this.service.uploadGuideImage(file);
   }
 
   @AdminOnly()

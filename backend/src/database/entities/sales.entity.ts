@@ -314,7 +314,8 @@ export class Setting {
   @Column({ type: 'varchar', length: 60, primary: true })
   key: string;
 
-  @Column({ type: 'varchar', length: 1000 })
+  /** text: nội dung trang Hướng dẫn dài hơn 1000 ký tự (các cấu hình khác vẫn tự giới hạn 1000 khi ghi) */
+  @Column({ type: 'text' })
   value: string;
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })

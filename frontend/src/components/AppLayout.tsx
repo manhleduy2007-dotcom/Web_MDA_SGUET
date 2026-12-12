@@ -47,7 +47,7 @@ import MyShiftsBell from "./MyShiftsBell";
 import Snowflake from "./Snowflake";
 import NextShiftChip from "./NextShiftChip";
 import DutyGate from "./DutyGate";
-import { guideSeen } from "../utils/guide";
+import { guideSeen, useGuide } from "../utils/guide";
 
 const { Header, Sider, Content } = Layout;
 
@@ -65,11 +65,13 @@ export default function AppLayout() {
   const { data: rounds = [] } = useRounds(!!user && !isAdmin);
   const availPending = rounds.some((r) => !r.locked && !r.mySubmittedAt);
 
-  // Lần đầu nhân sự đăng nhập trên máy này → mở trang Hướng dẫn (trang tự đánh dấu đã xem)
+  // Lần đầu nhân sự đăng nhập trên máy này (hoặc admin vừa bật "hiện lại") → mở trang Hướng dẫn
+  const { guide, isLoading: guideLoading } = useGuide(!!user && !isAdmin);
   useEffect(() => {
-    if (user && !isAdmin && location.pathname !== "/huong-dan" && !guideSeen(user.id)) navigate("/huong-dan", { replace: true });
+    if (!user || isAdmin || guideLoading || location.pathname === "/huong-dan") return;
+    if (!guideSeen(user.id, guide.rev)) navigate("/huong-dan", { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, isAdmin]);
+  }, [user?.id, isAdmin, guideLoading, guide.rev]);
 
   const items: MenuProps["items"] = [
     ...(isAdmin
