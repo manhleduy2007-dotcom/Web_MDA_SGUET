@@ -34,8 +34,11 @@ export interface GuideContent {
 
 const img = (name: string) => `/guide/${name}.webp`;
 
+/** Tăng số này khi sửa bản mặc định mà muốn mọi nhân sự tự thấy lại hướng dẫn */
+export const DEFAULT_GUIDE_REV = 2;
+
 export const DEFAULT_GUIDE: GuideContent = {
-  rev: 1,
+  rev: DEFAULT_GUIDE_REV,
   sections: [
     {
       id: 'bat-dau',
@@ -71,8 +74,8 @@ export const DEFAULT_GUIDE: GuideContent = {
           img: img('bao-lich-1'),
         },
         {
-          title: 'Chạm vào các ca bạn rảnh',
-          body: 'Ô **đỏ** = đã chọn, chạm lần nữa để bỏ. **Rảnh cả ngày** chọn hết 1 ngày. Khung **Hỗ trợ** là Setup sáng (dựng bàn) và Thu dọn tối.\nChọn xong bấm **Gửi / Cập nhật** ở thanh dưới.',
+          title: 'Tick các ca rảnh',
+          body: 'Ô **đỏ** là đã tick, muốn **huỷ** thì tick lần nữa .\nBấm chọn **Rảnh cả ngày** để trực full ca trong ngày đấy .\nCa **Hỗ trợ** là Setup sáng (dựng bàn) và Thu dọn tối.\nChọn xong bấm **Gửi / Cập nhật** ở thanh dưới.',
           img: img('bao-lich-2'),
         },
       ],
@@ -80,24 +83,29 @@ export const DEFAULT_GUIDE: GuideContent = {
     {
       id: 'ca-truc',
       emoji: '🙋',
-      title: 'Xem ca & đổi ca',
+      title: 'Xem ca trực & đổi ca trực',
       lead: 'Khi admin công bố lịch, bạn nhận thông báo và thấy ca của mình ở Lịch trực → Ca của tôi.',
-      tip: 'Đổi ca được tới trước giờ ca bắt đầu. Ca đã có người bấm "Vào ca" thì không đổi được nữa.',
+      tip: '',
       warn: '',
       steps: [
         {
           title: 'Ca của tôi',
-          body: 'Thẻ trên cùng là ca gần nhất của bạn. Bên dưới là các ca sắp tới, và mục **Đang cần người nhận ca** – ai bận nhờ người thay, bạn rảnh thì bấm **Nhận ca**.',
-          img: img('ca-cua-toi'),
+          body: 'Thẻ **Ca sắp tới** là những ca gần nhất bạn sẽ trực.',
+          img: null,
         },
         {
-          title: 'Không đi được? Bấm Đổi ca',
+          title: 'Đổi ca nếu bận',
           body: '**Nhờ 1 người**: chọn người đã đồng ý với bạn. **Ai rảnh cũng được**: cả khu thấy và ai bấm Nhận trước thì lấy ca.\nKhông cần admin duyệt. Bạn **vẫn có tên trong ca** cho tới khi có người bấm Nhận.',
           img: img('doi-ca'),
         },
         {
+          title: 'Nhận ca nếu rảnh',
+          body: 'Thẻ **Đang cần người nhận ca** là ca trực sắp tới cần người nhận. Nếu rảnh bạn có thể bấm nhận ca để nhận ca trực.',
+          img: null,
+        },
+        {
           title: 'Lịch trực mọi người',
-          body: 'Xem cả bảng lịch tuần: ô vàng = trưởng ca, tên đỏ = bạn. Thẻ trên cùng cho biết giờ này ai đang trực ở G3 / GD4.',
+          body: 'Xem cả bảng lịch tuần: ô vàng là trưởng ca.\nThẻ trên cùng cho biết giờ này ai đang trực ở G3 hoặc GD4.',
           img: img('lich-moi-nguoi'),
         },
       ],
@@ -112,14 +120,14 @@ export const DEFAULT_GUIDE: GuideContent = {
       steps: [
         {
           title: 'Bấm "Vào ca (điểm danh)"',
-          body: 'Tới giờ, mở web là hiện bảng này. Vào ca xong là bán được. Ca **tự kết thúc theo giờ**, không cần bấm kết ca.',
+          body: 'Tới giờ, mở web là hiện thông báo nếu bạn đến ca trực.\n**Lưu ý**: Ai cũng có thể bán được trong mọi thời điểm, ko nhất thiết phải người trực mới bán được.',
           img: img('vao-ca'),
         },
         { title: 'Chọn hàng', body: 'Trang Bán hàng hiện điểm bán và ca đang tính. Chỉnh số lượng bằng − / +, bấm **Thêm vào giỏ**.', img: img('ban-hang') },
-        { title: 'Xem giỏ hàng', body: 'Thanh dưới hiện tổng tiền. Bấm **Xem giỏ hàng** để kiểm lại.', img: img('chon-hang') },
+        { title: 'Xem giỏ hàng', body: 'Bấm **Xem giỏ hàng** để kiểm tra lại đơn trước khi để cho khách thanh toán.', img: img('chon-hang') },
         {
           title: 'Chọn cách trả tiền',
-          body: 'Tên người mua không bắt buộc. Chọn **Chuyển khoản** → bấm **Thanh toán – hiện QR**, hoặc **Tiền mặt** → bấm **Thu tiền mặt** sau khi đã cầm tiền.',
+          body: 'Tên người mua không bắt buộc.\nChọn **Chuyển khoản** → bấm **Thanh toán – hiện QR**.\nHoặc chọn  **Tiền mặt** → bấm **Thu tiền mặt** sau khi đã cầm tiền.',
           img: img('gio-hang-ck'),
         },
       ],
@@ -130,26 +138,26 @@ export const DEFAULT_GUIDE: GuideContent = {
       title: 'Khách chuyển khoản',
       lead: 'Mã QR đã có sẵn số tiền và nội dung. Tiền về tài khoản CLB là đơn tự xác nhận – không cần làm gì thêm.',
       tip: '',
-      warn: 'Chỉ chụp bill khi đã **tận mắt thấy** màn hình chuyển tiền thành công trên máy khách. Admin đối soát mọi đơn giao theo bill mà tiền không về.',
+      warn: 'Trong trường hợp nghẽn mạng, phải chụp lại bill để biết khách đã chuyển khoản thành công.\nTránh trường hợp có mấy khứa lừa tiền mua hàng :)) Nếu bắt được đánh chết mọe nó đi.',
       steps: [
         {
           title: 'Đưa khách quét mã QR',
-          body: 'Nhắc khách **giữ nguyên nội dung chuyển khoản** (mã đơn, VD `MDA…`) – web dựa vào mã này để khớp tiền.',
+          body: '⚠️ Lưu ý: Nhắc khách **giữ nguyên nội dung chuyển khoản** (mã đơn, VD `MDA…`) – web dựa vào mã này để khớp tiền.\nNếu ko đúng nội dung thì không khớp được tiền.',
           img: img('qr'),
         },
         {
-          title: 'Chờ tiền về',
-          body: 'Tiền về là màn hình tự chuyển "Đã nhận". Nếu khách **đã chuyển nhưng tiền chưa về** (ngân hàng chậm) mà khách đang vội: bấm **Chụp bill để giao hàng**, chụp màn hình chuyển khoản trên máy khách.',
+          title: 'Chờ thanh toán',
+          body: 'Tiền về là màn hình tự chuyển thành “Đã nhận”.\n\n⚠️ Lưu ý: Nếu khách **đã chuyển nhưng tiền chưa về** (ngân hàng chậm) mà khách đang vội: bấm **Chụp bill để giao hàng** và chụp màn hình chuyển khoản trên máy khách.',
           img: img('cho-tien'),
         },
         {
-          title: 'Đã nhận tiền – giao hàng',
-          body: 'Thấy dấu tích xanh là giao hàng cho khách. Tiền về sau (nếu đã chụp bill) sẽ tự khớp vào đúng đơn, không bị tính 2 lần.',
+          title: 'Đã nhận tiền và giao hàng',
+          body: 'Màn hình hiện thông báo ** Đã nhận tiền**.\n\n⚠️ Lưu ý:  Tiền chuyển khoản về sau khi đã chụp bill chuyển khoản (Do lỗi nghẽn mạng hoặc ngân hàng lỗi) thì không bị tính thành 2 lần vì nó tự khớp mã đơn. ĐÈO PHẢI LO!',
           img: img('da-nhan'),
         },
         {
           title: 'Khách đổi ý, không chuyển nữa',
-          body: 'Bấm dấu **X** → **Bỏ hẳn đơn**: đơn bị xoá, hàng tự trả về bàn. Khách đã chuyển thì chọn **Tiếp tục đơn** và chờ thêm.',
+          body: 'Bấm dấu **X** sẽ hiện **Bỏ hẳn đơn** trong trường hợp khách không muốn mua nữa.\nBấm **Tiếp tục đơn** để thực hiện tiếp quy trình bán hàng.',
           img: img('bo-don'),
         },
       ],
@@ -158,10 +166,16 @@ export const DEFAULT_GUIDE: GuideContent = {
       id: 'tien-mat',
       emoji: '💵',
       title: 'Khách trả tiền mặt',
-      lead: 'Trong giỏ hàng chọn Tiền mặt, nhận đủ tiền rồi bấm Thu tiền mặt.',
+      lead: 'Trong giỏ hàng chọn **Tiền mặt**, nhận đủ tiền rồi bấm **Thu tiền mặt**.',
       tip: '',
       warn: '',
-      steps: [{ title: 'Thu tiền mặt', body: 'Đếm tiền trước, bấm sau. Tiền mặt cả ca được web cộng sẵn để cuối ca đối chiếu két.', img: img('tien-mat') }],
+      steps: [
+        {
+          title: 'Thu tiền mặt',
+          body: 'Đếm đủ tiền mặt trước thì mới bấm **Thu tiền mặt**.\nTiền mặt cả ca được web cộng sẵn để cuối ca đối chiếu két.',
+          img: img('tien-mat'),
+        },
+      ],
     },
     {
       id: 'quyen-gop',
@@ -173,23 +187,37 @@ export const DEFAULT_GUIDE: GuideContent = {
       steps: [
         {
           title: 'Quyên góp chuyển khoản',
-          body: 'Chạm mã QR để phóng to cho khách quét, góp bao nhiêu cũng được. Khách chuyển xong, bấm **Chụp bill khách đã chuyển** (bắt buộc) rồi **Ghi nhận quyên góp**.',
+          body: 'Chạm mã QR để phóng to cho khách quét, góp bao nhiêu cũng được.\nKhách chuyển xong thì bấm **Chụp bill khách đã chuyển** (bắt buộc nhé cả nhà ơi) rồi bấm **Ghi nhận quyên góp**.',
           img: img('qg-chuyen-khoan'),
         },
-        { title: 'Quyên góp tiền mặt', body: 'Chọn **Tiền mặt**, nhập **số tiền đã nhận** rồi bấm **Đã nhận tiền mặt**.', img: img('qg-tien-mat') },
+        {
+          title: 'Quyên góp tiền mặt',
+          body: 'Chọn **Tiền mặt** và nhập đủ **số tiền đã nhận** của khách rồi bấm **Đã nhận tiền mặt**. OKE OKE CÁI NÀY CŨNG NHỚ ĐẾM TIỀN MẶT KĨ NHA CẢ NHÀ',
+          img: img('qg-tien-mat'),
+        },
       ],
     },
     {
       id: 'kiem-hang',
       emoji: '📦',
       title: 'Kiểm hàng',
-      lead: 'Mỗi ca chỉ cần ghi hàng bày lên bàn và hàng lấy thêm (fill) – còn lại web tự tính.',
+      lead: 'Phần này là phần QUAN TRỌNG NHẤT NHÉ CẢ NHÀ ƠI.',
       tip: '',
       warn: '',
       steps: [
         {
-          title: 'Làm theo "Việc tiếp theo của bạn"',
-          body: 'Khung vàng trên cùng nhắc việc cần làm ngay, VD hàng trên bàn sắp hết → lấy thêm trong thùng rồi bấm **Ghi fill thêm**. Bán ra bao nhiêu web tự trừ, cuối ca phần còn lại tự chuyển sang ca sau.',
+          title: 'SET UP: dành cho những ai mang hàng tới đầu ngày',
+          body: 'Mọi người chỉ đơn giản là ghi số lượng các món hàng đã nhập từ đầu ngày nhé.\n⚠️ À **lưu ý** thêm: Nếu cả nhà mang thêm vào buổi chiều thì hãy báo lên nhóm nha.',
+          img: null,
+        },
+        {
+          title: 'Ca 1',
+          body: 'Mọi người bày hàng lên bàn thì hãy nhập vào phần **Đầu ca**. Ví dụ đưa 8 hộp crinkle lên bàn thì nhập vào 8 hộp.\nTrong quá trình bán nếu hết hàng, sau khi bổ sung hàng lên bàn hãy nhập cột **Fill thêm**.',
+          img: null,
+        },
+        {
+          title: 'ÉT Ô ÉT',
+          body: 'Thẻ vàng trên cùng nhắc việc cần làm ngay, ét ô ét lắm đấy :>>\nVí dụ:  hàng trên bàn sắp hết thì lấy thêm trong thùng rồi bấm vào **Ghi fill thêm**. Bán ra bao nhiêu web tự trừ, cuối ca phần còn lại tự chuyển sang ca sau.',
           img: img('kiem-hang'),
         },
       ],

@@ -23,7 +23,7 @@ import { MAX_IMAGE_BYTES, StorageService } from '../../common/storage';
 import { inspectVietQr, vietQrWithAmount } from '../../common/vietqr';
 import * as QRCode from 'qrcode';
 import { FundType, Setting } from '../../database/entities';
-import { GUIDE_KEY, GuideContent, normalizeGuide, SaveGuideDto, uploadedKeys } from './guide';
+import { DEFAULT_GUIDE_REV, GUIDE_KEY, GuideContent, normalizeGuide, SaveGuideDto, uploadedKeys } from './guide';
 
 /**
  * Cách hiển thị QR thanh toán của mỗi quỹ:
@@ -285,7 +285,8 @@ export class SettingsService {
 
   async saveGuide(dto: SaveGuideDto) {
     const prev = await this.getGuide();
-    const next = normalizeGuide(dto, prev?.rev ?? 1);
+    // Chưa lưu lần nào → tính tiếp từ số rev của bản mặc định trên web (frontend DEFAULT_GUIDE_REV)
+    const next = normalizeGuide(dto, prev?.rev ?? DEFAULT_GUIDE_REV);
     const json = JSON.stringify(next);
     if (json.length > 200_000) throw new BadRequestException('Hướng dẫn quá dài');
     await this.repo.upsert({ key: GUIDE_KEY, value: json }, ['key']);

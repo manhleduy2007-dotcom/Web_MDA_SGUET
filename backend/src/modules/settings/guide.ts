@@ -8,6 +8,8 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsOptional, IsString, Matches, MaxLen
  * Chữ dùng định dạng rút gọn: **đậm**, `mã`, xuống dòng – frontend tự dựng, KHÔNG nhận HTML.
  */
 export const GUIDE_KEY = 'guide.content';
+/** Phải bằng DEFAULT_GUIDE_REV ở frontend (utils/guideContent.ts) */
+export const DEFAULT_GUIDE_REV = 2;
 /** Ảnh: ảnh mặc định trong /guide/*.webp, hoặc ảnh admin tải lên (/api/files/public/guide/...) */
 const IMG_RE = /^(\/guide\/[a-z0-9-]+\.webp|\/api\/files\/public\/guide\/[A-Za-z0-9/_.-]+)$/;
 
