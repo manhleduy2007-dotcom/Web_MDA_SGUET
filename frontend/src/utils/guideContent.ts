@@ -56,7 +56,7 @@ export const DEFAULT_GUIDE: GuideContent = {
         {
           title: 'Thanh menu dưới cùng',
           body: '**Bán hàng** · **Quyên góp** · **Kiểm hàng** · **Đơn hàng** · **Lịch trực**. Mục **Thêm** có Trang cá nhân và trang Hướng dẫn này.\nChuông 🔔 trên cùng báo khi có lịch mới, ai nhờ bạn đổi ca…',
-          img: null,
+          img: img('menu-duoi'),
         },
       ],
     },
@@ -91,7 +91,7 @@ export const DEFAULT_GUIDE: GuideContent = {
         {
           title: 'Ca của tôi',
           body: 'Thẻ **Ca sắp tới** là những ca gần nhất bạn sẽ trực.',
-          img: null,
+          img: img('ca-sap-toi'),
         },
         {
           title: 'Đổi ca nếu bận',
@@ -101,7 +101,7 @@ export const DEFAULT_GUIDE: GuideContent = {
         {
           title: 'Nhận ca nếu rảnh',
           body: 'Thẻ **Đang cần người nhận ca** là ca trực sắp tới cần người nhận. Nếu rảnh bạn có thể bấm nhận ca để nhận ca trực.',
-          img: null,
+          img: img('nhan-ca'),
         },
         {
           title: 'Lịch trực mọi người',
@@ -208,12 +208,12 @@ export const DEFAULT_GUIDE: GuideContent = {
         {
           title: 'SET UP: dành cho những ai mang hàng tới đầu ngày',
           body: 'Mọi người chỉ đơn giản là ghi số lượng các món hàng đã nhập từ đầu ngày nhé.\n⚠️ À **lưu ý** thêm: Nếu cả nhà mang thêm vào buổi chiều thì hãy báo lên nhóm nha.',
-          img: null,
+          img: img('kh-dau-ngay'),
         },
         {
           title: 'Ca 1',
           body: 'Mọi người bày hàng lên bàn thì hãy nhập vào phần **Đầu ca**. Ví dụ đưa 8 hộp crinkle lên bàn thì nhập vào 8 hộp.\nTrong quá trình bán nếu hết hàng, sau khi bổ sung hàng lên bàn hãy nhập cột **Fill thêm**.',
-          img: null,
+          img: img('kh-ca-1'),
         },
         {
           title: 'ÉT Ô ÉT',
