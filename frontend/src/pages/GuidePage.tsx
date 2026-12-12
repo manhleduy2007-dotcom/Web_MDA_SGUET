@@ -36,9 +36,6 @@ export default function GuidePage() {
       <header className="gd-hero">
         <div className="gd-hero-kicker">Hướng dẫn sử dụng</div>
         <h1>Chào {user?.fullName.split(' ').pop()}, cùng làm quen với web Mùa Đông Ấm nhé!</h1>
-        <p>
-          Đọc khoảng 3 phút. Mở lại lúc nào cũng được ở mục <b>Hướng dẫn</b> trên menu.
-        </p>
         <div className="gd-hero-actions">
           <Button type="primary" size="large" onClick={() => navigate(next)} icon={<ArrowRightOutlined />} iconPosition="end">
             {isAdmin ? 'Về trang tổng quan' : 'Đã hiểu, vào Lịch trực'}

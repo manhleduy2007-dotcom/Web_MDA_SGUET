@@ -2833,7 +2833,7 @@ html:has(.has-bottom-nav) #root {
   background: radial-gradient(120% 140% at 100% 0%, #2e6b3a 0%, #17391f 55%, #10261a 100%); }
 .gd-hero::after { content: '❄'; position: absolute; right: -8px; top: -26px; font-size: 150px; opacity: .08; line-height: 1; }
 .gd-hero-kicker { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #ffb3cf; }
-.gd-hero h1 { margin: 6px 0 8px; font-size: 24px; line-height: 1.25; color: #fff; text-wrap: balance; }
+.gd-hero h1 { margin: 6px 0 16px; font-size: 24px; line-height: 1.25; color: #fff; text-wrap: balance; }
 .gd-hero p { margin: 0 0 16px; color: rgba(255,255,255,.82); font-size: 14px; }
 .gd-sec { margin-top: 18px; padding: 18px 16px; background: #fff; border-radius: 18px; border: 1px solid var(--border-line, #eadcd8); scroll-margin-top: calc(var(--gd-top, 0px) + 64px); }
 /* Tiêu đề mỗi phần: dải xanh lá chữ trắng, tách hẳn khỏi nội dung */
