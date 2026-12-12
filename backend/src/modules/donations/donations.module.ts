@@ -198,17 +198,18 @@ export class DonationsService {
 
   async confirm(id: number, dto: ConfirmDonationDto, user: AuthUser) {
     const general = await this.settings.getGeneral();
-    const shiftId = await this.ds.transaction(async (em) => {
+    const result = await this.ds.transaction(async (em) => {
       const d = await this.lock(em, id);
-      if (d.status === DonationStatus.CONFIRMED) throw new BadRequestException('Đã xác nhận trước đó');
+      // Tiền về ngân hàng trước / bấm lại do mạng chập chờn → đã xác nhận thì thôi, không báo lỗi
+      if (d.status === DonationStatus.CONFIRMED) return { already: true as const };
       if (d.status === DonationStatus.CANCELLED) throw new BadRequestException('Khoản quyên góp đã bị huỷ');
       if (general.requireBillForTransfer && !(await this.bills.hasBill(em, { donationId: id }))) {
         throw new BadRequestException('Chưa chụp bill chuyển khoản');
       }
       await em.update(Donation, id, { status: DonationStatus.CONFIRMED, confirmedAt: new Date(), confirmedById: user.id });
-      return d.shiftId;
+      return { already: false as const, shiftId: d.shiftId };
     });
-    this.events.emit({ type: 'donation', id, status: DonationStatus.CONFIRMED, shiftId });
+    if (!result.already) this.events.emit({ type: 'donation', id, status: DonationStatus.CONFIRMED, shiftId: result.shiftId });
     return this.detail(id);
   }
 

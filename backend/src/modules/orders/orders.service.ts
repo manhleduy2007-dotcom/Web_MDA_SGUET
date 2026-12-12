@@ -386,15 +386,16 @@ export class OrdersService {
 
   async confirmPayment(id: number, dto: ConfirmPaymentDto, user: AuthUser) {
     const general = await this.settings.getGeneral();
-    const shiftId = await this.ds.transaction(async (em) => {
+    const result = await this.ds.transaction(async (em) => {
       const order = await this.lock(em, id);
-      if (order.status === OrderStatus.PAID) throw new BadRequestException('Đơn đã được thanh toán');
+      // Tiền về ngân hàng cùng lúc nhân sự chụp bill / mạng chập chờn bấm lại → đã xác nhận rồi thì thôi, không báo lỗi
+      if (order.status === OrderStatus.PAID) return { already: true as const };
       if (order.status === OrderStatus.CANCELLED) throw new BadRequestException('Đơn đã bị huỷ');
-      // Chế độ tự xác nhận qua ngân hàng: chỉ tiền THẬT về tài khoản mới xác nhận – nhân sự không tự bấm được
-      if (order.paymentMethod === PaymentMethod.TRANSFER && general.bankAutoConfirm && !isAdmin(user))
-        throw new BadRequestException('Đang bật tự xác nhận qua ngân hàng – đơn tự chuyển "Đã nhận" khi tiền về tài khoản');
-      if (order.paymentMethod === PaymentMethod.TRANSFER && !general.bankAutoConfirm) {
-        if (general.requireBillForTransfer && !(await this.bills.hasBill(em, { orderId: id }))) {
+      // Chuyển khoản xác nhận tay phải có bill. Bật tự xác nhận qua ngân hàng: nhân sự vẫn xác nhận được bằng bill
+      // (đường dự phòng khi tiền chưa về kịp) – tiền về sau sẽ tự khớp vào đúng đơn này, không tính 2 lần.
+      if (order.paymentMethod === PaymentMethod.TRANSFER) {
+        const needBill = general.bankAutoConfirm ? !isAdmin(user) : general.requireBillForTransfer;
+        if (needBill && !(await this.bills.hasBill(em, { orderId: id }))) {
           throw new BadRequestException('Chưa chụp bill chuyển khoản');
         }
       }
@@ -413,9 +414,9 @@ export class OrdersService {
         paymentRef: dto.paymentRef?.trim() || null,
         paidAmount,
       });
-      return order.shiftId;
+      return { already: false as const, shiftId: order.shiftId };
     });
-    this.events.emit({ type: 'order', id, status: OrderStatus.PAID, shiftId });
+    if (!result.already) this.events.emit({ type: 'order', id, status: OrderStatus.PAID, shiftId: result.shiftId });
     return this.detail(id);
   }
 
@@ -548,6 +549,13 @@ export class OrdersService {
     if (code.startsWith(CODE_PREFIX.DONATION)) {
       const d = await em.findOne(Donation, { where: { code }, lock: { mode: 'pessimistic_write' } });
       if (!d) return done('DONATION_NOT_FOUND');
+      // Đã xác nhận bằng bill (tiền về chậm) → tiền về bây giờ là của chính khoản này: ghi "khớp", KHÔNG cộng thêm lần nữa.
+      // Đã có 1 khoản tiền khớp trước đó → khoản này là chuyển 2 lần, để admin xử lý.
+      if (d.status === DonationStatus.CONFIRMED && d.paymentMethod === PaymentMethod.TRANSFER && !(await this.hasBankMatch(em, code, txId))) {
+        if (d.amount && amount < d.amount) return done(`UNDERPAID:${amount}/${d.amount}`);
+        if (!d.amount) await em.update(Donation, d.id, { amount });
+        return done('MATCHED_LATE', { event: { type: 'donation', id: d.id, status: d.status, shiftId: d.shiftId } });
+      }
       if (d.status !== DonationStatus.PENDING_PAYMENT) return done(`DONATION_${d.status}`);
       if (d.amount && amount < d.amount) return done(`UNDERPAID:${amount}/${d.amount}`);
       await em.update(Donation, d.id, {
@@ -567,6 +575,18 @@ export class OrdersService {
 
     const order = await em.findOne(Order, { where: { code }, lock: { mode: 'pessimistic_write' } });
     if (!order) return done('ORDER_NOT_FOUND');
+    // Nhân sự đã giao hàng theo bill (tiền chưa về kịp) → tiền về bây giờ khớp vào đúng đơn đó:
+    // chỉ ghi "ngân hàng đã nhận", đơn vẫn tính 1 lần. Đơn đã có tiền ngân hàng rồi → đây là chuyển 2 lần (rơi xuống dưới).
+    if (order.status === OrderStatus.PAID && order.paymentMethod === PaymentMethod.TRANSFER && order.bankAmount == null) {
+      if (amount < order.totalAmount) return done(`UNDERPAID:${amount}/${order.totalAmount}`);
+      await em.update(Order, order.id, {
+        bankAmount: amount,
+        bankAt,
+        paymentRef: order.paymentRef ?? ref,
+        ...(order.paidAmount == null && amount > order.totalAmount ? { paidAmount: amount } : {}),
+      });
+      return done('MATCHED_LATE', { event: { type: 'order', id: order.id, status: OrderStatus.PAID, shiftId: order.shiftId } });
+    }
     if (order.status !== OrderStatus.PENDING_PAYMENT) {
       this.logger.warn(`Nhận tiền cho đơn ${code} đang ở trạng thái ${order.status} – cần kiểm tra thủ công`);
       return done(`ORDER_${order.status}`);
@@ -610,6 +630,23 @@ export class OrdersService {
         LIMIT 1000`,
       [date],
     );
+    // Đã giao hàng / xác nhận theo bill trong ngày nhưng ngân hàng CHƯA báo tiền về → admin đối soát, đòi lại nếu tiền không về
+    const awaiting: { kind: 'ORDER' | 'DONATION'; id: number; code: string; amount: number; at: string; name: string; sellerName: string }[] =
+      await this.ds.query(
+        `SELECT 'ORDER' AS kind, o.id, o.code, o.total_amount AS amount, o.paid_at AS at, o.buyer_name AS name, u.full_name AS "sellerName"
+           FROM orders o JOIN users u ON u.id = o.created_by_id
+          WHERE o.status = 'PAID' AND o.payment_method = 'TRANSFER' AND o.bank_amount IS NULL
+            AND (o.paid_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $1::date
+            AND NOT EXISTS (SELECT 1 FROM payment_transactions t WHERE t.matched_order_code = o.code AND t.result LIKE 'MATCHED%')
+         UNION ALL
+         SELECT 'DONATION', d.id, d.code, COALESCE(d.amount, 0), d.confirmed_at, d.donor_name, u.full_name
+           FROM donations d JOIN users u ON u.id = d.created_by_id
+          WHERE d.status = 'CONFIRMED' AND d.payment_method = 'TRANSFER'
+            AND (d.confirmed_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $1::date
+            AND NOT EXISTS (SELECT 1 FROM payment_transactions t WHERE t.matched_order_code = d.code AND t.result LIKE 'MATCHED%')
+         ORDER BY at DESC`,
+        [date],
+      );
     const matched = rows.filter((r: { result: string | null }) => r.result?.startsWith('MATCHED'));
     // Giao dịch thử (SIMULATED) không phải tiền thật → không cộng vào tổng
     const real = rows.filter((r: { result: string | null }) => r.result !== 'SIMULATED');
@@ -619,6 +656,7 @@ export class OrdersService {
       count: real.length,
       matched: matched.length,
       matchedAmount: matched.reduce((a: number, r: { amount: number }) => a + r.amount, 0),
+      awaiting,
     };
   }
 
@@ -632,7 +670,7 @@ export class OrdersService {
       if (t.result?.startsWith('MATCHED')) throw new BadRequestException('Giao dịch này đã khớp đơn');
       if (t.result === 'SIMULATED') throw new BadRequestException('Giao dịch thử (SIMULATED) – không phải tiền thật');
       const r = await this.applyBankTransfer(em, t.id, code, t.amount, t.bankRef ?? t.externalId, t.transferredAt ?? t.createdAt, true, user);
-      if (r.result !== 'MATCHED') throw new BadRequestException(`Không khớp được: ${r.result}`);
+      if (!r.result.startsWith('MATCHED')) throw new BadRequestException(`Không khớp được: ${r.result}`);
       return r;
     });
     if (outcome.event) this.events.emit(outcome.event);
@@ -641,6 +679,15 @@ export class OrdersService {
   }
 
   // ---------------- helpers ----------------
+
+  /** Mã đơn / quyên góp này đã có khoản tiền ngân hàng nào khớp chưa (trừ giao dịch đang xử lý) */
+  private async hasBankMatch(em: EntityManager, code: string, exceptTxId: number) {
+    const rows: unknown[] = await em.query(
+      `SELECT 1 FROM payment_transactions WHERE matched_order_code = $1 AND id <> $2 AND result LIKE 'MATCHED%' LIMIT 1`,
+      [code, exceptTxId],
+    );
+    return rows.length > 0;
+  }
 
   private async findByClientRequest(clientRequestId: string, user: AuthUser) {
     const o = await this.ds.getRepository(Order).findOne({ where: { clientRequestId }, select: ['id', 'createdById'] });
@@ -708,7 +755,7 @@ export class OrdersService {
 /**
  * Xoá hẳn 1 đơn chuyển khoản chưa thanh toán: trả hàng về kho, xoá các dòng trừ kho của đơn
  * (không để lại dấu vết "bán rồi huỷ"), xoá đơn (dòng hàng / bill xoá theo nhờ ON DELETE CASCADE).
- * Cùng logic với hàm SQL purge_stale_pending() (tự xoá đơn treo) – sửa ở đây thì sửa cả ở đó.
+ * Chỉ chạy khi nhân sự chủ động bấm "Bỏ hẳn đơn" (không còn tự xoá đơn treo sau 15 phút).
  */
 export async function discardPendingOrder(
   em: EntityManager,

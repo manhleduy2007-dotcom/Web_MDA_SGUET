@@ -39,7 +39,9 @@ function Step({ done, title, children }: { done: boolean; title: ReactNode; chil
 }
 
 /**
- * Chuyển khoản: chụp bill của khách xong là tự xác nhận & giao hàng ("mua hẳn").
+ * Chuyển khoản: bật tự xác nhận qua ngân hàng (GPM Pay) thì tiền về là xong đơn; khách đã chuyển mà tiền chưa về kịp
+ * thì chụp bill để giao hàng (tiền về sau tự khớp vào đơn, không tính 2 lần).
+ * Không bật ngân hàng: chụp bill của khách xong là tự xác nhận & giao hàng ("mua hẳn").
  * Lỡ bấm X / bấm ra ngoài khi chưa có bill → hỏi "Bỏ hẳn đơn" (xoá sạch, hàng về kho) hay "Tiếp tục đơn".
  * (Nhân sự không cầm quỹ nên không có bước kiểm tra biến động số dư – admin đối soát sau theo bill.)
  *
@@ -113,7 +115,8 @@ export default function PaymentModal({
     }
     refresh();
     // Chuyển dư: còn phải ghi số tiền khách chuyển rồi mới xác nhận
-    if (!extraMode) await confirm();
+    // (chế độ ngân hàng: xác nhận luôn – số tiền thực chuyển tự ghi khi tiền về)
+    if (!extraMode || bankMode) await confirm();
   };
 
   /** Bỏ hẳn: đơn chưa có bill bị xoá sạch khỏi hệ thống, hàng về kho */
@@ -150,7 +153,8 @@ export default function PaymentModal({
   const extra = extraMode && paidAmount ? paidAmount - total : 0;
   const hasBill = !!r?.bill;
   const needBill = r?.requireBill !== false;
-  const ready = !bankMode && (hasBill || !needBill) && (!extraMode || (paidAmount ?? 0) >= total);
+  // Có bill mà chưa xác nhận được (mất mạng giữa chừng) → hiện nút xác nhận tay
+  const ready = bankMode ? hasBill : (hasBill || !needBill) && (!extraMode || (paidAmount ?? 0) >= total);
   const waiting = !!r && r.paymentMethod === 'TRANSFER' && !isPaid(r) && r.status !== 'CANCELLED';
 
   /** Bấm X / bấm ra ngoài / Esc */
@@ -310,7 +314,26 @@ export default function PaymentModal({
               )}
             </Step>
           )}
-          {!bankMode && (
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            style={{ display: 'none' }}
+            onChange={(e) => onPickBill(e.target.files?.[0])}
+          />
+          {bankMode ? (
+            /* Dự phòng: khách đã chuyển nhưng tiền chưa về (nghẽn mạng ngân hàng), khách vội → chụp bill để giao hàng.
+               Tiền về sau sẽ tự khớp vào đơn này, không tính 2 lần. */
+            <div className="bank-fallback">
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                Khách đã chuyển nhưng tiền chưa về, khách đang vội?
+              </Typography.Text>
+              <Button icon={<CameraOutlined />} loading={uploading || busy} onClick={() => fileInput.current?.click()} block size="large">
+                Chụp bill để giao hàng
+              </Button>
+            </div>
+          ) : (
           <Step
             done={hasBill}
             title={
@@ -319,14 +342,6 @@ export default function PaymentModal({
               </>
             }
           >
-            <input
-              ref={fileInput}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              style={{ display: "none" }}
-              onChange={(e) => onPickBill(e.target.files?.[0])}
-            />
             <Space style={{ marginTop: 6 }} align="center">
               {r.bill && <BillImage billId={r.bill.id} size={56} />}
               <Button

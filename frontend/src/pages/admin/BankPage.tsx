@@ -26,6 +26,17 @@ interface BankDay {
   count: number;
   matched: number;
   matchedAmount: number;
+  /** Đã giao hàng / xác nhận theo bill nhưng ngân hàng chưa báo tiền về */
+  awaiting?: AwaitingItem[];
+}
+interface AwaitingItem {
+  kind: 'ORDER' | 'DONATION';
+  id: number;
+  code: string;
+  amount: number;
+  at: string;
+  name: string;
+  sellerName: string;
 }
 
 type Kind = 'matched' | 'unmatched' | 'test';
@@ -40,7 +51,7 @@ function reason(t: BankTx) {
   }
   if (r === 'NO_CODE') return 'Nội dung không có mã đơn';
   if (r === 'ORDER_NOT_FOUND' || r === 'DONATION_NOT_FOUND') return `Không có đơn ${t.code} (có thể đã bị bỏ)`;
-  if (r.startsWith('ORDER_PAID') || r.startsWith('DONATION_CONFIRMED')) return 'Đơn đã xác nhận trước đó – có thể khách chuyển 2 lần';
+  if (r.startsWith('ORDER_PAID') || r.startsWith('DONATION_CONFIRMED')) return 'Đơn đã nhận đủ tiền trước đó – khách chuyển 2 lần, cần hoàn lại';
   if (r.startsWith('ORDER_CANCELLED')) return 'Đơn đã huỷ – cần hoàn tiền / chuyển quỹ';
   if (r === 'ORDER_NOT_TRANSFER') return 'Đơn tiền mặt nhưng khách lại chuyển khoản';
   return r || '—';
@@ -67,6 +78,7 @@ export default function BankPage() {
   });
   const items = useMemo(() => (data?.items ?? []).filter((t) => filter === 'ALL' || kindOf(t) === filter), [data, filter]);
   const unmatched = (data?.items ?? []).filter((t) => kindOf(t) === 'unmatched');
+  const awaiting = data?.awaiting ?? [];
 
   const doMatch = async () => {
     if (!matching) return;
@@ -125,6 +137,36 @@ export default function BankPage() {
           </div>
         </div>
       </Card>
+
+      {awaiting.length > 0 && (
+        <Card
+          size="small"
+          className="bank-await"
+          title={
+            <span style={{ color: 'var(--danger)' }}>
+              <WarningFilled /> Đã giao theo bill – chưa thấy tiền về ({awaiting.length} khoản · {money(awaiting.reduce((a, x) => a + x.amount, 0))})
+            </span>
+          }
+        >
+          <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
+            Nhân sự chụp bill vì tiền về chậm. Tiền về sau sẽ tự khớp và biến khỏi danh sách này (không tính 2 lần). Cuối ngày vẫn còn ở đây → xem lại bill, liên hệ khách.
+          </Typography.Paragraph>
+          <Table<AwaitingItem>
+            rowKey={(x) => `${x.kind}${x.id}`}
+            size="small"
+            dataSource={awaiting}
+            pagination={false}
+            scroll={{ x: 560 }}
+            columns={[
+              { title: 'Giờ', dataIndex: 'at', width: 70, render: (v) => time(v) },
+              { title: 'Mã', dataIndex: 'code', width: 130, render: (v, x) => <Tag>{x.kind === 'DONATION' ? 'QG ' : ''}{v}</Tag> },
+              { title: 'Số tiền', dataIndex: 'amount', align: 'right', width: 110, render: (v) => <b>{money(v)}</b> },
+              { title: 'Khách', dataIndex: 'name' },
+              { title: 'Người bán', dataIndex: 'sellerName' },
+            ]}
+          />
+        </Card>
+      )}
 
       {unmatched.length > 0 && (
         <Alert
@@ -188,7 +230,12 @@ export default function BankPage() {
                           {t.sellerName && <> · {t.sellerName}</>}
                         </div>
                       )}
-                      {t.result?.includes('khớp tay') && <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t.result.replace('MATCHED ', '')}</Typography.Text>}
+                      {t.result?.startsWith('MATCHED_LATE') && (
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Tiền về sau – đã giao trước theo bill</div>
+                      )}
+                      {t.result?.includes('khớp tay') && (
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t.result.replace(/^MATCHED(_LATE)? /, '')}</Typography.Text>
+                      )}
                     </>
                   );
                 if (k === 'test') return <Tag>Giao dịch thử – không tính</Tag>;
@@ -235,7 +282,7 @@ export default function BankPage() {
             <Typography.Text type="secondary">Nội dung khách ghi: “{matching.content}”</Typography.Text>
             <Input size="large" placeholder="Mã đơn, vd. MDA4QPMGQ" value={code} onChange={(e) => setCode(e.target.value)} maxLength={20} />
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              Đơn phải đang “Chờ thanh toán” và số tiền ≥ tiền đơn. Người bán sẽ nhận thông báo đã nhận tiền.
+              Đơn đang “Chờ thanh toán”, hoặc đã giao theo bill mà chưa có tiền về; số tiền ≥ tiền đơn. Người bán sẽ nhận thông báo đã nhận tiền.
             </Typography.Text>
           </Space>
         )}

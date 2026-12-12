@@ -2750,6 +2750,18 @@ html:has(.has-bottom-nav) #root {
   font-size: 13px;
   color: var(--text-muted);
 }
+.bank-fallback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px dashed #d9d9d9;
+  text-align: center;
+}
+.bank-await {
+  margin-bottom: 12px;
+}
 .bank-ok {
   margin-top: 8px;
   padding: 8px 10px;
