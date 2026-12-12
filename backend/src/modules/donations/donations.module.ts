@@ -134,6 +134,8 @@ export class DonationsService {
       if (existing) return this.detail(existing);
     }
     const isCash = dto.paymentMethod === PaymentMethod.CASH;
+    // Tiền mặt: nhân sự cầm tiền trong tay → phải ghi số tiền để cuối ca đối soát két
+    if (isCash && !dto.amount) throw new BadRequestException('Nhập số tiền mặt đã nhận');
     let saved: Donation;
     try {
       saved = await this.ds.transaction(async (em) => {
@@ -203,7 +205,10 @@ export class DonationsService {
       // Tiền về ngân hàng trước / bấm lại do mạng chập chờn → đã xác nhận thì thôi, không báo lỗi
       if (d.status === DonationStatus.CONFIRMED) return { already: true as const };
       if (d.status === DonationStatus.CANCELLED) throw new BadRequestException('Khoản quyên góp đã bị huỷ');
-      if (general.requireBillForTransfer && !(await this.bills.hasBill(em, { donationId: id }))) {
+      // Quyên góp chuyển khoản (QR cố định, không có mã để ngân hàng tự khớp): nhân sự luôn phải chụp bill.
+      // Admin xác nhận tay theo cài đặt "Bắt buộc chụp bill".
+      const needBill = d.paymentMethod === PaymentMethod.TRANSFER && (!isAdmin(user) || general.requireBillForTransfer);
+      if (needBill && !(await this.bills.hasBill(em, { donationId: id }))) {
         throw new BadRequestException('Chưa chụp bill chuyển khoản');
       }
       await em.update(Donation, id, { status: DonationStatus.CONFIRMED, confirmedAt: new Date(), confirmedById: user.id });

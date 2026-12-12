@@ -235,13 +235,14 @@ export default function SettingsPage() {
             <Space align="center">
               <Switch checked={!!data?.general.bankAutoConfirm} onChange={(v) => saveGeneral({ bankAutoConfirm: v })} />
               <span>
-                <b>Tự xác nhận qua ngân hàng (GPM Pay)</b> – ẩn bước chụp bill
+                <b>Tự xác nhận qua ngân hàng (GPM Pay)</b> – chờ tiền về là chính, chụp bill để dự phòng
               </span>
             </Space>
             <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-              Bật: đơn chuyển khoản <b>chỉ</b> chuyển “Đã nhận tiền” khi tiền THẬT về tài khoản ngân hàng của CLB (đúng tài khoản trong QR quỹ bán hàng) và khớp mã đơn + đủ số tiền
-              (GPM Pay báo về). Nhân sự không chụp bill, không tự bấm xác nhận; người bán nhận thông báo khi tiền về. Khoản khách ghi sai nội
-              dung: admin khớp tay ở “Tiền về tài khoản”. Cần đặt <code>GPMPAY_WEBHOOK_SECRET</code> trên Vercel trước khi bật.
+              Bật: màn thanh toán của nhân sự hiện <b>“Đang chờ tiền về”</b>. Tiền THẬT về tài khoản CLB, đúng mã đơn và đủ số tiền là đơn tự
+              “Đã nhận tiền”. Khách đã chuyển mà tiền chưa về kịp → nhân sự bấm <b>“Chụp bill để giao hàng”</b>; tiền về sau tự khớp vào đúng đơn
+              đó, không tính 2 lần. Đơn giao theo bill mà chưa thấy tiền về hiện ở “Tiền về tài khoản” để đối soát. Khoản khách ghi sai nội dung:
+              admin khớp tay ở “Tiền về tài khoản”. (Bật hay tắt thì tiền về đúng mã đơn vẫn tự xác nhận – công tắc này chỉ đổi màn hình nhân sự.)
             </Typography.Paragraph>
             <Space align="center" style={{ opacity: data?.general.bankAutoConfirm ? 0.5 : 1 }}>
               <Switch
@@ -253,8 +254,10 @@ export default function SettingsPage() {
             </Space>
             <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
               {data?.general.bankAutoConfirm
-                ? 'Đang tắt vì dùng tự xác nhận qua ngân hàng (bước chụp bill được giữ lại, tắt tự xác nhận là dùng lại ngay).'
-                : 'Nhân sự chụp bill của khách là giao hàng; admin đối soát tiền vào quỹ sau ở “Đơn hàng & bill”.'}
+                ? 'Không cần chỉnh khi đã bật tự xác nhận qua ngân hàng: nhân sự luôn phải có bill mới xác nhận tay được.'
+                : data?.general.requireBillForTransfer === false
+                  ? '⚠️ Đang tắt: nhân sự bấm “Xác nhận & giao hàng” được mà KHÔNG cần bill và chưa có tiền về – không nên để tắt.'
+                  : 'Nhân sự chụp bill của khách là giao hàng; admin đối soát tiền vào quỹ sau ở “Đơn hàng & bill”.'}
             </Typography.Paragraph>
           </Card>
         </Col>

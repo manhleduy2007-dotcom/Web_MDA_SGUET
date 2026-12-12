@@ -1,7 +1,7 @@
-import { PlusOutlined, QrcodeOutlined, StopOutlined } from '@ant-design/icons';
+import { CameraOutlined, PlusOutlined, QrcodeOutlined, StopOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Form, Input, Modal, Row, Segmented, Select, Space, Tag, Typography } from 'antd';
-import { useEffect, useState } from 'react';
+import { App, Button, Card, Form, Input, InputNumber, Modal, Row, Segmented, Select, Space, Tag, Typography } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import { errorMessage, get, post } from '../api/client';
 import type { AppSettings, Donation, DonationStatus, Paginated, PaymentMethod } from '../api/types';
 import BillImage from '../components/BillImage';
@@ -9,8 +9,8 @@ import PaymentModal, { type PaymentTarget } from '../components/PaymentModal';
 import { useAuth } from '../hooks/auth';
 import { useMyDuty } from '../hooks/queries';
 import ResponsiveTable from '../components/ResponsiveTable';
-import { dateTime, donationAmount, PAYMENT_METHOD } from '../utils/format';
-import { newRequestId } from '../utils/files';
+import { dateTime, donationAmount, moneyInput, PAYMENT_METHOD } from '../utils/format';
+import { newRequestId, uploadImage } from '../utils/files';
 
 const STATUS: Record<DonationStatus, { label: string; color: string }> = {
   PENDING_PAYMENT: { label: 'Chờ xác nhận', color: 'gold' },
@@ -50,10 +50,26 @@ export default function DonationsPage() {
   const [requestId, setRequestId] = useState(newRequestId);
   const [form] = Form.useForm();
   const method: PaymentMethod = Form.useWatch('paymentMethod', form) ?? 'TRANSFER';
+  // Ảnh bill chuyển khoản – bắt buộc khi nhận quyên góp chuyển khoản
+  const [bill, setBill] = useState<File | null>(null);
+  const [billPreview, setBillPreview] = useState<string | null>(null);
+  const [billError, setBillError] = useState(false);
+  const billInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (open) setRequestId(newRequestId());
+    if (open) {
+      setRequestId(newRequestId());
+      setBill(null);
+      setBillError(false);
+    }
   }, [open]);
+
+  useEffect(() => {
+    if (!bill) return setBillPreview(null);
+    const url = URL.createObjectURL(bill);
+    setBillPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [bill]);
 
   const params = { page, pageSize: 20, status, search: search || undefined };
   const { data, isFetching } = useQuery({
@@ -64,9 +80,19 @@ export default function DonationsPage() {
 
   const submit = async () => {
     const v = await form.validateFields();
+    const isTransfer = v.paymentMethod === 'TRANSFER';
+    if (isTransfer && !bill) {
+      setBillError(true);
+      return message.warning('Chụp bill chuyển khoản của khách trước');
+    }
     setBusy(true);
     try {
-      const d = await post<Donation>('/donations', { ...v, clientRequestId: requestId });
+      // Bấm lại sau khi mạng lỗi: cùng clientRequestId → server trả lại đúng khoản đã tạo, không tạo trùng
+      let d = await post<Donation>('/donations', { ...v, amount: isTransfer ? undefined : v.amount, clientRequestId: requestId });
+      if (isTransfer && d.status !== 'CONFIRMED') {
+        await uploadImage(`/donations/${d.id}/bill`, bill!);
+        d = await post<Donation>(`/donations/${d.id}/confirm`, {});
+      }
       setOpen(false);
       form.resetFields();
       qc.invalidateQueries({ queryKey: ['donations'] });
@@ -258,6 +284,18 @@ export default function DonationsPage() {
               ]}
             />
           </Form.Item>
+          {method === 'CASH' && (
+            <Form.Item
+              name="amount"
+              label="Số tiền mặt đã nhận"
+              rules={[
+                { required: true, message: 'Nhập số tiền' },
+                { type: 'number', min: 1000, message: 'Tối thiểu 1.000đ' },
+              ]}
+            >
+              <InputNumber size="large" inputMode="numeric" style={{ width: '100%' }} min={0} step={1000} addonAfter="đ" placeholder="VD: 50.000" {...moneyInput} />
+            </Form.Item>
+          )}
           {method === 'TRANSFER' && (
             <div className="don-qr">
               {fund?.qrImageUrl ? (
@@ -276,6 +314,28 @@ export default function DonationsPage() {
                 {fund?.displayName ? ` · ${fund.displayName}` : ''}
               </p>
             </div>
+          )}
+          {method === 'TRANSFER' && (
+            <Form.Item label="Bill chuyển khoản" required validateStatus={billError && !bill ? 'error' : undefined} help={billError && !bill ? 'Chụp bill của khách' : undefined}>
+              <input
+                ref={billInput}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) setBill(f);
+                  e.target.value = '';
+                }}
+              />
+              <div className="don-bill">
+                {billPreview && <img src={billPreview} alt="Bill chuyển khoản" />}
+                <Button icon={<CameraOutlined />} size="large" block={!billPreview} onClick={() => billInput.current?.click()}>
+                  {bill ? 'Chụp lại' : 'Chụp bill khách đã chuyển'}
+                </Button>
+              </div>
+            </Form.Item>
           )}
           <Form.Item name="note" label="Lời nhắn / ghi chú">
             <Input.TextArea autoSize={{ minRows: 1, maxRows: 3 }} maxLength={500} />

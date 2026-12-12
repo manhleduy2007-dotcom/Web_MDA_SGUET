@@ -2574,6 +2574,8 @@ html:has(.has-bottom-nav) #root {
 .don-qr-empty { width: 220px; max-width: 100%; aspect-ratio: 1; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   border-radius: 10px; background: #fff; color: var(--text-muted); font-size: 13px; padding: 16px; }
 .don-qr-empty .anticon { font-size: 48px; color: #d9c7c2; }
+.don-bill { display: flex; align-items: center; gap: 12px; }
+.don-bill img { width: 72px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-line); }
 
 /* Kiểm hàng: dòng thông tin xuống dòng + ô "còn tại điểm" gọn */
 .dc-row-meta.stack { display: flex; flex-direction: column; gap: 2px; line-height: 1.45; }
