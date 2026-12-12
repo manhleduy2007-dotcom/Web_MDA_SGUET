@@ -4,7 +4,7 @@ import { App, Badge, Button, Drawer, Empty, Grid, Popover, Segmented, Space, Tag
 import dayjs from '../utils/dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { post } from '../api/client';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import type { AppNotification, ScheduleView } from '../api/types';
 import { useAuth } from '../hooks/auth';
 import { useMySchedules, useNotifications, useRounds } from '../hooks/queries';
@@ -83,6 +83,7 @@ export default function MyShiftsBell() {
   const { user } = useAuth();
   const { notification } = App.useApp();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { data = [] } = useMySchedules(!!user);
   const { data: notices } = useNotifications(!!user);
   const { data: rounds = [] } = useRounds(!!user);
@@ -104,7 +105,8 @@ export default function MyShiftsBell() {
 
   // Nhắc báo lịch rảnh: hiện 1 lần mỗi ngày khi mở web
   useEffect(() => {
-    if (!user || !pendingRound) return;
+    // Đang đọc Hướng dẫn → chưa nhắc, sang trang khác mới nhắc
+    if (!user || !pendingRound || pathname === '/huong-dan') return;
     const key = `mda_avail_notice:${user.id}:${pendingRound.id}:${dayjs().format('YYYY-MM-DD')}`;
     if (storage.get(key)) return;
     storage.set(key, '1');
@@ -131,7 +133,7 @@ export default function MyShiftsBell() {
         </Button>
       ),
     });
-  }, [pendingRound, user, notification, navigate]);
+  }, [pendingRound, user, notification, navigate, pathname]);
 
   const upcoming = useMemo(
     () => data.filter((s) => s.shift?.status !== 'CLOSED' && dayjs(`${s.date} ${s.endTime}`).isAfter(dayjs())),

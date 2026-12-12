@@ -9,10 +9,10 @@ export class DropPurgeStalePending1798000000000 implements MigrationInterface {
   name = 'DropPurgeStalePending1798000000000';
 
   public async up(q: QueryRunner): Promise<void> {
+    // Kiểm tra pg_cron trước, truy vấn cron.job bằng EXECUTE: DB không có pg_cron (máy dev) thì bảng cron.job không tồn tại
     await q.query(`DO $$ BEGIN
-      IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron')
-         AND EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'mda-purge-pending') THEN
-        PERFORM cron.unschedule('mda-purge-pending');
+      IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+        EXECUTE 'SELECT cron.unschedule(jobid) FROM cron.job WHERE jobname = ''mda-purge-pending''';
       END IF;
     END $$`);
     await q.query(`DROP FUNCTION IF EXISTS purge_stale_pending(integer)`);

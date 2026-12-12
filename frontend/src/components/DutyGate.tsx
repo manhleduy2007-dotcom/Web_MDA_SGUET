@@ -35,7 +35,8 @@ export default function DutyGate() {
 
   const item = isAdmin ? undefined : pendingCheckIn(data);
   // Trang bán hàng đã có nút "Vào ca" riêng — "Để sau" thì không làm phiền lại trong phiên này
-  const open = !!item && !dismissed.includes(item.scheduleId);
+  // Đang đọc Hướng dẫn (lần đầu đăng nhập) → để yên, đọc xong sang trang khác thì mới nhắc
+  const open = !!item && !dismissed.includes(item.scheduleId) && pathname !== '/huong-dan';
 
   const later = () => {
     if (!item) return;

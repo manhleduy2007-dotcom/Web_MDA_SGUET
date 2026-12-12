@@ -18,6 +18,7 @@ import {
   UnorderedListOutlined,
   UserOutlined,
   TableOutlined,
+  QuestionCircleOutlined,
 } from "@ant-design/icons";
 import {
   Avatar,
@@ -34,7 +35,7 @@ import {
   Typography,
 } from "antd";
 import type { MenuProps } from "antd";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/auth";
 import { useRounds } from "../hooks/queries";
@@ -46,6 +47,7 @@ import MyShiftsBell from "./MyShiftsBell";
 import Snowflake from "./Snowflake";
 import NextShiftChip from "./NextShiftChip";
 import DutyGate from "./DutyGate";
+import { guideSeen } from "../utils/guide";
 
 const { Header, Sider, Content } = Layout;
 
@@ -62,6 +64,12 @@ export default function AppLayout() {
   const keyboardOpen = useKeyboardOpen();
   const { data: rounds = [] } = useRounds(!!user && !isAdmin);
   const availPending = rounds.some((r) => !r.locked && !r.mySubmittedAt);
+
+  // Lần đầu nhân sự đăng nhập trên máy này → mở trang Hướng dẫn (trang tự đánh dấu đã xem)
+  useEffect(() => {
+    if (user && !isAdmin && location.pathname !== "/huong-dan" && !guideSeen(user.id)) navigate("/huong-dan", { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, isAdmin]);
 
   const items: MenuProps["items"] = [
     ...(isAdmin
@@ -96,6 +104,7 @@ export default function AppLayout() {
         ]
       : []),
     ...(isAdmin ? [] : [{ key: "/profile", icon: <IdcardOutlined />, label: "Trang cá nhân" }]),
+    { key: "/huong-dan", icon: <QuestionCircleOutlined />, label: "Hướng dẫn" },
     ...(isAdmin
       ? [
           {
