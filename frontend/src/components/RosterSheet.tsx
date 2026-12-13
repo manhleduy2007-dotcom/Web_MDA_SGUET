@@ -107,15 +107,15 @@ export default function RosterSheet({
       <td key="sup" className={cls} title={`${slot!.label} ${h(slot!.startTime)}–${h(slot!.endTime)} · ${w.code}${ps.length ? ': ' + ps.map((p) => p.fullName).join(', ') : ''}`} {...act(sc, ok)}>
         {ps.length ? (
           <div className="rs-supin">
-            <span className="rs-name">
-              {ps.map((p, k) => (
-                <span key={p.id}>
-                  {k > 0 && ', '}
+            {/* Mỗi người 1 dòng, không cắt tên – nhân sự nhìn là biết có mình hay không */}
+            <span className="rs-names">
+              {ps.map((p) => (
+                <span key={p.id} className={p.id === meId ? 'rs-person me' : 'rs-person'}>
                   <Name full={p.fullName} />
                 </span>
               ))}
             </span>
-            <span className="rs-code">({w.code})</span>
+            <span className="rs-code">{w.code}</span>
           </div>
         ) : editable ? (
           <span className="rs-plus">+ {w.code}</span>
