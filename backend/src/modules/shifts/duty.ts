@@ -1,7 +1,7 @@
 /**
  * CA TRỰC TỰ ĐỘNG THEO GIỜ – không mở ca / kết ca bằng tay.
  *
- *  - Đến giờ (từ 10 phút trước giờ ca), nhân sự có tên trong lịch bấm "Vào ca" → được bán.
+ *  - Đến giờ (từ 10 phút trước giờ ca; ca đầu tiên trong ngày: từ giờ Setup), nhân sự có tên trong lịch bấm "Vào ca".
  *    Người vào đầu tiên tự tạo ca (Shift) cho lịch đó; người sau được thêm vào ca.
  *  - Hết giờ ca vẫn được bán thêm GRACE_MIN phút (khách đông không bị kẹt), sau đó khoá.
  *  - Mỗi phút: ca nào đã quá giờ kết thúc + GRACE_MIN → tự kết thúc.
@@ -27,6 +27,7 @@ import { AuthUser, CurrentUser, isAdmin } from '../../common/auth';
 import { isUniqueViolation, vnToday } from '../../common/codes';
 import { EventsService } from '../../common/events';
 import { ScheduleKind, Shift, ShiftMember, ShiftSchedule, ShiftScheduleMember, ShiftStatus } from '../../database/entities';
+import { FIRST_SHIFT_START_SQL, firstShiftOpen, SETUP_START_SQL } from './shift-window';
 
 /** Được vào ca sớm bao nhiêu phút trước giờ bắt đầu */
 export const EARLY_MIN = 10;
@@ -35,6 +36,14 @@ export const GRACE_MIN = 15;
 
 const at = (date: string, time: string) => new Date(`${date}T${time.slice(0, 5)}:00+07:00`);
 const addMin = (d: Date, m: number) => new Date(d.getTime() + m * 60_000);
+
+/** Lúc bắt đầu được vào ca: 10 phút trước giờ ca; ca đầu tiên trong ngày thì từ giờ Setup nếu sớm hơn */
+const checkInFrom = (date: string, start: string, firstStart: string | null, setupStart: string | null) => {
+  const early = addMin(at(date, start), -EARLY_MIN);
+  if (!firstStart || start.slice(0, 5) !== firstStart) return early;
+  const open = at(date, firstShiftOpen(firstStart, setupStart));
+  return open < early ? open : early;
+};
 
 class CheckInDto {
   @Type(() => Number)
@@ -123,6 +132,8 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
       shift_id: number | null;
       checked_in: boolean;
       has_fill: boolean;
+      first_start: string | null;
+      setup_start: string | null;
     }[] = await this.ds.query(
       `SELECT sc.id, sc.label, to_char(sc.date, 'YYYY-MM-DD') AS date, sc.start_time, sc.end_time,
               w.id AS wid, w.code AS wcode, w.name AS wname, sc.lead_id, lu.full_name AS lead_name,
@@ -130,7 +141,9 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
                 WHERE m.schedule_id = sc.id) AS members,
               s.id AS shift_id,
               EXISTS (SELECT 1 FROM shift_members sm WHERE sm.shift_id = s.id AND sm.user_id = $2) AS checked_in,
-              EXISTS (SELECT 1 FROM table_fills t WHERE t.schedule_id = sc.id) AS has_fill
+              EXISTS (SELECT 1 FROM table_fills t WHERE t.schedule_id = sc.id) AS has_fill,
+              ${FIRST_SHIFT_START_SQL} AS first_start,
+              ${SETUP_START_SQL} AS setup_start
          FROM shift_schedules sc
          JOIN warehouses w ON w.id = sc.warehouse_id
          LEFT JOIN users lu ON lu.id = sc.lead_id
@@ -145,7 +158,7 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
       const startsAt = at(r.date, r.start_time);
       const endsAt = at(r.date, r.end_time);
       const sellUntil = addMin(endsAt, GRACE_MIN);
-      const canCheckIn = now >= addMin(startsAt, -EARLY_MIN) && now < sellUntil;
+      const canCheckIn = now >= checkInFrom(r.date, r.start_time, r.first_start, r.setup_start) && now < sellUntil;
       return {
         scheduleId: r.id,
         label: r.label,
@@ -180,10 +193,14 @@ export class DutyService implements OnModuleInit, OnModuleDestroy {
     if (!inSchedule && !isAdmin(user)) throw new ForbiddenException('Bạn không có tên trong ca này');
 
     const now = new Date();
-    const startsAt = at(sc.date, sc.startTime);
+    const [win]: { first_start: string | null; setup_start: string | null }[] = await this.ds.query(
+      `SELECT ${FIRST_SHIFT_START_SQL} AS first_start, ${SETUP_START_SQL} AS setup_start FROM shift_schedules sc WHERE sc.id = $1`,
+      [scheduleId],
+    );
+    const from = checkInFrom(sc.date, sc.startTime, win?.first_start ?? null, win?.setup_start ?? null);
     const sellUntil = addMin(at(sc.date, sc.endTime), GRACE_MIN);
-    if (now < addMin(startsAt, -EARLY_MIN)) {
-      throw new BadRequestException(`Chưa tới giờ – vào ca được từ ${addMin(startsAt, -EARLY_MIN).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}`);
+    if (now < from) {
+      throw new BadRequestException(`Chưa tới giờ – vào ca được từ ${from.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' })}`);
     }
     if (now >= sellUntil) throw new BadRequestException(`${sc.label} đã kết thúc`);
 

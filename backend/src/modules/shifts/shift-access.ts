@@ -4,13 +4,15 @@ import { AuthUser, isAdmin } from '../../common/auth';
 import { assertWarehouseVisible } from '../../common/zones';
 import { vnToday } from '../../common/codes';
 import { Shift, ShiftMember, ShiftStatus } from '../../database/entities';
+import { firstShiftOpen, SETUP_START_SQL } from './shift-window';
 
 /**
  * Ca mà đơn bán ra được TÍNH VÀO – theo GIỜ BÁN, không theo người bán.
  *  - Ai cùng khu cũng bán được (S14↓: G3, GD4; S15: Hoà Lạc) – không cần có tên trong ca hay bấm "Vào ca".
  *  - Đơn tính vào ca có khung giờ đúng lúc bán tại điểm đó (ca 1 xong, người ca 2 chưa tới mà có khách
  *    → ai đang ở đó bán, đơn tính cho ca 2).
- *  - Ngoài mọi khung giờ (dựng bàn trước ca 1, thu dọn sau ca cuối, khoảng trống giữa 2 ca) → ca GẦN NHẤT.
+ *  - Ca 1 mở từ giờ Setup (dựng bàn, lấy hàng – thường 7h): bán lúc đó tính thẳng vào ca 1 (xem shift-window.ts).
+ *  - Ngoài mọi khung giờ (thu dọn sau ca cuối, khoảng trống giữa 2 ca) → ca GẦN NHẤT.
  *  - Hôm nay điểm này không có ca nào → null ("ngoài ca", admin đối soát).
  *  - Ca chưa ai "Vào ca" thì tự tạo (ca vẫn tự kết thúc theo giờ).
  */
@@ -28,8 +30,9 @@ export interface SellingTarget {
 
 /** Lịch ca (theo giờ) mà đơn bán lúc này ở điểm này sẽ tính vào – không ghi gì vào DB */
 export async function sellingTarget(db: DataSource | EntityManager, warehouseId: number): Promise<SellingTarget | null> {
-  const schedules: (Omit<SellingTarget, 'inWindow'> & { date: string })[] = await db.query(
+  const schedules: (Omit<SellingTarget, 'inWindow'> & { date: string; setupStart: string | null })[] = await db.query(
     `SELECT sc.id AS "scheduleId", sc.label, to_char(sc.date, 'YYYY-MM-DD') AS date, left(sc.start_time, 5) AS start,
+            ${SETUP_START_SQL} AS "setupStart",
             left(sc.end_time, 5) AS "end", sc.lead_id AS "leadId", u.full_name AS "leadName",
             EXISTS (SELECT 1 FROM table_fills f WHERE f.schedule_id = sc.id) AS "hasFill"
        FROM shift_schedules sc LEFT JOIN users u ON u.id = sc.lead_id
@@ -40,15 +43,18 @@ export async function sellingTarget(db: DataSource | EntityManager, warehouseId:
   if (!schedules.length) return null;
   const now = Date.now();
   const at = (date: string, hm: string) => new Date(`${date}T${hm}:00+07:00`).getTime();
+  // Ca đầu tiên trong ngày mở sớm từ giờ Setup
+  const open = (sc: (typeof schedules)[number]) => (sc === schedules[0] ? firstShiftOpen(sc.start, sc.setupStart) : sc.start);
   // Khoảng cách (ms) từ lúc bán tới khung giờ ca: 0 = đang trong ca
   const dist = (sc: (typeof schedules)[number]) => {
-    const start = at(sc.date, sc.start);
+    const start = at(sc.date, open(sc));
     const end = at(sc.date, sc.end);
     return now < start ? start - now : now >= end ? now - end + 1 : 0;
   };
   const t = schedules.reduce((best, sc) => (dist(sc) < dist(best) ? sc : best));
-  const { date: _date, ...rest } = t;
+  const { date: _date, setupStart: _setup, ...rest } = t;
   void _date;
+  void _setup;
   return { ...rest, inWindow: dist(t) === 0 };
 }
 

@@ -25,6 +25,8 @@ interface ShiftBlock {
   label: string;
   startTime: string;
   endTime: string;
+  /** Giờ được bày / fill / bán (ca đầu tiên = giờ Setup) */
+  openTime?: string;
   leadName: string | null;
   memberNames: string[];
   status: 'past' | 'now' | 'future';
@@ -350,6 +352,7 @@ export default function StockCheckPage() {
           <div className="dc-title">
             <b>
               {s.label} · {s.startTime}–{s.endTime}
+              {s.openTime && s.openTime < s.startTime && <span className="dc-open"> (bán từ {s.openTime})</span>}
               {s.status === 'now' && <Tag color="green">Đang trực</Tag>}
               {s.status === 'future' && <Tag>Sắp tới</Tag>}
               {s.status === 'past' && <Tag>Đã xong</Tag>}

@@ -4,6 +4,7 @@
  *  ① Đầu ngày   – đội setup ghi số hàng mang tới điểm (= phiếu nhập trong ngày).
  *                 Tổng đầu ngày = tồn hôm qua + mang tới. Hàng nằm "trong thùng".
  *  ② Mỗi ca     – ① Đầu ca: ca đầu tiên trong ngày ghi số bày ra bàn; ca sau tự = còn lại của ca trước.
+ *                 Ca đầu tiên MỞ TỪ GIỜ SETUP (thường 7h): bày hàng, fill, bán lúc dựng bàn đều tính vào ca 1.
  *                 ② Fill thêm: mang thêm hàng lên bàn, mỗi lần ghi là 1 dòng.
  *                 ③ Cuối ca: web tự tính, nhân sự không phải đếm.
  *                 Web tự tính:  đầu ca  = còn trên bàn của ca trước (ca đầu tiên = số bày ra bàn)
@@ -38,6 +39,7 @@ import { vnToday } from '../../common/codes';
 import { EventsService } from '../../common/events';
 import { assertWarehouseVisible } from '../../common/zones';
 import { DailySheetService } from './daily-sheet';
+import { firstShiftOpen } from '../shifts/shift-window';
 
 const TZ = 'Asia/Ho_Chi_Minh';
 type Num = Record<number, number>;
@@ -239,6 +241,11 @@ export class DayCheckService {
     const shifts = all.filter((s) => s.kind === 'SHIFT');
     const support = all.filter((s) => s.kind === 'SUPPORT');
     const ids = shifts.map((s) => s.id);
+    // Giờ "mở" của từng ca: ca đầu tiên mở từ giờ Setup (dựng bàn), các ca sau đúng giờ ca
+    const setupStart = shifts.length
+      ? support.map((s) => s.startTime).filter((t) => t < shifts[0].startTime).sort()[0] ?? null
+      : null;
+    const openOf = (s: ScheduleRow) => (s === shifts[0] ? firstShiftOpen(s.startTime, setupStart) : s.startTime);
 
     const curM = toMap(cur);
     const aS = toMap(afterStart);
@@ -259,7 +266,7 @@ export class DayCheckService {
       let sid = r.sid && soldBy[r.sid] ? r.sid : null;
       if (!sid && shifts.length) {
         const hm = vnHm(new Date(r.at));
-        const started = shifts.filter((s) => s.startTime <= hm);
+        const started = shifts.filter((s) => openOf(s) <= hm);
         sid = (started[started.length - 1] ?? shifts[0]).id;
       }
       const bucket = sid ? soldBy[sid] : soldNoShift;
@@ -271,7 +278,8 @@ export class DayCheckService {
     let onTable: Num = {}; // trên bàn bây giờ (sau ca gần nhất đã bắt đầu)
     const blocks = shifts.map((s, idx) => {
       const isFirst = idx === 0;
-      const status = date < today || (date === today && s.endTime <= nowHm) ? 'past' : date === today && s.startTime <= nowHm ? 'now' : 'future';
+      const openTime = openOf(s);
+      const status = date < today || (date === today && s.endTime <= nowHm) ? 'past' : date === today && openTime <= nowHm ? 'now' : 'future';
       const mineAll = (fills as FillRow[]).filter((f) => f.sid === s.id);
       const mine = mineAll.filter((f) => f.kind === 'FILL');
       const start: Num = {};
@@ -294,6 +302,8 @@ export class DayCheckService {
         label: s.label,
         startTime: s.startTime,
         endTime: s.endTime,
+        /** Giờ bắt đầu được bày / fill / bán (ca đầu tiên = giờ Setup) */
+        openTime,
         leadName: s.leadName,
         memberNames: (s.memberNames ?? []).filter((n) => n !== s.leadName),
         status,
@@ -368,9 +378,11 @@ export class DayCheckService {
   /** ② Mang hàng lên bàn (bày đầu ca / fill thêm) – mỗi lần ghi là 1 dòng, web tự cộng */
   async addFills(scheduleId: number, dto: FillDto, user: AuthUser) {
     const sc = await this.scheduleFor(scheduleId, user);
-    if (sc.date === vnToday() && sc.startTime > vnHm(new Date(Date.now() + 15 * 60_000)) && !isAdmin(user))
-      throw new BadRequestException('Ca chưa tới giờ – 15 phút trước giờ ca mới ghi được');
     const state = await this.get(sc.warehouseId, sc.date, user, true);
+    // Ghi được từ 15 phút trước giờ mở ca (ca đầu tiên mở từ giờ Setup)
+    const openTime = state.shifts.find((b) => b.scheduleId === scheduleId)?.openTime ?? sc.startTime;
+    if (sc.date === vnToday() && openTime > vnHm(new Date(Date.now() + 15 * 60_000)) && !isAdmin(user))
+      throw new BadRequestException('Ca chưa tới giờ – 15 phút trước giờ ca mới ghi được');
     const want: Num = {};
     for (const l of dto.items) want[l.productId] = (want[l.productId] ?? 0) + l.quantity;
     for (const [pid, q] of Object.entries(want)) {

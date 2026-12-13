@@ -2936,3 +2936,6 @@ html:has(.has-bottom-nav) #root {
 .gd-edit-label.warn { color: #7a4100; }
 .gd-faq-edit { display: grid; gap: 10px; }
 .gd-edit-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+/* Kiểm hàng: ca 1 mở từ giờ Setup */
+.dc-open { font-weight: 500; font-size: 0.85em; color: var(--text-muted); }
