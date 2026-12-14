@@ -243,7 +243,8 @@ export default function StockCheckPage() {
   const isToday = data.date === data.today;
 
   // ---------- ① Đầu ngày ----------
-  const recvDirty = has(recv);
+  // Có món nào khác số đã lưu (kể cả sửa về 0) thì cho lưu
+  const recvDirty = Object.entries(recv).some(([pid, q]) => q !== n(d.received, +pid));
   const dayIsOpen = dayOpen ?? (data.canEditDay && isToday && !has(d.received) && !data.shifts.some((x) => x.fills.length || x.hasStart));
   const dayCard = (
     <section id="dc-day" className="dc-card day">
@@ -330,7 +331,7 @@ export default function StockCheckPage() {
     const startOf = (pid: number) => (s.isFirst ? sd[pid] ?? n(s.before, pid) : n(s.before, pid));
     const fillOf = (pid: number) => n(s.fill, pid) + (fd[pid] ?? 0);
     const endOf = (pid: number) => startOf(pid) + fillOf(pid) - n(s.sold, pid);
-    const startDirty = Object.keys(sd).length > 0;
+    const startDirty = Object.entries(sd).some(([pid, q]) => q !== n(s.before, +pid));
     const fillDirty = has(fd);
     const soldTotal = Object.values(s.sold).reduce((a, b) => a + b, 0);
     const autoTab: Tab = s.status === 'past' ? 'end' : s.isFirst && !s.hasStart ? 'start' : s.status === 'now' ? 'fill' : 'start';
