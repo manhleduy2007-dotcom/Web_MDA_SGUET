@@ -562,6 +562,8 @@ export default function SellPage() {
 
       {isMobile && (
         <>
+          {/* Chừa chỗ để món cuối không bị thanh giỏ hàng che */}
+          <div className="pos-mobile-spacer" aria-hidden />
           <div className="pos-mobile-bar">
             <div>
               <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{count} món</div>

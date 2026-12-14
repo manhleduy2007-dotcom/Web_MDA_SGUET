@@ -138,6 +138,10 @@ body,
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06);
 }
 
+.pos-mobile-spacer {
+  height: calc(96px + env(safe-area-inset-bottom));
+}
+
 .qr-box {
   text-align: center;
 }
