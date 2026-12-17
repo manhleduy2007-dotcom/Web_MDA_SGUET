@@ -149,7 +149,7 @@ export default function BankPage() {
           }
         >
           <Typography.Paragraph type="secondary" style={{ fontSize: 12, marginBottom: 8 }}>
-            Nhân sự chụp bill vì tiền về chậm. Tiền về sau sẽ tự khớp và biến khỏi danh sách này (không tính 2 lần). Cuối ngày vẫn còn ở đây → xem lại bill, liên hệ khách.
+            Đơn bán hàng nhân sự chụp bill vì tiền về chậm. Tiền về sau sẽ tự khớp và biến khỏi danh sách này (không tính 2 lần). Cuối ngày vẫn còn ở đây → xem lại bill, liên hệ khách. Quyên góp (quỹ MoMo riêng) không hiện ở đây.
           </Typography.Paragraph>
           <Table<AwaitingItem>
             rowKey={(x) => `${x.kind}${x.id}`}

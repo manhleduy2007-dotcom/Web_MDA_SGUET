@@ -630,21 +630,16 @@ export class OrdersService {
         LIMIT 1000`,
       [date],
     );
-    // Đã giao hàng / xác nhận theo bill trong ngày nhưng ngân hàng CHƯA báo tiền về → admin đối soát, đòi lại nếu tiền không về
-    const awaiting: { kind: 'ORDER' | 'DONATION'; id: number; code: string; amount: number; at: string; name: string; sellerName: string }[] =
+    // Đơn BÁN HÀNG đã giao theo bill trong ngày nhưng ngân hàng CHƯA báo tiền về → admin đối soát, đòi lại nếu tiền không về.
+    // Không gồm quyên góp: quỹ quyên góp là QR tĩnh MoMo riêng, không đi qua GPM Pay nên không bao giờ tự khớp – admin tự kiểm tay.
+    const awaiting: { kind: 'ORDER'; id: number; code: string; amount: number; at: string; name: string; sellerName: string }[] =
       await this.ds.query(
         `SELECT 'ORDER' AS kind, o.id, o.code, o.total_amount AS amount, o.paid_at AS at, o.buyer_name AS name, u.full_name AS "sellerName"
            FROM orders o JOIN users u ON u.id = o.created_by_id
           WHERE o.status = 'PAID' AND o.payment_method = 'TRANSFER' AND o.bank_amount IS NULL
             AND (o.paid_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $1::date
             AND NOT EXISTS (SELECT 1 FROM payment_transactions t WHERE t.matched_order_code = o.code AND t.result LIKE 'MATCHED%')
-         UNION ALL
-         SELECT 'DONATION', d.id, d.code, COALESCE(d.amount, 0), d.confirmed_at, d.donor_name, u.full_name
-           FROM donations d JOIN users u ON u.id = d.created_by_id
-          WHERE d.status = 'CONFIRMED' AND d.payment_method = 'TRANSFER'
-            AND (d.confirmed_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $1::date
-            AND NOT EXISTS (SELECT 1 FROM payment_transactions t WHERE t.matched_order_code = d.code AND t.result LIKE 'MATCHED%')
-         ORDER BY at DESC`,
+         ORDER BY o.paid_at DESC`,
         [date],
       );
     const matched = rows.filter((r: { result: string | null }) => r.result?.startsWith('MATCHED'));

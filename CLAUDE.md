@@ -12,7 +12,7 @@
   ```bash
   git apply ~/Downloads/<ten>.patch && git add -A && git commit -m "vXX: ..." && git push
   ```
-  Đặt tên commit theo số phiên bản tăng dần (bản kế tiếp: **v86**). Push lên `main` là Vercel tự build và deploy.
+  Đặt tên commit theo số phiên bản tăng dần (bản kế tiếp: **v88**). Push lên `main` là Vercel tự build và deploy.
 - Trước khi gửi patch: chạy `npx tsc --noEmit` (backend), `npx tsc -b && npm run build` (frontend), và nên chạy thử trên bản sao local (mục 7).
 - Không bao giờ in hay xin secret. Secret nằm trong Vercel env.
 
@@ -106,7 +106,8 @@ Realtime: SSE, thêm poll `VITE_POLL_MS` dự phòng.
 - Webhook: `POST /api/orders/gpmpay/webhook`, xác thực HMAC header `x-gpmpay-signature` bằng `GPMPAY_WEBHOOK_SECRET`. Còn một route cũ `sepay/webhook`.
 - Cài đặt chung (`settings` key `general`) hiện tại là `{"requireBillForTransfer": false, "bankAutoConfirm": true}`: tiền vào khớp đơn thì đơn tự thành PAID.
 - Nếu tiền chưa về, nhân sự "Chụp bill để giao hàng" (xác nhận bằng bill). Sau đó tiền về thì giao dịch được đánh dấu `MATCHED_LATE`. Xác nhận là **idempotent** (bấm nhiều lần hay webhook trùng không cộng đôi).
-- Trang admin **Ngân hàng** (BankPage) có thẻ "đơn đang chờ tiền" để đối soát.
+- Trang admin **Ngân hàng** (BankPage) có thẻ "Đã giao theo bill – chưa thấy tiền về" để đối soát, **chỉ gồm đơn bán hàng** (v87).
+- Quỹ quyên góp là **QR tĩnh MoMo riêng**, không đi qua GPM Pay → quyên góp chuyển khoản không bao giờ tự khớp; chủ web tự kiểm tay.
 - Quyên góp: chuyển khoản **bắt buộc chụp bill**, tiền mặt bắt buộc nhập số tiền.
 
 ### 4.5 Trang Hướng dẫn (/huong-dan)
@@ -122,6 +123,8 @@ Nội dung lưu trong `settings` key `guide.content` (JSON, có `rev`; cột `se
 | v83 | Ca đầu ngày mở từ giờ Setup, đơn 7–8h tính vào Ca 1 |
 | v84 | Đầu ngày / Đầu ca sửa về 0 được (trước nút Lưu bị mờ) |
 | v85 | Trang Bán hàng trên điện thoại: món cuối không còn bị thanh giỏ hàng che (`.pos-mobile-spacer`) |
+| v86 | Thêm CLAUDE.md (tài liệu cho AI) |
+| v87 | Trang Ngân hàng: thẻ "chưa thấy tiền về" bỏ quyên góp, chỉ còn đơn bán hàng |
 
 Các patch v75 (giữ vòng đăng ký lịch mở sau Công bố, hạn chót mặc định Chủ nhật 20:00; nới giới hạn đăng ký 10 lên 100/IP) **chưa được đẩy**, chủ web bảo bỏ qua.
 
