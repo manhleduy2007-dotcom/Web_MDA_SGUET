@@ -12,7 +12,7 @@
   ```bash
   git apply ~/Downloads/<ten>.patch && git add -A && git commit -m "vXX: ..." && git push
   ```
-  Đặt tên commit theo số phiên bản tăng dần (bản kế tiếp: **v88**). Push lên `main` là Vercel tự build và deploy.
+  Đặt tên commit theo số phiên bản tăng dần (bản kế tiếp: **v89**). Push lên `main` là Vercel tự build và deploy.
 - Trước khi gửi patch: chạy `npx tsc --noEmit` (backend), `npx tsc -b && npm run build` (frontend), và nên chạy thử trên bản sao local (mục 7).
 - Không bao giờ in hay xin secret. Secret nằm trong Vercel env.
 
@@ -21,7 +21,7 @@
 Web bán hàng gây quỹ **"Mùa Đông Ấm"** của CLB SGUET: nhân sự trực bàn bán đồ ăn hay quà (Crinkle, Su kem, Bỏng ngô, Teago, Lego giáng sinh, Cây thông Noel, Donut, Custard), ghi quyên góp, xếp lịch trực, kiểm hàng theo ca.
 
 - Điểm bán (bảng `warehouses`): **GD4** (id 1, khu CITY), **G3** (id 2, CITY), **HL** (id 3, HOA_LAC).
-- Tuần 14–19/12: **chỉ GD4 bán**. G3 và HL không có ca công khai.
+- Tuần 14–19/12: GD4 và G3 cùng bán. Tuần 21–26/12: nội thành chỉ bán **G3** (chủ web hay gọi nhầm là "E3", giữ nguyên tên G3), có thể thêm Hoà Lạc. GD4 chưa khoá (ai khu CITY vẫn bán được ở GD4 dù không có ca) – việc khoá GD4 để tính sau.
 - Khoảng 53 tài khoản. Vai trò `ADMIN` / `MEMBER`. Mỗi user có `zone` CITY hoặc HOA_LAC và chỉ bán, ghi hàng được ở điểm cùng khu.
 
 ## 2. Hạ tầng
@@ -125,6 +125,7 @@ Nội dung lưu trong `settings` key `guide.content` (JSON, có `rev`; cột `se
 | v85 | Trang Bán hàng trên điện thoại: món cuối không còn bị thanh giỏ hàng che (`.pos-mobile-spacer`) |
 | v86 | Thêm CLAUDE.md (tài liệu cho AI) |
 | v87 | Trang Ngân hàng: thẻ "chưa thấy tiền về" bỏ quyên góp, chỉ còn đơn bán hàng |
+| v88 | Trang Lịch trực của nhân sự: mỗi tuần chỉ hiện điểm có người được xếp (tuần 21–26/12 chỉ bán G3 → chỉ hiện G3). Bảng Xếp lịch của admin vẫn đủ điểm |
 
 Các patch v75 (giữ vòng đăng ký lịch mở sau Công bố, hạn chót mặc định Chủ nhật 20:00; nới giới hạn đăng ký 10 lên 100/IP) **chưa được đẩy**, chủ web bảo bỏ qua.
 

@@ -119,6 +119,13 @@ export default function ShiftsPage() {
   const wi = weekKey && weeks.some((w) => w.key === weekKey) ? weeks.findIndex((w) => w.key === weekKey) : weeks.length && weeks.every((w) => w.days[w.days.length - 1] < today) ? weeks.length - 1 : autoIdx;
   const week = weeks[wi];
   const shownDays = week?.days ?? [];
+  /** Chỉ hiện điểm có người được xếp trong những ngày này (VD tuần chỉ bán G3 → bảng chỉ có G3); chưa ai được xếp → hiện đủ như cũ */
+  const pointsFor = (ds: string[]) => {
+    const set = new Set(ds);
+    const used = points.filter((w) => all.some((s) => s.warehouseId === w.id && set.has(s.date) && hasPeople(s)));
+    return used.length ? used : points;
+  };
+  const weekPoints = pointsFor(shownDays);
 
   // ----- Thẻ "Bây giờ" (hôm nay): ai đang trực, nút Vào ca -----
   const todaySch = all.filter((s) => s.date === today && s.kind === 'SHIFT');
@@ -132,6 +139,7 @@ export default function ShiftsPage() {
     );
   };
   const current = todaySch.find((s) => nowHm >= s.startTime && nowHm < s.endTime);
+  const todayPoints = pointsFor([today]);
 
   const goCheckIn = async (scheduleId: number) => {
     const r = await checkIn(scheduleId);
@@ -172,7 +180,7 @@ export default function ShiftsPage() {
               )}
             </span>
           </header>
-          {points.map((w) => {
+          {todayPoints.map((w) => {
             const sc = currentAt(w.id);
             const on = sc?.shift?.status === 'OPEN';
             const pending = sc ? myPending(sc.id) : undefined;
@@ -254,7 +262,7 @@ export default function ShiftsPage() {
             <div key={d} className={`rs-wrap${hasDay.has(d) ? '' : ' locked'}`} aria-disabled={!hasDay.has(d) || undefined}>
               <RosterSheet
                 date={d}
-                warehouses={points}
+                warehouses={weekPoints}
                 schedules={hasDay.has(d) ? all.filter((s) => s.date === d) : []}
                 meId={user?.id}
                 onCellClick={clickCell}
