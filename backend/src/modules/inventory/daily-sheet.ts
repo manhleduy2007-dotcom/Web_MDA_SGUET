@@ -90,8 +90,13 @@ export class DailySheetService {
     const wh = warehouseId ? `AND m.warehouse_id = ${Number(warehouseId)}` : '';
     const vnDate = (col: string) => `(${col} AT TIME ZONE '${TZ}')::date`;
 
+    // Món đang bán + món đã ngừng bán nhưng có nhập/bán trong khoảng ngày của bảng (xem lại lịch sử vẫn đủ cột)
     const products: Pick<Product, 'id' | 'name' | 'costPrice' | 'unit'>[] = await this.ds.query(
-      `SELECT id, name, cost_price AS "costPrice", unit FROM products WHERE is_active = true ORDER BY sort_order, id`,
+      `SELECT p.id, p.name, p.cost_price AS "costPrice", p.unit FROM products p
+       WHERE p.is_active = true
+          OR EXISTS (SELECT 1 FROM stock_movements m WHERE m.product_id = p.id AND ${vnDate('m.created_at')} BETWEEN $1 AND $2 ${wh})
+       ORDER BY p.sort_order, p.id`,
+      [from, to],
     );
     // Tồn đầu kỳ (trước ngày bắt đầu)
     const base: { pid: number; q: number }[] = await this.ds.query(
@@ -168,6 +173,9 @@ export class DailySheetService {
 
       if (changes.length) {
         const products = await this.ledger.loadProducts(em, changes.map((c) => c.productId), false);
+        // Món đã ngừng bán: không cho nhập thêm (chỉ cho sửa giảm số cũ) – tránh ghi nhầm vào món cũ
+        const stopped = changes.find((c) => c.delta > 0 && products.get(c.productId)?.isActive === false);
+        if (stopped) throw new BadRequestException(`Mặt hàng "${products.get(stopped.productId)?.name}" đã ngừng bán – ghi vào món đang bán`);
         const fix = Object.keys(now).length > 0;
         const receipt = await em.save(
           em.create(StockReceipt, {

@@ -12,7 +12,7 @@
   ```bash
   git apply ~/Downloads/<ten>.patch && git add -A && git commit -m "vXX: ..." && git push
   ```
-  Đặt tên commit theo số phiên bản tăng dần (bản kế tiếp: **v89**). Push lên `main` là Vercel tự build và deploy.
+  Đặt tên commit theo số phiên bản tăng dần (bản kế tiếp: **v90**). Push lên `main` là Vercel tự build và deploy.
 - Trước khi gửi patch: chạy `npx tsc --noEmit` (backend), `npx tsc -b && npm run build` (frontend), và nên chạy thử trên bản sao local (mục 7).
 - Không bao giờ in hay xin secret. Secret nằm trong Vercel env.
 
@@ -126,6 +126,7 @@ Nội dung lưu trong `settings` key `guide.content` (JSON, có `rev`; cột `se
 | v86 | Thêm CLAUDE.md (tài liệu cho AI) |
 | v87 | Trang Ngân hàng: thẻ "chưa thấy tiền về" bỏ quyên góp, chỉ còn đơn bán hàng |
 | v88 | Trang Lịch trực của nhân sự: mỗi tuần chỉ hiện điểm có người được xếp (tuần 21–26/12 chỉ bán G3 → chỉ hiện G3). Bảng Xếp lịch của admin vẫn đủ điểm |
+| v89 | Món ngừng bán (VD Su kem cũ 20k, thay bằng "Su kem (mới)" 25k/15k từ 28/12): Thống kê hàng hoá & Kiểm hàng vẫn hiện món cũ ở những ngày nó có nhập/bán/bày; không cho nhập thêm vào món ngừng bán |
 
 Các patch v75 (giữ vòng đăng ký lịch mở sau Công bố, hạn chót mặc định Chủ nhật 20:00; nới giới hạn đăng ký 10 lên 100/IP) **chưa được đẩy**, chủ web bảo bỏ qua.
 

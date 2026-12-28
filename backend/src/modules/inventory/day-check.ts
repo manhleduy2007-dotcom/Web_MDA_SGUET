@@ -188,12 +188,18 @@ export class DayCheckService {
     const all = await this.schedules(warehouseId, date);
     const ids = all.filter((s) => s.kind === 'SHIFT').map((s) => s.id);
 
+    // Món đang bán + món còn tồn ở điểm + món đã ngừng bán nhưng ngày này có nhập/bán/bày (xem lại ngày cũ vẫn đủ)
     const products: { id: number; name: string; unit: string }[] = await this.ds.query(
       `SELECT p.id, p.name, p.unit FROM products p
         WHERE p.deleted_at IS NULL
-          AND (p.is_active OR EXISTS (SELECT 1 FROM stocks st WHERE st.product_id = p.id AND st.warehouse_id = $1 AND st.quantity <> 0))
+          AND (p.is_active
+               OR EXISTS (SELECT 1 FROM stocks st WHERE st.product_id = p.id AND st.warehouse_id = $1 AND st.quantity <> 0)
+               OR EXISTS (SELECT 1 FROM stock_movements m
+                          WHERE m.product_id = p.id AND m.warehouse_id = $1 AND m.created_at >= $2 AND m.created_at < $3)
+               OR EXISTS (SELECT 1 FROM table_fills f JOIN shift_schedules sc ON sc.id = f.schedule_id
+                          WHERE f.product_id = p.id AND sc.warehouse_id = $1 AND sc.date = $4::date))
         ORDER BY p.id`,
-      [warehouseId],
+      [warehouseId, dayStart, nextDay, date],
     );
 
     const [cur, afterStart, afterEnd, received, sales, fills] = await Promise.all([
